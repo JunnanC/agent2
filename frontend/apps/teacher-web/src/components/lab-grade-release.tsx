@@ -26,6 +26,8 @@ export function LabGradeRelease({ courseId, publicationId }: { courseId: string;
       void client.invalidateQueries({ queryKey: ["assessment-parts", courseId] });
       void client.invalidateQueries({ queryKey: keys.publications(courseId) });
       void client.invalidateQueries({ queryKey: keys.releasedGrades(courseId) });
+      void client.invalidateQueries({ queryKey: keys.teachingProgress(courseId, {}) });
+      void client.invalidateQueries({ queryKey: ["course-grade-analysis", courseId] });
       void client.invalidateQueries({ queryKey: ["review-publication", courseId, publicationId] });
     },
     onError: (error) => {

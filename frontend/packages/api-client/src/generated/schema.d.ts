@@ -2249,6 +2249,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/tasks/{task_id}/questions/{question_id}/ai-explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v2_tasks_questions_ai_explanation_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/tasks/{task_id}/questions/{question_id}/attempts/{run_id}": {
         parameters: {
             query?: never;
@@ -4681,6 +4697,16 @@ export interface components {
         AssessmentReportWrite: {
             body_markdown: string;
         };
+        AnswerExplanation: {
+            reason: string;
+            next_step: string;
+        };
+        AnswerExplanationResponse: {
+            data: components["schemas"]["AnswerExplanation"];
+            meta: {
+                [key: string]: unknown;
+            };
+        };
         AssessmentResponse: {
             data: {
                 [key: string]: unknown;
@@ -6512,6 +6538,7 @@ export interface components {
             student_id: string;
             student_name?: string;
             score?: string | null;
+            max_score?: string;
             parts?: {
                 [key: string]: unknown;
             }[];
@@ -11179,6 +11206,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtensionData"][];
+                };
+            };
+        };
+    };
+    api_v2_tasks_questions_ai_explanation_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                question_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerExplanationResponse"];
                 };
             };
         };

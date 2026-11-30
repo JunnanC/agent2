@@ -42,6 +42,12 @@ class LabDraft(BaseModel):
     programming_questions: list[DraftProgramming] = Field(default_factory=list, max_length=2)
 
 
+class AnswerExplanation(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    reason: str = Field(min_length=1, max_length=1400)
+    next_step: str = Field(min_length=1, max_length=700)
+
+
 class ReportComment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paragraph: int = Field(ge=1)

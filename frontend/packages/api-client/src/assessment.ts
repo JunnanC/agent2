@@ -9,6 +9,7 @@ interface QuestionBase {
   instructions: string;
   sort_order: number;
   max_score: string;
+  ai_explanation_available?: boolean;
 }
 
 export interface ChoiceQuestion extends QuestionBase {
@@ -162,6 +163,10 @@ function fileBody(file: File) {
 }
 
 export const assessmentApi = {
+  explainAnswer: (taskId: string, questionId: string) =>
+    request<{ reason: string; next_step: string }>(`${questionPath(taskId, questionId)}/ai-explanation`, {
+      method: "POST", idempotencyKey: newIdempotencyKey(),
+    }).then((response) => response.data),
   get: (taskId: string) =>
     request<Assessment>(`/tasks/${encodeURIComponent(taskId)}/assessment`).then((r) => r.data),
   history: (taskId: string) => request<{ rows: Array<{

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
@@ -6,10 +7,17 @@ from unittest.mock import patch
 from django.test import Client, TestCase
 from django.utils import timezone
 
+from apps.agents.lab_agent import AnswerExplanation
 from apps.core.errors import ResourceNotFound, RowVersionConflict, StateConflict
 from apps.labtemplates.models import TemplateTask
 
-from ..assessment import assessment_data, read_draft, save_draft, submit_choices
+from ..assessment import (
+    assessment_data,
+    assessment_explanation,
+    read_draft,
+    save_draft,
+    submit_choices,
+)
 from ..models import AssessmentSection, PublicationTask, QuestionGrade, SectionSubmission
 from ..services import publish_publication
 from .helpers import context, create_domain, create_draft_publication, create_enrollment
@@ -71,6 +79,25 @@ class AssessmentTests(TestCase):
         )
         self.question.refresh_from_db()
         assert self.question.marking_spec == self.marking
+
+    def test_ai_explains_legacy_choices_when_existing_answer_visibility_opens(self) -> None:
+        saved = self.save(["a"], self.draft()["row_version"])
+        self.submit(saved["row_version"])
+        kwargs = {"actor": self.student, "task_id": self.task.public_id}
+        with patch("apps.experiments.assessment_explanations.structured_lab_response") as model:
+            with self.assertRaises(StateConflict):
+                assessment_explanation(**kwargs, question_id=self.question.public_id)
+            model.assert_not_called()
+            model.return_value = AnswerExplanation(
+                reason="B is correct.", next_step="Review stacks.",
+            )
+            with patch("apps.experiments.assessment.timezone.now", return_value=(
+                self.publication.window_end + timedelta(seconds=1)
+            )):
+                assert assessment_data(**kwargs)["questions"][0]["ai_explanation_available"]
+                explained = assessment_explanation(**kwargs, question_id=self.question.public_id)
+            assert explained["reason"] == "B is correct."
+            assert model.call_args.kwargs["data"]["verdict"] == "INCORRECT"
 
     def test_drafts_are_versioned_and_submission_is_immutable(self) -> None:
         draft = self.draft()

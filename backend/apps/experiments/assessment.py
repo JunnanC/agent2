@@ -24,6 +24,12 @@ from apps.labtemplates.questions import (
 )
 from apps.provisioning.assessment_judge import ordered_cases
 
+from .assessment_explanations import (
+    explain_question,
+    graded_answers,
+    reviewable_runs,
+    visible_sections,
+)
 from .assessment_parts import (
     can_start_session,
     part_scores,
@@ -87,6 +93,15 @@ def _question(task: ExperimentTask, question_id: str) -> PublicationTask:
         )
     except PublicationTask.DoesNotExist as exc:
         raise ResourceNotFound() from exc
+
+
+def assessment_explanation(*, actor: User, task_id: str, question_id: str) -> dict[str, str]:
+    task = _task(actor, task_id)
+    question = _question(task, question_id)
+    kind = _kind(question)
+    if kind not in visible_sections(task, workspace=bool(session_for(task)), now=timezone.now()):
+        raise StateConflict(detail={"hint": "成绩发布后才可查看 AI 解析。"})
+    return explain_question(task, question, kind=kind)
 
 
 def _kind(question: PublicationTask) -> str:
@@ -258,12 +273,27 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
     passed = {
         row.question_id: row for row in ProgrammingSubmission.objects.filter(task=task)
         .select_related("code_snapshot")
-    } if session else {}
+    } if session or direct and released else {}
     answer_visible = released if direct else not session and now >= publication.window_end
     section_rows = {
         row.kind: row
         for row in AssessmentSection.objects.filter(task=task).select_related("current_submission")
     }
+    explainable = set()
+    visible = visible_sections(task, workspace=bool(session), now=now)
+    if "CHOICE" in visible:
+        explainable.update(graded_answers(section_rows.get("CHOICE")).values_list(
+            "question_id", flat=True,
+        ))
+    if "PROGRAMMING" in visible:
+        program_section = section_rows.get("PROGRAMMING")
+        if not direct and program_section is not None:
+            explainable.update(graded_answers(program_section).values_list(
+                "question_id", flat=True,
+            ))
+        else:
+            explainable.update(passed)
+            explainable.update(reviewable_runs(task).values_list("question_id", flat=True))
     kinds = sorted({_kind(question) for question in questions})
     selections = {row.question_id: row.selected_language for row in AnswerDraft.objects.filter(
         task=task, question__task_type="PROGRAMMING",
@@ -271,6 +301,8 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
     values = []
     for question in questions:
         value = public_question(question)
+        if question.pk in explainable:
+            value["ai_explanation_available"] = True
         if question.task_type == "PROGRAMMING":
             value["selected_language"] = (
                 selections.get(question.pk) or value["allowed_languages"][0]

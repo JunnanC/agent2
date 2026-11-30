@@ -191,6 +191,7 @@ class TaskDataSerializer(serializers.Serializer):
     student_id = serializers.CharField()
     student_name = serializers.CharField(required=False)
     score = serializers.CharField(allow_null=True, required=False)
+    max_score = serializers.CharField(required=False)
     parts = serializers.ListField(child=serializers.DictField(), required=False)
     retake_of_task_id = serializers.CharField(allow_null=True, required=False)
     has_retake = serializers.BooleanField(required=False)

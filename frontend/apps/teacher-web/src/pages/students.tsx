@@ -17,6 +17,7 @@ interface ProgressRow {
   status: string;
   progress: number;
   score?: string | number | null;
+  max_score?: string;
   effective_deadline?: string | null;
   report_required?: boolean;
 }
@@ -171,7 +172,8 @@ export function Students() {
             columns={[
               { key: "student", header: "学生", render: (row: ProgressRow) => <strong>{row.student_name ?? "—"}</strong> },
               { key: "task", header: "当前任务", render: (row: ProgressRow) => row.title },
-              { key: "score", header: "成绩", render: (row: ProgressRow) => row.score ?? "待评分" },
+              { key: "score", header: "成绩", render: (row: ProgressRow) => row.score == null ? "待评分"
+                : row.max_score == null ? row.score : `${row.score} / ${row.max_score}` },
               {
                 key: "progress", header: "进度", width: 170, render: (row: ProgressRow) => (
                   <div style={{ minWidth: 130 }}>

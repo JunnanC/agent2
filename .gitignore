@@ -124,6 +124,7 @@ frontend/l[0-9]*.json
 infrastructure/kong/kong.rendered.yml
 # Generated outputs stay local.
 /outputs/
+/documents/
 .presentation-build/
 evidence/p16/*/
 evidence/workspace-image/
