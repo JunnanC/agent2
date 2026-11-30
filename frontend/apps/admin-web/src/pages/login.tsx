@@ -1,4 +1,4 @@
-import { PlatformMark } from "@edu/ui";
+import { LoginForm } from "@edu/ui";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { authFlow } from "@edu/auth-client";
@@ -40,25 +40,19 @@ export function Login() {
   };
 
   return (
-    <div className="auth-shell">
-      <form className="auth-card" onSubmit={submit} noValidate>
-        <div className="auth-brand">
-          <span className="brand-mark"><PlatformMark size={26} /></span>
-          <span className="brand-name">实验教学平台</span>
-          <span className="auth-portal">管理控制台</span>
-        </div>
-        <h1>登录平台管理</h1>
-        <label className="form-label" htmlFor="a-identifier">账号 / 邮箱</label>
-        <input id="a-identifier" className="field" autoComplete="username"
-          value={identifier} onChange={(event) => setIdentifier(event.target.value)} />
-        <label className="form-label" htmlFor="a-password">密码</label>
-        <input id="a-password" type="password" className="field" autoComplete="current-password"
-          value={password} onChange={(event) => setPassword(event.target.value)} />
-        {error ? <div className="field-error" role="alert">{error}</div> : null}
-        <button type="submit" className="btn primary" style={{ marginTop: 6, justifyContent: "center" }} disabled={submitting}>
-          {submitting ? "登录中…" : "登录"}
-        </button>
-      </form>
-    </div>
+    <LoginForm
+      portal="管理控制台"
+      title="登录平台管理"
+      identifierId="a-identifier"
+      identifierLabel="账号 / 邮箱"
+      passwordId="a-password"
+      identifier={identifier}
+      password={password}
+      onIdentifierChange={setIdentifier}
+      onPasswordChange={setPassword}
+      onSubmit={submit}
+      submitting={submitting}
+      error={error}
+    />
   );
 }

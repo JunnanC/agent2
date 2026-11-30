@@ -2,14 +2,15 @@ import { ChapterResources } from "@/components/chapter-resources";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { studentApi, taskApi, timetableApi } from "@edu/api-client";
+import { studentApi, timetableApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Breadcrumbs, EmptyState, Markdown, PageHeader, Panel, RequestStateView, StatusBadge, ScheduleSlots } from "@edu/ui";
-import { formatDate, formatDateTime, taskStatusLabel, taskStatusTone } from "@/lib/task-format";
+import { Breadcrumbs, EmptyState, Markdown, Modal, PageHeader, Panel, RequestStateView, StatusBadge, ScheduleSlots } from "@edu/ui";
+import { formatDate, formatDateTime, studentTaskHref, taskStatusLabel, taskStatusTone } from "@/lib/task-format";
 import { CourseDiscussion } from "@/components/course-discussion";
 import { CourseAgent } from "@/components/course-agent";
 import { EnrollmentExit } from "@/components/enrollment-exit";
 import { ApiError } from "@edu/auth-client";
+import { listStudentTasks } from "@/lib/student-tasks";
 
 function hasIndependentScroll(content: HTMLElement) {
   return ["auto", "scroll"].includes(window.getComputedStyle(content).overflowY);
@@ -20,6 +21,7 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
   const navigate = useNavigate();
   const location = useLocation();
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
+  const [openedUpdate, setOpenedUpdate] = useState<{ courseId: string; title: string; body: string; time: string } | null>(null);
   const contentRef = useRef<HTMLElement>(null);
   const chapterNavRef = useRef<HTMLElement>(null);
   const lastOpenedChapter = useRef<string | null>(null);
@@ -37,9 +39,16 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
   const termId = detail.data?.term_id;
   const timetable = useQuery({ queryKey: keys.timetable(termId), queryFn: () => timetableApi.retrieve({ term_id: termId }),
     enabled: loadOverview && Boolean(termId) });
-  const tasks = useQuery({ queryKey: keys.tasks({ course_id: courseId }), queryFn: () => taskApi.list({ course_id: courseId }), enabled: loadOverview });
+  const tasks = useQuery({ queryKey: keys.tasks({ course_id: courseId }), queryFn: () => listStudentTasks({ course_id: courseId }), enabled: loadOverview });
   const chapterRows = chapters.data?.rows ?? [];
   const currentChapterId = chapterId ?? activeChapterId ?? chapterRows[0]?.public_id ?? null;
+  const calendarEntries = [
+    ...(events.data?.rows ?? []).map(event => ({ id: `event-${event.public_id}`, title: event.title,
+      date: event.start_at, end: event.end_at, body: event.description || "暂无详细说明。", href: "", kind: event.kind || "日历事件" })),
+    ...(tasks.data?.rows ?? []).map(task => ({ id: `task-${task.public_id}`, title: task.title,
+      date: task.window_start || task.effective_deadline || task.window_end, end: task.effective_deadline || task.window_end,
+      body: "", href: studentTaskHref(task), kind: "实验任务" })),
+  ].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
 
   useLayoutEffect(() => {
     if (!chapterId || discussionPage) {
@@ -177,7 +186,9 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
         <section ref={contentRef} className="course-learning-main" aria-label="课程内容">
           {chapterId || discussionPage ? <Link className="btn" to={`/courses/${courseId}`}>返回课程介绍</Link> : null}
           {chapterId ? <><RequestStateView loading={chapters.isLoading} error={chapters.error} onRetry={() => void chapters.refetch()} empty={!chapterRows.some((chapter) => chapter.public_id === chapterId)} emptyState={<EmptyState title="章节不存在或尚未发布" />} >{chapterRows.filter((chapter) => chapter.public_id === chapterId).map((chapter) => <Panel key={chapter.public_id} title={<h2>{chapter.title}</h2>}><p className="course-chapter-description">{chapter.description || "本章节暂未提供说明。"}</p>{chapter.content ? <Markdown source={chapter.content} /> : null}</Panel>)}</RequestStateView>{chapterRows.some(chapter => chapter.public_id === chapterId) && <ChapterResources key={chapterId} courseId={courseId} chapterId={chapterId} />}</> : discussionPage ? <CourseDiscussion key={courseId} courseId={courseId} /> : <>
-          <Panel id="course-info" title={<><h2>课程信息</h2></>} actions={enrollment ? <EnrollmentExit enrollment={enrollment} onExited={() => navigate("/courses", { replace: true })} /> : undefined}>
+          <Panel id="course-info" title={<h2>课程介绍</h2>} actions={enrollment ? <EnrollmentExit enrollment={enrollment} onExited={() => navigate("/courses", { replace: true })} /> : undefined}>
+            {detail.data.summary && <p className="course-chapter-description">{detail.data.summary}</p>}
+            {detail.data.description && detail.data.description !== detail.data.summary && <Markdown source={detail.data.description} />}
             <div className="grid equal section" style={{ marginTop: 0 }}>
               <div>
                 <span className="eyebrow">课程代码</span>
@@ -217,12 +228,12 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
                 {(tasks.data?.rows ?? []).map((task) => (
                   <div className="task-row" key={task.public_id}>
                     <div>
-                      <Link className="task-title" to={`/experiments/${task.public_id}`}>{task.title}</Link>
+                      <Link className="task-title" to={studentTaskHref(task)}>{task.title}</Link>
                       <div className="task-meta">完成度 {task.progress}% · 截止 {formatDateTime(task.effective_deadline)}</div>
                     </div>
                     <div className="task-side">
                       <StatusBadge tone={taskStatusTone(task.status)}>{taskStatusLabel(task.status)}</StatusBadge>
-                      {task.assessment_available
+                      {studentTaskHref(task).endsWith("/assessment")
                         ? <Link className="btn sm primary" to={`/experiments/${task.public_id}/assessment`}>进入实验答题</Link>
                         : <Link className="btn sm" to={`/experiments/${task.public_id}`}>查看详情</Link>}
                     </div>
@@ -245,27 +256,31 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
                 empty={!announcements.data?.rows.length}
                 emptyState={<EmptyState title="暂无公告" />}>
                 <div>
-                  {(announcements.data?.rows ?? []).slice(0, 5).map((announcement) => (
-                    <div className="item" key={announcement.public_id}>
-                      <div><strong>{announcement.title}</strong><small>{formatDateTime(announcement.published_at)}</small></div>
-                    </div>
+                  {(announcements.data?.rows ?? []).map((announcement) => (
+                    <button type="button" className="item course-update-entry" key={announcement.public_id}
+                      onClick={() => setOpenedUpdate({ courseId, title: announcement.title, body: announcement.body || "暂无公告正文。", time: formatDateTime(announcement.published_at) })}>
+                      <span><strong>{announcement.title}</strong><small>{formatDateTime(announcement.published_at)}</small></span>
+                      <span className="subtle">查看公告</span>
+                    </button>
                   ))}
                 </div>
               </RequestStateView>
             </Panel>
 
             <Panel title={<h2>课程日历</h2>}>
-              <RequestStateView loading={events.isLoading} error={events.error}
-                onRetry={() => void events.refetch()}
-                empty={!events.data?.rows.length}
+              <RequestStateView loading={events.isLoading || tasks.isLoading} error={events.error || tasks.error}
+                onRetry={() => { void events.refetch(); void tasks.refetch(); }}
+                empty={!calendarEntries.length}
                 emptyState={<EmptyState title="暂无日历事件" />}>
                 <div>
-                  {(events.data?.rows ?? []).slice(0, 8).map((event) => (
-                    <div className="item" key={event.public_id}>
-                      <div><strong>{event.title}</strong><small>{formatDateTime(event.start_at)}</small></div>
-                      {event.kind ? <span className="status blue">{event.kind}</span> : null}
-                    </div>
-                  ))}
+                  {calendarEntries.map(event => {
+                    const content = <><span><strong>{event.title}</strong><small>{formatDateTime(event.date)}</small></span>
+                      <span className="status blue">{event.kind}</span></>;
+                    return event.href ? <Link className="item course-update-entry" key={event.id} to={event.href}>{content}</Link>
+                      : <button type="button" className="item course-update-entry" key={event.id}
+                        onClick={() => setOpenedUpdate({ courseId, title: event.title, body: event.body,
+                          time: `${formatDateTime(event.date)}${event.end ? ` — ${formatDateTime(event.end)}` : ""}` })}>{content}</button>;
+                  })}
                 </div>
               </RequestStateView>
             </Panel>
@@ -274,6 +289,11 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
           </>}
         </section>
       </div>
+      <Modal open={openedUpdate?.courseId === courseId && !chapterId && !discussionPage} onClose={() => setOpenedUpdate(null)} title={openedUpdate?.title || "课程动态"}
+        actions={<button type="button" className="btn" onClick={() => setOpenedUpdate(null)}>关闭</button>}>
+        <p className="subtle">{openedUpdate?.time}</p>
+        <Markdown source={openedUpdate?.body || ""} />
+      </Modal>
     </>
   );
 }

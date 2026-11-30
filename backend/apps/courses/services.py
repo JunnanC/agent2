@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import secrets
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,6 +43,15 @@ from .ports import (
     run_enrollment_activation_handlers,
 )
 from .selectors import has_course_capability, require_course_capability, require_owner
+
+COURSE_CODE_LENGTH = 10
+COURSE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def generate_course_code() -> str:
+    return "C" + "".join(
+        secrets.choice(COURSE_CODE_ALPHABET) for _ in range(COURSE_CODE_LENGTH - 1)
+    )
 
 
 def invitation_digest(code: str) -> str:
@@ -228,12 +238,10 @@ def create_course(
                 status=AcademicTerm.Status.CURRENT,
                 is_current=True,
             )
-    import secrets
-
     generated = not code.strip()
     for attempt in range(10):
         if generated:
-            code = f"C{timezone.now():%Y%m%d%H%M%S%f}{secrets.token_hex(4).upper()}"
+            code = generate_course_code()
         try:
             # A savepoint lets a unique-key collision retry without breaking the outer transaction.
             with transaction.atomic():

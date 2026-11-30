@@ -25,10 +25,12 @@ export function Home() {
     queryKey: keys.teachingTimetable(termParam),
     queryFn: () => timetableApi.teaching(termParam ? { term_id: termParam } : undefined),
     placeholderData: (previous) => previous,
+    refetchOnWindowFocus: true,
   });
   const courses = useQuery({
     queryKey: keys.teachingCourses({ scope: "agenda" }),
     queryFn: () => allPages((page) => teachingApi.courses({ page, page_size: 100 })),
+    refetchOnWindowFocus: true,
   });
   const data = timetable.isPlaceholderData ? undefined : timetable.data;
   const selectedTerm = data?.term ?? timetable.data?.terms.find((item) => item.public_id === termParam);

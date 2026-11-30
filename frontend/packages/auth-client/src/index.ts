@@ -26,10 +26,11 @@ export class ApiError extends Error {
   readonly requestId?: string;
   readonly payload?: ApiErrorPayload;
   readonly kind: ApiErrorKind;
+  readonly retryAfterMs?: number;
 
   constructor(init: {
     status: number; url: string; method: string; requestId?: string;
-    payload?: ApiErrorPayload; kind: ApiErrorKind;
+    payload?: ApiErrorPayload; kind: ApiErrorKind; retryAfterMs?: number;
   }) {
     super(init.payload?.message || `请求失败（${init.status}）`);
     this.name = "ApiError";
@@ -40,6 +41,7 @@ export class ApiError extends Error {
     this.payload = init.payload;
     this.kind = init.kind;
     this.traceId = init.payload?.trace_id;
+    this.retryAfterMs = init.retryAfterMs;
   }
 }
 
@@ -147,6 +149,13 @@ function absoluteUrl(path: string, query?: RequestOptions["query"], prefix: stri
   return `${prefix}${path}${suffix ? `?${suffix}` : ""}`;
 }
 
+function retryDelayFromHeader(response: Response): number | undefined {
+  const value = response.headers.get("Retry-After");
+  if (!value) return undefined;
+  const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(delay) ? Math.max(0, delay) : undefined;
+}
+
 async function parseResponse<T>(response: Response, url: string, method: string): Promise<EnvelopeSuccess<T>> {
   const requestId = response.headers.get("X-Request-ID") ?? undefined;
   if (!response.ok) {
@@ -159,8 +168,11 @@ async function parseResponse<T>(response: Response, url: string, method: string)
     }
     throw new ApiError({
       status: response.status, url, method, requestId,
-      payload: payload ?? { code: `HTTP_${response.status}`, message: "服务暂时无法处理请求" },
+      payload: payload ?? { code: `HTTP_${response.status}`, message: response.status === 429
+        ? "请求频率过高，请稍后重试。"
+        : "服务暂时无法处理请求" },
       kind: classify(response.status, payload?.code),
+      retryAfterMs: retryDelayFromHeader(response),
     });
   }
   if (response.status === 204) {

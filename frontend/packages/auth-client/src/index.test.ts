@@ -95,6 +95,13 @@ describe("auth-client request", () => {
     expect((error as ApiError).kind).toBe("conflict");
   });
 
+  it("retains the gateway retry delay on an unwrapped 429 response", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(429, { message: "API rate limit exceeded" }, { "Retry-After": "12" }));
+    await expect(request("/me")).rejects.toMatchObject({
+      kind: "rate-limited", retryAfterMs: 12_000,
+    });
+  });
+
   it("If-Match 与幂等键都进入请求头", async () => {
     await request("/tasks", {
       method: "PUT", body: { x: 1 },

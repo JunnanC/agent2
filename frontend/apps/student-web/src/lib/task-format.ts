@@ -68,6 +68,16 @@ export function isTaskActionable(task: Pick<Task, "status" | "allowed_actions" |
   return !["COMPLETED", "WITHDRAWN"].includes(task.status);
 }
 
+/** Open an available assessment directly; keep unavailable tasks on their detail page. */
+export function studentTaskHref(task: Task, now = Date.now()): string {
+  const deadline = task.effective_deadline || task.window_end;
+  const available = task.assessment_available && !task.blockers.length &&
+    !["WITHDRAWN", "FAILED", "EXPIRED", "CANCELLED", "ARCHIVING"].includes(task.status) &&
+    (!task.window_start || new Date(task.window_start).getTime() <= now) &&
+    (!deadline || now < new Date(deadline).getTime());
+  return `/experiments/${task.public_id}${available ? "/assessment" : ""}`;
+}
+
 export const ACTION_LABELS: Record<string, string> = {
   start: "开始任务",
   enter: "进入工作台",
