@@ -264,6 +264,7 @@ export interface CalendarEvent {
   course_id?: string;
   course_title?: string;
   title: string;
+  description?: string;
   start_at: Iso8601;
   end_at?: Iso8601 | null;
   kind?: string;

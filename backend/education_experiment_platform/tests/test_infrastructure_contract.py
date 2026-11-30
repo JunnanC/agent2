@@ -403,6 +403,7 @@ def test_workspaces_minio_policy_scopes_versioned_workspace_objects() -> None:
         "arn:aws:s3:::edu-platform/workspaces/*",
         "arn:aws:s3:::edu-platform/assessment/*",
         "arn:aws:s3:::edu-platform/assessment-tests/*",
+        "arn:aws:s3:::edu-platform/assessment-uploads/*",
         "arn:aws:s3:::edu-platform/reports/*",
         "arn:aws:s3:::edu-platform/archives/*",
     }

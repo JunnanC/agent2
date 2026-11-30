@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { studentApi, taskApi } from "@edu/api-client";
@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView"); });
 function show(path = "/courses/course-1") {
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/courses/:courseId/chapters/:chapterId" element={<CourseDetail />} /><Route path="/courses/:courseId" element={<CourseDetail />} /><Route path="/courses/:courseId/questions" element={<CourseDetail discussionPage />} /><Route path="/courses" element={<p>我的课程列表</p>} /></Routes>
+    <Routes><Route path="/courses/:courseId/chapters/:chapterId" element={<CourseDetail />} /><Route path="/courses/:courseId" element={<CourseDetail />} /><Route path="/courses/:courseId/questions" element={<CourseDetail discussionPage />} /><Route path="/courses" element={<p>我的课程列表</p>} /><Route path="/experiments/:taskId/assessment" element={<p>实验答题页</p>} /><Route path="/experiments/:taskId" element={<p>实验详情页</p>} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
 }
 
@@ -176,4 +176,30 @@ it("在自然页面滚动时使用视口追踪活动章节", async () => {
   }
   fireEvent.scroll(window);
   await waitFor(() => expect(screen.getByRole("button", { name: /第2章/ })).toHaveAttribute("aria-current", "location"));
+});
+
+
+it("点击公告读取完整 Markdown 正文，关闭后可以查看日历事件详情", async () => {
+  vi.mocked(studentApi.courseDetail).mockResolvedValue(course);
+  vi.mocked(studentApi.courseAnnouncements).mockResolvedValue({ ...empty, rows: [{ public_id: "notice-1", title: "课程导学与实验环境说明", body: "请先安装 **Java 环境**。", published_at: "2026-11-17T13:18:00" }] });
+  vi.mocked(studentApi.courseCalendarEvents).mockResolvedValue({ ...empty, rows: [{ public_id: "event-1", title: "实验二答疑", starts_at: "2026-11-20T14:00:00", start_at: "2026-11-20T14:00:00", end_at: "2026-11-20T15:00:00", description: "请带上自己的代码与问题。" }] });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: /课程导学与实验环境说明/ }));
+  const dialog = screen.getByRole("dialog", { name: "课程导学与实验环境说明" });
+  expect(within(dialog).getByText("Java 环境")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "关闭" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /实验二答疑/ }));
+  expect(within(screen.getByRole("dialog")).getByText("请带上自己的代码与问题。")).toBeInTheDocument();
+});
+
+it.each([true, false])("日历实验使用任务 ID 跳转，答题可用性为 %s", async available => {
+  vi.mocked(studentApi.courseDetail).mockResolvedValue(course);
+  vi.mocked(taskApi.list).mockResolvedValue({ ...empty, rows: [{ public_id: "task-1", course_id: "course-1", publication_id: "pub-1", title: "第一次编程实验", status: "ASSIGNED", progress: 0, row_version: "1", blockers: [], allowed_actions: [], assessment_available: available,
+    window_start: new Date(Date.now() - 60_000).toISOString(), effective_deadline: new Date(Date.now() + 60_000).toISOString() }] });
+  show();
+  const entry = await screen.findByRole("link", { name: /第一次编程实验.*实验任务/ });
+  expect(entry).toHaveAttribute("href", `/experiments/task-1${available ? "/assessment" : ""}`);
+  fireEvent.click(entry);
+  expect(await screen.findByText(available ? "实验答题页" : "实验详情页")).toBeInTheDocument();
 });

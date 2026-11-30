@@ -8,14 +8,6 @@ import { EmptyState, LoadingState } from "@edu/ui";
 import { TeacherDialog, TeacherIcon } from "@/components/teacher-b";
 import { TeacherHeader } from "@/components/teacher-header";
 import { useSession } from "./session";
-import { usePortalEvents } from "./providers";
-
-export function PortalSSEBridge() {
-  const session = useSession();
-  const streamRef = useRef<import("@edu/event-client").PortalEventStream | null>(null);
-  usePortalEvents({ enabled: session.me != null, streamRef });
-  return null;
-}
 
 export function AuthGuard() {
   const session = useSession();

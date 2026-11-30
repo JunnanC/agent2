@@ -1,9 +1,7 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authFlow, ApiError } from "@edu/auth-client";
 import { meApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { queryClient } from "./providers";
 
 export interface SessionState {
   me?: Awaited<ReturnType<typeof meApi.retrieve>>;
@@ -13,12 +11,20 @@ export interface SessionState {
   logout: () => Promise<void>;
 }
 
+function isTransient(error: unknown): error is ApiError {
+  return error instanceof ApiError &&
+    (error.kind === "rate-limited" || error.kind === "network" || error.kind === "unavailable");
+}
+
 export function useSession(): SessionState {
-  const [reloadFlag, setReloadFlag] = useState(0);
+  const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: [...keys.me(), reloadFlag],
+    queryKey: keys.me(),
     queryFn: () => meApi.retrieve(),
-    retry: false,
+    retry: (failureCount, error) => failureCount < 2 && isTransient(error),
+    retryDelay: (attempt, error) => Math.max(
+      1000 * 2 ** attempt, error instanceof ApiError ? error.retryAfterMs ?? 0 : 0,
+    ),
   });
 
   const error = query.error instanceof ApiError ? query.error : null;
@@ -26,8 +32,8 @@ export function useSession(): SessionState {
   return {
     me: query.data,
     loading: query.isPending,
-    error,
-    reload: () => setReloadFlag((n) => n + 1),
+    error: query.data && isTransient(error) ? null : error,
+    reload: () => { void query.refetch({ cancelRefetch: false }); },
     logout: async () => {
       try {
         await authFlow.logout();

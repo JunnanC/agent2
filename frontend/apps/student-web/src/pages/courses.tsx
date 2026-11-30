@@ -48,7 +48,7 @@ export function Courses() {
               const title = enrollment.course_title || "未命名课程";
               return <div className="student-course-row" key={enrollment.public_id}>
                 <div className="student-course-code">
-                  <span className="course-card-code">{enrollment.course_code || "课程"}</span>
+                  <span className="course-card-code" title={enrollment.course_code || "课程"}>{enrollment.course_code || "课程"}</span>
                   <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                 </div>
                 <div className="student-course-main">

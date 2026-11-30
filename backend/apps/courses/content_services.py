@@ -45,7 +45,7 @@ from .models import (
     Question,
 )
 from .selectors import active_enrollment, require_course_capability, require_owner
-from .services import ActorContext, _audit, _event, apply_for_course
+from .services import ActorContext, _audit, _event, apply_for_course, generate_course_code
 
 
 def _course(course_id: str) -> Course:
@@ -907,23 +907,33 @@ def execute_copy_job(*, job_id: str, actor: User, context: ActorContext) -> Cour
     if job.status == CourseCopyJob.Status.COMPLETED:
         return job
     CourseCopyJob.objects.filter(pk=job.pk).update(status=CourseCopyJob.Status.RUNNING)
-    code = str(job.options.get("code") or f"{source.code}-COPY-{job.public_id[-6:]}")[:64]
-    target = Course.objects.filter(code=code).first()
+    code = str(job.options.get("code") or "").strip()[:64]
+    generated = not code
+    target = Course.objects.filter(code=code).first() if code else None
     if target is None:
-        target = Course.objects.create(
-            code=code,
-            title=str(job.options.get("title") or f"{source.title}（副本）"),
-            summary=source.summary,
-            description=source.description,
-            owner=actor,
-            visibility=source.visibility,
-            enrollment_mode=source.enrollment_mode,
-            capacity=source.capacity,
-            enrollment_start=source.enrollment_start,
-            enrollment_end=source.enrollment_end,
-            teaching_start=source.teaching_start,
-            teaching_end=source.teaching_end,
-        )
+        for attempt in range(10):
+            if generated:
+                code = generate_course_code()
+            try:
+                with transaction.atomic():
+                    target = Course.objects.create(
+                        code=code,
+                        title=str(job.options.get("title") or f"{source.title}（副本）"),
+                        summary=source.summary,
+                        description=source.description,
+                        owner=actor,
+                        visibility=source.visibility,
+                        enrollment_mode=source.enrollment_mode,
+                        capacity=source.capacity,
+                        enrollment_start=source.enrollment_start,
+                        enrollment_end=source.enrollment_end,
+                        teaching_start=source.teaching_start,
+                        teaching_end=source.teaching_end,
+                    )
+                break
+            except IntegrityError:
+                if not generated or attempt == 9:
+                    raise
         from .services import _staff_event
 
         staff = target.staff.create(

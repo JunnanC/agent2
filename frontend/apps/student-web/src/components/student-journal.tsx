@@ -3,13 +3,11 @@ import { Link } from "react-router-dom";
 import type { TimetableSchedule } from "@edu/api-client";
 import { Icon, RequestStateView, type CalendarItem } from "@edu/ui";
 import type { useStudentTimetable } from "@/lib/use-student-timetable";
+import { StudentWeekTimetable } from "./student-week-timetable";
+import { occursOn, scheduleKey, shiftDate, shortDate } from "@/lib/timetable-display";
 
 const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-function shiftDate(date: Date, days: number) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
-}
 
 function MonthCalendar({ date, items, onSelect }: { date: Date; items: CalendarItem[]; onSelect: (key: string) => void }) {
   const [offset, setOffset] = useState(0);
@@ -38,11 +36,6 @@ function MonthCalendar({ date, items, onSelect }: { date: Date; items: CalendarI
       })}
     </div>
   </section>;
-}
-
-function slotKey(slot: TimetableSchedule) {
-  return [slot.course_id, slot.course_code, slot.weekday, slot.start_period, slot.end_period,
-    slot.week_start, slot.week_end, slot.week_parity, slot.classroom].join("|");
 }
 
 function Lesson({ slot, week }: { slot: TimetableSchedule; week: boolean }) {
@@ -74,8 +67,10 @@ export function StudentJournal({ schedule, date, onSelect, items, children }: Jo
   const weekday = (selected.getDay() + 6) % 7;
   const monday = shiftDate(selected, -weekday);
   const data = timetable.data;
-  const slots = (data?.schedules ?? []).filter(slot => weekView || slot.weekday === weekday + 1)
+  const slots = (data?.schedules ?? []).filter(slot => slot.weekday === weekday + 1 && occursOn(slot, selected, data?.term))
     .sort((a, b) => a.weekday - b.weekday || a.start_period - b.start_period);
+  const today = new Date();
+  const thisMonday = shiftDate(today, -(today.getDay() + 6) % 7);
   const requestState = { loading: timetable.isPending, error: timetable.error, onRetry: () => void timetable.refetch() };
 
   return <>
@@ -106,15 +101,19 @@ export function StudentJournal({ schedule, date, onSelect, items, children }: Jo
           })}
         </div>
         <div className="agenda-section-title agenda-lesson-title">
-          <h2>{weekView ? "学期周课表" : `周${weekdays[weekday]}排课规则`}</h2>
+          <h2>{weekView ? "学期周课表" : "今日课程"}</h2>
+          <div className="agenda-week-controls">
           <div className="agenda-week-step">
             <button type="button" aria-label="上一周" onClick={() => onSelect(dateKey(shiftDate(selected, -7)))}><Icon name="chevron-left" size={14} /></button>
-            <span>{monday.getMonth() + 1}/{monday.getDate()} – {shiftDate(monday, 6).getMonth() + 1}/{shiftDate(monday, 6).getDate()}</span>
+            <span>{shortDate(monday)} – {shortDate(shiftDate(monday, 6))}</span>
             <button type="button" aria-label="下一周" onClick={() => onSelect(dateKey(shiftDate(selected, 7)))}><Icon name="chevron-right" size={14} /></button>
           </div>
+          {weekView && <button type="button" className="btn agenda-jump-week" disabled={dateKey(monday) === dateKey(thisMonday)} onClick={() => onSelect(dateKey(today))}>本周</button>}
+          </div>
         </div>
-        <RequestStateView {...requestState} empty={!slots.length} emptyState={<p className="agenda-empty">{weekView ? "本学期暂无排课。" : "所选星期暂无排课规则。"}</p>}>
-          <ul className="agenda-lessons">{slots.map(slot => <li key={slotKey(slot)}><Lesson slot={slot} week={weekView} /></li>)}</ul>
+        <RequestStateView {...requestState} empty={!weekView && !slots.length} emptyState={<p className="agenda-empty">今日暂无课程。</p>}>
+          {weekView ? <StudentWeekTimetable slots={data?.schedules ?? []} selected={selected} term={data?.term} />
+            : <ul className="agenda-lessons">{slots.map(slot => <li key={scheduleKey(slot)}><Lesson slot={slot} week={false} /></li>)}</ul>}
         </RequestStateView>
         <section className="agenda-tasks">
           <div className="agenda-section-title"><h2>待完成任务</h2><Link to="/experiments">全部实验</Link></div>

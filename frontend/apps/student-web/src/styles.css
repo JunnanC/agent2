@@ -6,6 +6,14 @@
 .student-portal .course-card[href]:hover{transform:none;box-shadow:none;background:var(--surface-soft)}
 .student-portal .course-card-head{padding:24px 24px 0;gap:12px}
 .student-portal .course-card-code{font:12px Consolas,monospace;letter-spacing:0}
+.student-portal .student-course-code .course-card-code{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.student-portal .student-course-code .status{flex-shrink:0}
+.course-update-entry{width:100%;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;cursor:pointer;gap:12px}
+.course-update-entry > span:first-child{min-width:0;display:grid;gap:4px}
+.course-update-entry strong{overflow-wrap:anywhere}
+.course-update-entry small{color:var(--muted)}
+.course-update-entry:hover{background:var(--surface-soft)}
+.course-update-entry:hover strong{text-decoration:underline;text-underline-offset:3px}
 .student-portal .course-card-body{justify-items:start;align-content:start;text-align:left;padding:24px;gap:12px}
 .student-portal .course-card-body h3{font-size:20px;font-weight:500}
 .student-portal .course-card-body p{font-size:13px;line-height:1.6}
@@ -225,6 +233,31 @@
 .agenda-lesson-title { min-height: 64px; }
 .agenda-folio h2 { font-size: 21px; }
 .agenda-week-step { gap: 3px; font-size: 12px; }
+.agenda-week-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agenda-jump-week { min-height: 36px; padding: 5px 12px; font-size: 13px; }
+.agenda-week-summary { margin: -5px 0 12px; color: var(--muted); font-size: 13px; }
+.student-week-scroll { overflow-x: auto; }
+.student-week-grid { display: table; width: 100%; min-width: calc(58px + var(--week-days) * 130px); border-collapse: collapse; table-layout: fixed; }
+.student-week-row { display: table-row; }
+.student-week-cell { display: table-cell; width: auto; height: 79px; padding: 5px; border: solid var(--line); border-width: 1px 0 0 1px; vertical-align: top; }
+.student-week-period { width: 58px; border-left: 0; text-align: center; vertical-align: middle; color: var(--muted); font-size: 12px; font-weight: 400; }
+.student-week-day { height: 51px; text-align: center; vertical-align: middle; background: #f9f5ef; font-size: 13px; }
+.student-week-day strong, .student-week-day span { display: block; }
+.student-week-day span { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.student-week-day.is-selected { background: #f1e7e5; border-top: 2px solid var(--teal); color: var(--teal); }
+.student-week-day.is-selected span, .student-week-day[aria-current=date] span { color: var(--teal); font-weight: 700; }
+.student-week-cell.is-selected-column { background: #fbf5f3; }
+.student-week-table [data-tone=blue] { --course-mark: #718cab; --course-fill: #edf2f8; --course-hover: #e1eaf5; --course-ink: #2e4c68; }
+.student-week-table [data-tone=teal] { --course-mark: #77967b; --course-fill: #edf4e7; --course-hover: #e0eddc; --course-ink: #2d5238; }
+.student-week-table [data-tone=slate] { --course-mark: #ac8a55; --course-fill: #f6f0e3; --course-hover: #f1e6d1; --course-ink: #614b27; }
+.student-week-slot { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 61px; padding: 8px; border-radius: 6px; border-left: 3px solid var(--course-mark); background: var(--course-fill); color: var(--course-ink); line-height: 1.35; overflow-wrap: anywhere; }
+a.student-week-slot:hover { background: var(--course-hover); color: var(--course-ink); }
+.student-week-slot + .student-week-slot { margin-top: 4px; }
+.student-week-slot strong { font-size: 13px; }
+.student-week-slot span { font-size: 12px; }
+.student-week-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; border-top: 1px solid var(--line); padding: 10px 16px; font-size: 12px; color: var(--muted); }
+.student-week-legend > span { display: inline-flex; align-items: baseline; gap: 6px; }
+.student-week-legend i { flex: none; width: 9px; height: 9px; border-radius: 2px; background: var(--course-mark); }
 .agenda-lessons { margin: 0; padding: 0; list-style: none; }
 .agenda-lessons li + li { border-top: 1px solid var(--line); }
 .agenda-lesson { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 18px; background: #f7f1e8; color: var(--ink); }

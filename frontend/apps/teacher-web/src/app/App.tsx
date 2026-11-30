@@ -7,7 +7,7 @@ import { teachingApi } from "@edu/api-client";
 import { EmptyState, LoadingState } from "@edu/ui";
 import { AppProviders, queryClient } from "./providers";
 import { keys } from "@edu/query-keys";
-import { AuthGuard, PortalSSEBridge } from "./guards";
+import { AuthGuard } from "./guards";
 import { Login } from "@/pages/login";
 import { Register } from "@/pages/register";
 import { Home } from "@/pages/home";
@@ -26,7 +26,6 @@ export function App(): JSX.Element {
     <AppProviders>
       <BrowserRouter>
         <RequestHookBridge />
-        <PortalSSEBridge />
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />

@@ -1,4 +1,4 @@
-import { PlatformMark } from "@edu/ui";
+import { LoginForm } from "@edu/ui";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authFlow } from "@edu/auth-client";
@@ -29,8 +29,8 @@ export function Login() {
         setError("此账号没有教师门户资格；请使用完成教师认证的账号，或走资格申请流程。");
         return;
       }
-      queryClient.setQueryData([...keys.me(), "current"], me);
-      queryClient.invalidateQueries();
+      queryClient.clear();
+      queryClient.setQueryData(keys.me(), me);
       navigate("/", { replace: true });
     } catch (caught) {
       const status = (caught as { status?: number }).status;
@@ -43,26 +43,20 @@ export function Login() {
   };
 
   return (
-    <div className="auth-shell">
-      <form className="auth-card" onSubmit={submit} noValidate>
-        <div className="auth-brand">
-          <span className="brand-mark"><PlatformMark size={26} /></span>
-          <span className="brand-name">实验教学平台</span>
-          <span className="auth-portal">教师门户</span>
-        </div>
-        <h1>登录教师门户</h1>
-        <label className="form-label" htmlFor="t-identifier">账号 / 邮箱</label>
-        <input id="t-identifier" className="field" autoComplete="username"
-          value={identifier} onChange={(event) => setIdentifier(event.target.value)} />
-        <label className="form-label" htmlFor="t-password">密码</label>
-        <input id="t-password" type="password" className="field" autoComplete="current-password"
-          value={password} onChange={(event) => setPassword(event.target.value)} />
-        {error ? <div className="field-error" role="alert">{error}</div> : null}
-        <button type="submit" className="btn primary" style={{ marginTop: 6, justifyContent: "center" }} disabled={submitting}>
-          {submitting ? "登录中…" : "登录"}
-        </button>
-        <div className="auth-footer"><Link to="/register">注册教师账号</Link></div>
-      </form>
-    </div>
+    <LoginForm
+      portal="教师门户"
+      title="登录教师门户"
+      identifierId="t-identifier"
+      identifierLabel="账号 / 邮箱"
+      passwordId="t-password"
+      identifier={identifier}
+      password={password}
+      onIdentifierChange={setIdentifier}
+      onPasswordChange={setPassword}
+      onSubmit={submit}
+      submitting={submitting}
+      error={error}
+      footer={<Link to="/register">注册教师账号</Link>}
+    />
   );
 }
