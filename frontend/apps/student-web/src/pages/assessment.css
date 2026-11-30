@@ -269,6 +269,9 @@
 .assessment-guidance { display: grid; gap: 0.75rem; padding: 1rem; }
 .assessment-guidance h2 { margin: 0; font-size: 1rem; }
 .assessment-guidance-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.assessment-ai-explanation { margin-top: 12px; padding: 12px; border-inline-start: 2px solid var(--teal); background: var(--assessment-mist); }
+.assessment-ai-explanation h3 { margin: 0; font-size: 1rem; }
+.assessment-ai-explanation p { margin: 8px 0; }
 .assessment-guidance .assessment-question-list { display: grid; }
 .assessment-guidance .assessment-question-list .btn {
   justify-content: start;

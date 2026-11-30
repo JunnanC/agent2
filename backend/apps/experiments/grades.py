@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.db.models import Q
 
-from .models import ExperimentRetakeLink, ExperimentTask
+from .models import ExperimentRetakeLink, ExperimentTask, PublishedExperimentGrade
 
 
 def task_grades(
@@ -33,11 +33,19 @@ def task_grades(
         assessment_tasks[link.source_task_id] = link.source_task
         if link.retake_task_id:
             assessment_tasks[link.retake_task_id] = link.retake_task
+    published_grades = dict(PublishedExperimentGrade.objects.filter(
+        task_id__in=[task.pk for task in tasks if task.publication.grades_published_at],
+    ).values_list("task_id", "result"))
     assessment_scores: dict[int, dict[str, object]] = {}
     for task in assessment_tasks.values():
         if session_for(task) or task.publication.direct_assessment:
             if task.pk in result:
                 result[task.pk]["parts"] = part_scores(task, student=student)
+                published = published_grades.get(task.pk)
+                if published is not None:
+                    result[task.pk].update(
+                        score=published["score"], max_score=published["max_score"],
+                    )
             continue
         questions = PublicationTask.objects.filter(
             publication_chapter__publication_id=task.publication_id,

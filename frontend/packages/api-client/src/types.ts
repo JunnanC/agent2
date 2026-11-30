@@ -307,6 +307,7 @@ export interface Task {
   student_id?: string;
   student_name?: string;
   score?: string | null;
+  max_score?: string;
   retake_of_task_id?: string | null;
   has_retake?: boolean;
   retake_task_id?: string | null;

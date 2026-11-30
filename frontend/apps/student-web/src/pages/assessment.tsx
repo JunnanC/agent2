@@ -2,7 +2,7 @@ import { AssetActions } from "@/components/asset-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { assessmentApi, labAssessmentApi, reportApi } from "@edu/api-client";
 import type { Assessment, AssessmentLanguage, CaseResult, ChoiceQuestion, ProgrammingQuestion } from "@edu/api-client";
 import { newIdempotencyKey } from "@edu/auth-client";
@@ -120,6 +120,25 @@ function useAutosave<T>({ load, save, register, draftKey, immediate = false, sav
   return { value, change, status, touched, failed: /保存失败|版本冲突/.test(status), flush };
 }
 
+function AnswerExplanation({ taskId, questionId }: { taskId: string; questionId: string }) {
+  const explanation = useMutation({ mutationFn: () => assessmentApi.explainAnswer(taskId, questionId) });
+  const status = (explanation.error as { status?: number } | null)?.status;
+  return <section className="assessment-ai-explanation" aria-label="本题 AI 解析">
+    {!explanation.data && <button className="btn sm" type="button" disabled={explanation.isPending}
+      onClick={() => explanation.mutate()}>
+      {explanation.isPending ? "正在生成…" : explanation.isError ? "重试 AI 解析" : "AI 解析"}
+    </button>}
+    {explanation.isPending && <p role="status">正在根据本次作答生成解析…</p>}
+    {explanation.isError && <p role="alert">{status === 429 ? "请求过于频繁，请稍后再试。" : "AI 解析暂时无法生成，请重试。"}</p>}
+    {explanation.data && <div role="status" className="assessment-guidance-text">
+      <h3>AI 解析</h3>
+      <p>{explanation.data.reason}</p>
+      <p><strong>下一步</strong> {explanation.data.next_step}</p>
+      <small className="subtle">AI 生成，仅供参考</small>
+    </div>}
+  </section>;
+}
+
 function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected, result, direct, current, number, onAnswered }: {
   taskId: string; question: ChoiceQuestion; register: Register; disabled: boolean;
   submittedSelected?: string[]; result?: { score: string | null; max_score: string };
@@ -166,6 +185,7 @@ function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected,
       <p>正确选项：{question.options.filter((o) => question.correct_option_ids!.includes(o.id)).map((o) => o.text).join("；")}</p>
       <p>{question.explanation}</p>
     </div>}
+    {question.ai_explanation_available && <AnswerExplanation taskId={taskId} questionId={question.id} />}
   </article>;
 }
 
@@ -297,6 +317,7 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
       {question.explanation && <div className="assessment-guidance">
         <h3>题目解析</h3><p className="assessment-guidance-text">{question.explanation}</p>
       </div>}
+      {question.ai_explanation_available && <AnswerExplanation taskId={taskId} questionId={question.id} />}
     </section>
 
     <section className="assessment-code-workspace" aria-label="代码与调试">

@@ -4,6 +4,7 @@ from django.http import HttpRequest
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsUserPortal
@@ -12,6 +13,7 @@ from apps.core.idempotency import StoredResponse
 
 from .assessment import (
     assessment_data,
+    assessment_explanation,
     read_draft,
     report_draft,
     request_run,
@@ -79,6 +81,34 @@ class AssessmentView(APIView):
     @extend_schema(responses=AssessmentResponseSerializer)
     def get(self, request: HttpRequest, task_id: str) -> Response:
         return _response(request, assessment_data(actor=request.user, task_id=task_id))
+
+
+class AnswerExplanationSerializer(serializers.Serializer):
+    reason = serializers.CharField()
+    next_step = serializers.CharField()
+
+
+class AnswerExplanationResponseSerializer(AssessmentResponseSerializer):
+    data = AnswerExplanationSerializer()
+
+
+class AnswerExplanationThrottle(UserRateThrottle):
+    scope = "answer_explanation"
+    rate = "10/min"
+
+
+class AnswerExplanationView(APIView):
+    permission_classes = [IsUserPortal]
+    throttle_classes = [AnswerExplanationThrottle]
+
+    @extend_schema(
+        request=None, responses=AnswerExplanationResponseSerializer,
+        parameters=[IDEMPOTENCY_KEY], extensions={"x-portals": ["USER"]},
+    )
+    def post(self, request: HttpRequest, task_id: str, question_id: str) -> Response:
+        return _response(request, assessment_explanation(
+            actor=request.user, task_id=task_id, question_id=question_id,
+        ))
 
 
 class AssessmentHistoryView(APIView):

@@ -13,6 +13,7 @@ vi.mock("@edu/ui", async original => ({
 }));
 
 vi.mock("@edu/api-client", () => ({ assessmentApi: {
+  explainAnswer: vi.fn(),
   get: vi.fn(async () => ({
     task_id: "task", questions: [{ id: "q", title: "栈", description: "访问顺序", instructions: "", task_type: "SINGLE_CHOICE", max_score: "5", options: [{ id: "a", text: "先进先出" }, { id: "b", text: "后进先出" }] }],
     sections: [{ kind: "CHOICE", status: "NOT_SUBMITTED", grading_status: "NOT_SUBMITTED", score: null, deadline: "2099-01-01T00:00:00Z" }],
@@ -113,6 +114,34 @@ it("shows the submitted answer sheet and per-question score after the deadline",
   expect(screen.getByText("本题得分：5 / 5 · 正确")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "查看答卷" }));
   expect(await screen.findByText("第 1 次提交答卷")).toBeTruthy();
+  client.clear();
+});
+
+it("generates a published answer explanation and lets the student retry after failure", async () => {
+  const paper = await assessmentApi.get("task");
+  vi.mocked(assessmentApi.get).mockResolvedValueOnce({ ...paper,
+    direct_assessment: true, grades_published_at: "2026-11-30T00:00:00Z",
+    questions: paper.questions.map(question => ({ ...question, ai_explanation_available: true })),
+    sections: paper.sections.map(section => ({ ...section, editable: false })),
+  });
+  let rejectRequest: (error: Error) => void = () => {};
+  vi.mocked(assessmentApi.explainAnswer)
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRequest = reject; }))
+    .mockResolvedValueOnce({ reason: "栈按后进先出处理。", next_step: "画出两次入栈后的出栈顺序。" });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+
+  fireEvent.click(await screen.findByRole("button", { name: "AI 解析" }));
+  expect(await screen.findByRole("button", { name: "正在生成…" })).toBeDisabled();
+  expect(assessmentApi.explainAnswer).toHaveBeenCalledWith("task", "q");
+  rejectRequest(new Error("Unavailable"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("AI 解析暂时无法生成");
+  fireEvent.click(screen.getByRole("button", { name: "重试 AI 解析" }));
+  expect(await screen.findByText("栈按后进先出处理。")).toBeInTheDocument();
+  expect(screen.getByText(/画出两次入栈后的出栈顺序/)).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
   client.clear();
 });
 

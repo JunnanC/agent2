@@ -99,8 +99,8 @@ export function GradeAnalysis({ courseId }: { courseId: string }) {
         {visibleTasks.map(t => <tr key={t.public_id}>
           <td>{t.student_name ?? "—"}</td><td>{t.title}</td><td>{TASK_STATUS_LABEL[t.status ?? ""] ?? t.status}</td>
           <td>{t.parts?.length ? t.parts.map(part => <div key={part.kind}>
-            {assessmentPartLabel[part.kind]} · {part.score == null ? "—" : part.score + " / 100"} · {partStatus[part.status]}
-            {part.score_cap === 60 && " · 上限 60"}
+            {assessmentPartLabel[part.kind]} · {part.score == null ? "—" : `${part.score} / ${part.max_score}`} · {partStatus[part.status]}
+            {part.score_cap < Number(part.max_score) && ` · 上限 ${part.score_cap}`}
           </div>) : gradeFor(t.public_id ?? "")}</td>
           <td>{t.workspace_available || t.parts?.length
             ? <Link to={`/courses/${courseId}/reviews?task=${t.public_id}&tab=reports`}>分项成绩与补做</Link>

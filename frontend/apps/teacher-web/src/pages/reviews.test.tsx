@@ -6,7 +6,9 @@ import { ToastProvider } from "@edu/ui";
 import { assessmentTeachingApi } from "@edu/api-client";
 import { Reviews } from "./reviews";
 
-vi.mock("@edu/api-client", () => ({ assessmentTeachingApi: {
+vi.mock("@edu/api-client", async original => ({
+  ...await original<typeof import("@edu/api-client")>(),
+  assessmentTeachingApi: {
   reviews: vi.fn(), review: vi.fn(), saveReview: vi.fn(), reportSuggestion: vi.fn(),
 } }));
 afterEach(cleanup);
@@ -65,6 +67,7 @@ it("shows a read-only answer sheet for choice submissions", async () => {
   }]);
   vi.mocked(assessmentTeachingApi.review).mockResolvedValue({
     student_name: "李四",
+    parts: [{ kind: "CHOICE", score: "32.00", max_score: "40.00", score_cap: 40, status: "SUBMITTED" }],
     sections: [{
       kind: "CHOICE", status: "SUBMITTED", submission_version: 1, row_version: 3,
       questions: [], grading_status: "COMPLETED", max_score: "5",
@@ -84,7 +87,9 @@ it("shows a read-only answer sheet for choice submissions", async () => {
 
   fireEvent.click(await screen.findByRole("button", { name: /打开答卷：李四 · 选择题/ }));
   expect(await screen.findByRole("heading", { name: "选择题答卷" })).toBeInTheDocument();
-  expect(screen.getAllByText(/5 \/ 5/).length).toBeGreaterThan(0);
+  expect(screen.getByText("32.00 / 40.00")).toBeInTheDocument();
+  expect(screen.getByText("自动判分 · 本卷 32.00 / 40.00 分")).toBeInTheDocument();
+  expect(screen.queryByText(/32\.00 \/ 100/)).toBeNull();
   expect(screen.getAllByText("后进先出").length).toBeGreaterThan(0);
   expect(screen.getByText("栈顶元素最先出栈。")).toBeInTheDocument();
   client.clear();

@@ -8,14 +8,24 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.utils import timezone
 
-from apps.agents.lab_agent import WordReview
+from apps.agents.lab_agent import AnswerExplanation, WordReview
 from apps.core.models import ObjectAsset
 from apps.experiments.grades import task_grades
-from apps.experiments.models import TaskPublication, TeachingEnvironment
+from apps.experiments.models import (
+    AssessmentRun,
+    AssessmentSection,
+    ProgrammingSubmission,
+    QuestionGrade,
+    QuestionSubmission,
+    SectionSubmission,
+    TaskPublication,
+    TeachingEnvironment,
+)
 from apps.governance.models import RuntimeAdapter
 from apps.reports.assessment_review import review_word_report
 from apps.reports.models import ReportSubmission
 from apps.reports.word_review import WORD, document_paragraphs
+from apps.workspaces.models import WorkspaceSnapshot
 
 from .helpers import create_domain, create_enrollment
 
@@ -58,7 +68,7 @@ class TestDirectExperiment(TestCase):
         self.student_client, self.student_headers = self._login("USER", self.student.email)
         self.course_url = f"/api/v2/teaching/courses/{self.course.public_id}"
 
-    def make_publication(self, *, program: bool = False) -> TaskPublication:
+    def make_publication(self, *, program: bool = False, report_max: str = "70") -> TaskPublication:
         now = timezone.now()
         env_id = ""
         if program:
@@ -119,7 +129,7 @@ class TestDirectExperiment(TestCase):
                 "part_maxima": {
                     "CHOICE": "0" if program else "30",
                     "PROGRAMMING": "75" if program else "0",
-                    "REPORT": "0" if program else "70",
+                    "REPORT": "0" if program else report_max,
                 },
             },
             content_type="application/json",
@@ -157,6 +167,113 @@ class TestDirectExperiment(TestCase):
         assert data.json()["data"]["questions"][0]["samples"] == [
             {"input": "open", "output": "open"}
         ]
+
+    def test_ai_explains_only_the_students_published_current_choice_submission(self) -> None:
+        other = create_enrollment(self.course, suffix="explanation-other")
+        other_client, other_headers = self._login("USER", other.student.email)
+        publication = self.make_publication()
+        question = publication.chapter_snapshots.get().task_snapshots.get()
+        task = publication.tasks.get(student=self.student)
+        path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
+        section = AssessmentSection.objects.create(task=task, kind="CHOICE", status="SUBMITTED")
+        for version, selected, score in [(1, ["b"], 0), (2, ["a"], 30)]:
+            submission = SectionSubmission.objects.create(
+                section=section, version_no=version, submitted_at=timezone.now(),
+            )
+            answer = QuestionSubmission.objects.create(
+                submission=submission, question=question, selected_option_ids=selected,
+            )
+            QuestionGrade.objects.create(answer=answer, status="COMPLETED", score=score)
+        AssessmentSection.objects.filter(pk=section.pk).update(current_submission=submission)
+        client, headers = self.student_client, self.student_headers
+        paper_path = f"/api/v2/tasks/{task.public_id}/assessment"
+        with patch("apps.experiments.assessment_explanations.structured_lab_response") as model:
+            question_data = client.get(paper_path, **headers).json()["data"]["questions"][0]
+            assert "ai_explanation_available" not in question_data
+            assert client.post(path, HTTP_IDEMPOTENCY_KEY="early", **headers).status_code == 409
+            assert other_client.post(
+                path, HTTP_IDEMPOTENCY_KEY="wrong-student", **other_headers,
+            ).status_code == 404
+            model.assert_not_called()
+
+            TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
+            assert client.get(paper_path, **headers).json()["data"]["questions"][0][
+                "ai_explanation_available"
+            ]
+            model.side_effect = [RuntimeError("provider failed"), AnswerExplanation(
+                reason="A is correct.", next_step="Review both alternatives.",
+            )]
+            failed = client.post(path, HTTP_IDEMPOTENCY_KEY="model-failed", **headers)
+            assert failed.status_code == 409
+            assert failed.json()["error"]["detail"]["hint"] == "AI 解析暂时无法生成，请稍后重试。"
+            for key in ("retry", "reopen"):
+                response = client.post(path, HTTP_IDEMPOTENCY_KEY=key, **headers)
+                assert response.status_code == 200, response.content
+                assert response.json()["data"]["reason"] == "A is correct."
+                assert response["Cache-Control"] == "private, no-store"
+            assert model.call_count == 2
+            data = model.call_args.kwargs["data"]
+            assert data["verdict"] == "CORRECT"
+            assert data["selected_options"] == ["A"]
+            assert data["correct_options"] == ["A"]
+
+    def test_ai_program_explanation_omits_private_cases_and_output(self) -> None:
+        publication = self.make_publication(program=True)
+        question = publication.chapter_snapshots.get().task_snapshots.get()
+        task = publication.tasks.get()
+        asset = ObjectAsset.objects.create(
+            bucket="test", object_key="code", owner_type="WORKSPACE_TASK",
+            owner_ref=task.public_id, purpose="SOURCE_SNAPSHOT", digest_sha256="a" * 64,
+            size_bytes=1, scan_status="CLEAN",
+        )
+        snapshot = WorkspaceSnapshot.objects.create(
+            task=task, question=question, asset=asset, version_no=1, client_seq=1,
+            digest_sha256="a" * 64, saved_at=timezone.now(),
+        )
+        run = AssessmentRun.objects.create(
+            task=task, question=question, snapshot=snapshot, mode="FINAL", status="COMPLETED",
+            result_status="FAILED", stdout="private output", stderr="private debug",
+            case_results=[{"passed": True}, {"passed": False, "input": "private fixture"}],
+        )
+        AssessmentRun.objects.create(
+            task=task, question=question, snapshot=snapshot, mode="SELF_TEST", status="COMPLETED",
+            result_status="PASSED",
+        )
+        TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
+        paper_path = f"/api/v2/tasks/{task.public_id}/assessment"
+        path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
+        client, headers = self.student_client, self.student_headers
+        assert client.get(paper_path, **headers).json()["data"]["questions"][0][
+            "ai_explanation_available"
+        ]
+        with (
+            patch("apps.experiments.assessment_explanations._read_source", return_value={
+                "main.py": "print('public')",
+            }) as read_source,
+            patch("apps.experiments.assessment_explanations.structured_lab_response", return_value=(
+                AnswerExplanation(
+                    reason="Check the input handling.", next_step="Test a public case.",
+                )
+            )) as model,
+        ):
+            response = client.post(path, HTTP_IDEMPOTENCY_KEY="explain-failure", **headers)
+            assert response.status_code == 200, response.content
+            read_source.assert_called_once_with(run.snapshot)
+            data = model.call_args.kwargs["data"]
+            assert (data["verdict"], data["passed_cases"], data["total_cases"]) == ("FAILED", 1, 2)
+            assert data["public_samples"] == [{"input": "open", "output": "open"}]
+            assert "private" not in str(data)
+
+            successful = AssessmentRun.objects.create(
+                task=task, question=question, snapshot=snapshot, mode="FINAL",
+                status="COMPLETED", result_status="PASSED", case_results=[{"passed": True}],
+            )
+            ProgrammingSubmission.objects.create(
+                task=task, question=question, code_snapshot=snapshot, run=successful,
+            )
+            response = client.post(path, HTTP_IDEMPOTENCY_KEY="explain-success", **headers)
+            assert response.status_code == 200, response.content
+            assert model.call_args.kwargs["data"]["verdict"] == "PASSED"
 
     def test_word_review_release_and_read_only_scores(self) -> None:
         publication = self.make_publication()
@@ -323,7 +440,7 @@ class TestDirectExperiment(TestCase):
         assert [row["should_do"] for row in grades["rows"]] == [True, False]
 
     def test_manual_review_after_ai_failure_and_choice_representation(self) -> None:
-        publication = self.make_publication()
+        publication = self.make_publication(report_max="10")
         task = publication.tasks.get()
         question = publication.chapter_snapshots.get().task_snapshots.get()
         path = f"/api/v2/tasks/{task.public_id}"
@@ -361,11 +478,28 @@ class TestDirectExperiment(TestCase):
         with patch("apps.reports.assessment_reports.asset_bytes", return_value=content):
             response = self.teacher.post(
                 self.course_url + f"/tasks/{task.public_id}/report",
-                {"score": "48", "feedback": "Reviewed by teacher",
+                {"score": "2", "feedback": "Reviewed by teacher",
                  "comments": [{"paragraph": 1, "text": "Check the format"}]},
                 content_type="application/json", HTTP_IF_MATCH=f'"{report.row_version}"',
                 HTTP_IDEMPOTENCY_KEY="manual-report-grade", **self.teacher_headers,
             )
         assert response.status_code == 200, response.content
-        assert response.json()["data"]["score"] == "48.00"
+        assert response.json()["data"]["score"] == "2.00"
         assert client.get(path + "/report", **headers).json()["data"]["feedback"] == ""
+        before = self.teacher.get(self.course_url + "/tasks", **self.teacher_headers).json()["data"]
+        assert before[0]["score"] is None
+
+        TaskPublication.objects.filter(pk=publication.pk).update(window_end=timezone.now())
+        release = self.teacher.post(
+            self.course_url + f"/experiments/{publication.public_id}/grade-release",
+            {}, HTTP_IDEMPOTENCY_KEY="release-32-of-40", **self.teacher_headers,
+        )
+        assert release.status_code == 200, release.content
+        tasks = self.teacher.get(self.course_url + "/tasks", **self.teacher_headers).json()["data"]
+        progress = self.teacher.get(self.course_url + "/progress", **self.teacher_headers).json()
+        student = client.get(path + "/published-grade", **headers).json()["data"]
+        for row in (tasks[0], progress["data"]["experiments"][0]["students"][0], student):
+            assert (row["score"], row["max_score"]) == ("32.00", "40.00")
+        assert [(part["score"], part["max_score"]) for part in tasks[0]["parts"]] == [
+            ("30.00", "30.00"), ("2.00", "10.00"),
+        ]

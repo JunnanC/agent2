@@ -7322,6 +7322,60 @@
                 ]
             }
         },
+        "/api/v2/tasks/{task_id}/questions/{question_id}/ai-explanation": {
+            "post": {
+                "operationId": "api_v2_tasks_questions_ai_explanation_create",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Idempotency-Key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "question_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnswerExplanationResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-portals": [
+                    "USER"
+                ]
+            }
+        },
         "/api/v2/tasks/{task_id}/questions/{question_id}/attempts/{run_id}": {
             "get": {
                 "operationId": "api_v2_tasks_questions_attempts_retrieve",
@@ -17596,6 +17650,37 @@
                     "body_markdown"
                 ]
             },
+            "AnswerExplanation": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string"
+                    },
+                    "next_step": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "next_step",
+                    "reason"
+                ]
+            },
+            "AnswerExplanationResponse": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AnswerExplanation"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "data",
+                    "meta"
+                ]
+            },
             "AssessmentResponse": {
                 "type": "object",
                 "properties": {
@@ -23325,6 +23410,9 @@
                     "score": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "max_score": {
+                        "type": "string"
                     },
                     "parts": {
                         "type": "array",

@@ -62,7 +62,7 @@ it("counts only reports awaiting review and shows completed and returned reports
 it("filters all progress rows by student, experiment, or score", async () => {
   vi.mocked(teachingApi.progress).mockImplementation(async (_courseId, query) => ({
     rows: query?.page === 2
-      ? [{ public_id: "task-2", student_name: "李四", title: "编程实验", status: "COMPLETED", progress: 100, score: "95.00" }]
+      ? [{ public_id: "task-2", student_name: "李四", title: "编程实验", status: "COMPLETED", progress: 100, score: "32.00", max_score: "40.00" }]
       : [{ public_id: "task-1", student_name: "张三", title: "选择题实验", status: "APPROVED", progress: 100, score: "88.00" }],
     total: 2,
   } as never));
@@ -73,9 +73,11 @@ it("filters all progress rows by student, experiment, or score", async () => {
 
   expect(await screen.findByText("李四")).toBeTruthy();
   expect(teachingApi.progress).toHaveBeenCalledTimes(2);
-  fireEvent.change(screen.getByRole("searchbox", { name: "搜索学生、实验或成绩" }), { target: { value: "95" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "搜索学生、实验或成绩" }), { target: { value: "32" } });
   expect(screen.getByText("李四")).toBeTruthy();
   expect(screen.queryByText("张三")).toBeNull();
+  expect(screen.getByText("32.00 / 40.00")).toBeInTheDocument();
+  expect(screen.queryByText("待评分")).toBeNull();
   expect(screen.queryByRole("button", { name: "查看答卷" })).toBeNull();
   expect(screen.getByRole("button", { name: "进入评审中心" })).toBeTruthy();
   client.clear();

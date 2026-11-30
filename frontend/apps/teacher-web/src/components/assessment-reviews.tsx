@@ -223,7 +223,7 @@ function ExamPaper({ review, title, taskId }: { review: ExamReview; title: strin
         {review.parts?.length ? <dl className="assessment-part-scores">
           {review.parts.map((part) => <div key={part.kind}>
             <dt>{assessmentPartLabel[part.kind]}</dt>
-            <dd>{part.score == null ? "—" : `${part.score} / 100`}{part.score_cap === 60 && " · 上限 60"}</dd>
+            <dd>{part.score == null ? "—" : `${part.score} / ${part.max_score}`}{part.score_cap < Number(part.max_score) && ` · 上限 ${part.score_cap}`}</dd>
           </div>)}
         </dl> : <><div className="assessment-exam-score" aria-label="当前成绩">
           <span>当前成绩</span>
@@ -265,7 +265,7 @@ function ChoiceReview({ data }: { data: ExamReview }) {
   const score = data.parts?.find((part) => part.kind === "CHOICE");
   return <section className="assessment-exam-section" aria-label="选择题答卷">
     <header className="assessment-exam-section-heading">
-      <div><h3>选择题答卷</h3><p className="subtle">自动判分 · 本卷 {score ? `${score.score ?? "—"} / 100` : `${total} / ${max}`} 分</p></div>
+      <div><h3>选择题答卷</h3><p className="subtle">自动判分 · 本卷 {score ? `${score.score ?? "—"} / ${score.max_score}` : `${total} / ${max}`} 分</p></div>
       <StatusBadge tone="good">已提交</StatusBadge>
     </header>
     <div className="assessment-choice-list">
