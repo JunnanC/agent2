@@ -23,4 +23,3 @@ export function scheduleKey(slot: TimetableSchedule) {
   return [slot.course_id, slot.course_code, slot.course_title, slot.weekday, slot.start_period, slot.end_period,
     slot.week_start, slot.week_end, slot.week_parity, slot.classroom].join("|");
 }
-
