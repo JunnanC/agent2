@@ -18,7 +18,14 @@ from ..assessment import (
     save_draft,
     submit_choices,
 )
-from ..models import AssessmentSection, PublicationTask, QuestionGrade, SectionSubmission
+from ..models import (
+    AssessmentSection,
+    AssessmentSession,
+    PartRedo,
+    PublicationTask,
+    QuestionGrade,
+    SectionSubmission,
+)
 from ..services import publish_publication
 from .helpers import context, create_domain, create_draft_publication, create_enrollment
 
@@ -97,6 +104,38 @@ class AssessmentTests(TestCase):
                 assert assessment_data(**kwargs)["questions"][0]["ai_explanation_available"]
                 explained = assessment_explanation(**kwargs, question_id=self.question.public_id)
             assert explained["reason"] == "B is correct."
+            assert model.call_args.kwargs["data"]["verdict"] == "INCORRECT"
+
+    def test_ai_explains_legacy_workspace_choices_after_release_and_redo(self) -> None:
+        saved = self.save(["a"], self.draft()["row_version"])
+        self.submit(saved["row_version"])
+        AssessmentSession.objects.create(task=self.task)
+        release_at = self.publication.window_end + timedelta(hours=1)
+        redo_until = release_at + timedelta(hours=1)
+        type(self.publication).objects.filter(pk=self.publication.pk).update(
+            score_release_at=release_at,
+        )
+        PartRedo.objects.create(
+            task=self.task, part="CHOICE", redo_until=redo_until, granted_by=self.owner,
+        )
+        kwargs = {"actor": self.student, "task_id": self.task.public_id}
+        with patch("apps.experiments.assessment_explanations.structured_lab_response") as model:
+            for now in (release_at - timedelta(seconds=1), release_at + timedelta(seconds=1)):
+                with patch("apps.experiments.assessment.timezone.now", return_value=now):
+                    question = assessment_data(**kwargs)["questions"][0]
+                    assert "correct_option_ids" not in question
+                    assert "ai_explanation_available" not in question
+                    with self.assertRaises(StateConflict):
+                        assessment_explanation(**kwargs, question_id=self.question.public_id)
+            model.assert_not_called()
+            model.return_value = AnswerExplanation(
+                reason="B is correct.", next_step="Review stacks.",
+            )
+            with patch("apps.experiments.assessment.timezone.now", return_value=redo_until):
+                assert assessment_data(**kwargs)["questions"][0]["ai_explanation_available"]
+                assert assessment_explanation(
+                    **kwargs, question_id=self.question.public_id,
+                )["reason"] == "B is correct."
             assert model.call_args.kwargs["data"]["verdict"] == "INCORRECT"
 
     def test_drafts_are_versioned_and_submission_is_immutable(self) -> None:

@@ -7736,6 +7736,52 @@
                 }
             }
         },
+        "/api/v2/tasks/{task_id}/questions/{question_id}/review-code": {
+            "get": {
+                "operationId": "api_v2_tasks_questions_review_code_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "question_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-portals": [
+                    "USER"
+                ]
+            }
+        },
         "/api/v2/tasks/{task_id}/questions/{question_id}/runs": {
             "post": {
                 "operationId": "api_v2_tasks_questions_runs_create",

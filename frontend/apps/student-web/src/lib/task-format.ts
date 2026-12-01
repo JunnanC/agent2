@@ -68,14 +68,37 @@ export function isTaskActionable(task: Pick<Task, "status" | "allowed_actions" |
   return !["COMPLETED", "WITHDRAWN"].includes(task.status);
 }
 
-/** Open an available assessment directly; keep unavailable tasks on their detail page. */
-export function studentTaskHref(task: Task, now = Date.now()): string {
+const BLOCKED_ASSESSMENT_STATUSES = ["WITHDRAWN", "FAILED", "CANCELLED", "ARCHIVING"];
+const COMPLETED_ASSESSMENT_STATUSES = ["COMPLETED", "APPROVED"];
+
+export function studentTaskAccess(task: Task, now = Date.now()) {
   const deadline = task.effective_deadline || task.window_end;
-  const available = task.assessment_available && !task.blockers.length &&
-    !["WITHDRAWN", "FAILED", "EXPIRED", "CANCELLED", "ARCHIVING"].includes(task.status) &&
-    (!task.window_start || new Date(task.window_start).getTime() <= now) &&
-    (!deadline || now < new Date(deadline).getTime());
-  return `/experiments/${task.public_id}${available ? "/assessment" : ""}`;
+  const closed = Boolean(deadline && now >= Date.parse(deadline)) || ["EXPIRED"].includes(task.status);
+  const complete = COMPLETED_ASSESSMENT_STATUSES.includes(task.status);
+  const detail = `/experiments/${task.public_id}`;
+  if (!task.assessment_available || BLOCKED_ASSESSMENT_STATUSES.includes(task.status)
+    || (task.window_start && now < Date.parse(task.window_start))) {
+    return { href: detail, label: "查看详情", taking: false };
+  }
+  if (closed) return { href: detail, label: "查看答卷", taking: false };
+  if (task.blockers?.length) return { href: detail, label: "查看详情", taking: false };
+  return {
+    href: `${detail}/assessment`, taking: !complete,
+    label: complete ? "查看答卷" : ["IN_PROGRESS", "REPORT_DRAFT", "READY"].includes(task.status) ? "继续答题" : "进入实验答题",
+  };
+}
+
+export function studentTaskHref(task: Task, now = Date.now()): string {
+  return studentTaskAccess(task, now).href;
+}
+
+export function studentTaskStatus(task: Task): string {
+  const deadline = task.effective_deadline || task.window_end;
+  if (deadline && Date.parse(deadline) <= Date.now()
+    && ["ASSIGNED", "PROVISIONING", "READY", "IN_PROGRESS", "REPORT_DRAFT", "EXPIRED"].includes(task.status)) {
+    return "已截止";
+  }
+  return taskStatusLabel(task.status);
 }
 
 export const ACTION_LABELS: Record<string, string> = {

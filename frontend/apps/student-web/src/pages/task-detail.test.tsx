@@ -1,18 +1,26 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
-import { taskApi } from "@edu/api-client";
+import { assessmentApi, taskApi } from "@edu/api-client";
 import { ToastProvider } from "@edu/ui";
 import { TaskDetail } from "./task-detail";
 
-vi.mock("@edu/api-client", () => ({ taskApi: { detail: vi.fn(), requestExtension: vi.fn() } }));
+vi.mock("@edu/api-client", () => ({
+  taskApi: { detail: vi.fn(), requestExtension: vi.fn() },
+  assessmentApi: { get: vi.fn(), history: vi.fn(), explainAnswer: vi.fn(), enterWorkspace: vi.fn() },
+}));
 vi.mock("@/components/course-agent", () => ({ CourseAgent: () => null }));
 const fixture = {
   public_id: "task-1", title: "算法实验", course_id: "course-1", status: "ASSIGNED",
-  assessment_available: true, allowed_actions: ["request_extension"], blockers: [], row_version: "2",
+  assessment_available: true, window_start: "2026-01-01T00:00:00Z", allowed_actions: ["request_extension"], blockers: [], row_version: "2",
 };
-beforeEach(() => { vi.resetAllMocks(); vi.mocked(taskApi.detail).mockResolvedValue(fixture as never); });
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(taskApi.detail).mockResolvedValue(fixture as never);
+  vi.mocked(assessmentApi.get).mockResolvedValue({ questions: [] } as never);
+  vi.mocked(assessmentApi.history).mockResolvedValue([]);
+});
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task-1"]}>
@@ -22,7 +30,25 @@ function show() {
 it("提供轻量答题入口", async () => {
   show();
   expect(await screen.findByRole("link", { name: "进入实验答题" })).toHaveAttribute("href", "/experiments/task-1/assessment");
-  expect(screen.queryByRole("button", { name: /启动|进入实验工作台/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /启动|进入实验工作台|查看 AI 解析/ })).not.toBeInTheDocument();
+});
+it("截止后在实验详情显示只读题目，并在对应题目生成解析", async () => {
+  vi.mocked(taskApi.detail).mockResolvedValue({ ...fixture, status: "COMPLETED",
+    effective_deadline: "2026-01-02T00:00:00Z", workspace_available: true } as never);
+  vi.mocked(assessmentApi.get).mockResolvedValue({ review_only: true, sections: [], questions: [
+    { id: "graded", title: "栈", task_type: "SINGLE_CHOICE", options: [], ai_explanation_available: true },
+    { id: "ungraded", title: "队列", task_type: "SINGLE_CHOICE", options: [] },
+  ] } as never);
+  vi.mocked(assessmentApi.explainAnswer).mockResolvedValue({ reason: "后进先出。", next_step: "画出栈顶。" });
+  show();
+  const question = (await screen.findByRole("heading", { name: "1. 栈" })).closest("article")!;
+  const ungraded = screen.getByRole("heading", { name: "2. 队列" }).closest("article")!;
+  expect(within(ungraded).getByRole("button", { name: "AI 解析" })).toBeDisabled();
+  expect(screen.queryByRole("link", { name: "查看答卷" })).not.toBeInTheDocument();
+  expect(assessmentApi.enterWorkspace).not.toHaveBeenCalled();
+  fireEvent.click(within(question).getByRole("button", { name: "AI 解析" }));
+  expect(await within(question).findByText("后进先出。")).toBeInTheDocument();
+  expect(assessmentApi.explainAnswer).toHaveBeenCalledWith("task-1", "graded");
 });
 it("旧格式任务提示重新发布", async () => {
   vi.mocked(taskApi.detail).mockResolvedValue({ ...fixture, assessment_available: false } as never);

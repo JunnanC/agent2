@@ -239,13 +239,15 @@ class TestDirectExperiment(TestCase):
             task=task, question=question, snapshot=snapshot, mode="SELF_TEST", status="COMPLETED",
             result_status="PASSED",
         )
-        TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
         paper_path = f"/api/v2/tasks/{task.public_id}/assessment"
         path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
+        code_path = path.removesuffix("ai-explanation") + "review-code"
         client, headers = self.student_client, self.student_headers
-        assert client.get(paper_path, **headers).json()["data"]["questions"][0][
-            "ai_explanation_available"
-        ]
+        assert client.get(code_path, **headers).status_code == 409
+        assert not client.get(paper_path, **headers).json()["data"]["review_only"]
+        TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
+        paper = client.get(paper_path, **headers).json()["data"]
+        assert paper["review_only"] and paper["questions"][0]["ai_explanation_available"]
         with (
             patch("apps.experiments.assessment_explanations._read_source", return_value={
                 "main.py": "print('public')",
@@ -263,6 +265,13 @@ class TestDirectExperiment(TestCase):
             assert (data["verdict"], data["passed_cases"], data["total_cases"]) == ("FAILED", 1, 2)
             assert data["public_samples"] == [{"input": "open", "output": "open"}]
             assert "private" not in str(data)
+            response = client.get(code_path, **headers)
+            assert response.status_code == 200, response.content
+            assert "private" not in response.content.decode()
+            assert response.json()["data"] == {
+                "files": {"main.py": "print('public')"}, "language": "python",
+                "verdict": "FAILED", "passed_cases": 1, "total_cases": 2,
+            }
 
             successful = AssessmentRun.objects.create(
                 task=task, question=question, snapshot=snapshot, mode="FINAL",

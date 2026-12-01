@@ -1,26 +1,18 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { assessmentApi, studentApi, type Task } from "@edu/api-client";
+import { assessmentApi, studentApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Button, Metric, Panel, RequestStateView, StatusBadge } from "@edu/ui";
 import type { CalendarItem } from "@edu/ui";
-import { isTaskActionable, taskStatusLabel, taskStatusTone, formatDate } from "@/lib/task-format";
+import { isTaskActionable, studentTaskHref, studentTaskStatus, taskStatusTone, formatDate } from "@/lib/task-format";
 import { StudentJournal } from "@/components/student-journal";
 import { listStudentTasks } from "@/lib/student-tasks";
 import { useStudentTimetable } from "@/lib/use-student-timetable";
 
 const TERMINAL_STATUSES = new Set(["COMPLETED", "WITHDRAWN"]);
 const UNFINISHED_STATUSES = new Set(["ASSIGNED", "PROVISIONING", "READY", "IN_PROGRESS", "REPORT_DRAFT", "REJECTED", "FAILED"]);
-const ASSESSMENT_CLOSED_STATUSES = new Set(["CANCELLED", "EXPIRED", "FAILED", "ARCHIVING"]);
 const FOCUSED_TASKS_PAGE_SIZE = 3;
-
-function canOpenAssessment(task: Task, deadline: string) {
-  const now = Date.now();
-  return task.assessment_available && !ASSESSMENT_CLOSED_STATUSES.has(task.status)
-    && !task.blockers.length && (!task.window_start || new Date(task.window_start).getTime() <= now)
-    && now < new Date(deadline).getTime();
-}
 
 export function Home() {
   const navigate = useNavigate();
@@ -112,12 +104,10 @@ export function Home() {
           title: task.title,
           context: courseNames.get(task.course_id) || course.course_title || course.course_code,
           subtitle: `完成度 ${task.progress}% · 截止 ${formatDate(deadline)}`,
-          statusLabel: taskStatusLabel(task.status),
+          statusLabel: studentTaskStatus(task),
           statusTone: taskStatusTone(task.status),
           done: !UNFINISHED_STATUSES.has(task.status),
-          onClick: () => navigate(canOpenAssessment(task, deadline)
-            ? `/experiments/${task.public_id}/assessment`
-            : `/experiments/${task.public_id}`),
+          onClick: () => navigate(studentTaskHref(task)),
         });
         cursor.setDate(cursor.getDate() + 1);
       }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { assessmentApi } from "@edu/api-client";
@@ -12,7 +12,7 @@ vi.mock("@edu/ui", async original => ({
     <textarea aria-label={ariaLabel} value={value} onChange={event => onChange(event.target.value)} />,
 }));
 
-vi.mock("@edu/api-client", () => ({ assessmentApi: {
+vi.mock("@edu/api-client", () => ({ labAssessmentApi: { publishedGrade: vi.fn(async () => ({ score: "5", max_score: "5" })) }, assessmentApi: {
   explainAnswer: vi.fn(),
   get: vi.fn(async () => ({
     task_id: "task", questions: [{ id: "q", title: "栈", description: "访问顺序", instructions: "", task_type: "SINGLE_CHOICE", max_score: "5", options: [{ id: "a", text: "先进先出" }, { id: "b", text: "后进先出" }] }],
@@ -120,7 +120,8 @@ it("shows the submitted answer sheet and per-question score after the deadline",
 it("generates a published answer explanation and lets the student retry after failure", async () => {
   const paper = await assessmentApi.get("task");
   vi.mocked(assessmentApi.get).mockResolvedValueOnce({ ...paper,
-    direct_assessment: true, grades_published_at: "2026-11-30T00:00:00Z",
+    direct_assessment: true, workspace_available: true, review_only: true,
+    grades_published_at: "2026-11-30T00:00:00Z",
     questions: paper.questions.map(question => ({ ...question, ai_explanation_available: true })),
     sections: paper.sections.map(section => ({ ...section, editable: false })),
   });
@@ -133,8 +134,12 @@ it("generates a published answer explanation and lets the student retry after fa
     <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
 
-  fireEvent.click(await screen.findByRole("button", { name: "AI 解析" }));
-  expect(await screen.findByRole("button", { name: "正在生成…" })).toBeDisabled();
+  await screen.findByRole("heading", { name: "实验答卷", level: 2 });
+  const question = within(screen.getByRole("article"));
+  expect(assessmentApi.enterWorkspace).not.toHaveBeenCalled();
+  expect(assessmentApi.choiceDraft).not.toHaveBeenCalled();
+  fireEvent.click(question.getByRole("button", { name: "AI 解析" }));
+  expect(await question.findByRole("button", { name: "正在生成…" })).toBeDisabled();
   expect(assessmentApi.explainAnswer).toHaveBeenCalledWith("task", "q");
   rejectRequest(new Error("Unavailable"));
   expect(await screen.findByRole("alert")).toHaveTextContent("AI 解析暂时无法生成");
