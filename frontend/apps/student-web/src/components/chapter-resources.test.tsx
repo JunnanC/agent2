@@ -23,7 +23,7 @@ it("only displays the selected chapter's materials and assigned experiments", as
   const client = new QueryClient({ defaultOptions: { queries: { retry:false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter><ChapterResources courseId="c1" chapterId="ch1" /></MemoryRouter></ToastProvider></QueryClientProvider>);
   expect(await screen.findByText("本章指南")).toBeInTheDocument();
-  expect(await screen.findByRole("link", {name:"本章实验"})).toHaveAttribute("href", "/experiments/t1");
+  expect(await screen.findByRole("link", {name:"本章实验"})).toHaveAttribute("href", "/experiments/t1/assessment");
   expect(screen.getByRole("link", {name:"进入实验答题"})).toHaveAttribute("href", "/experiments/t1/assessment");
   expect(screen.queryByText("其他章节材料")).not.toBeInTheDocument();
   expect(screen.queryByText("其他章节实验")).not.toBeInTheDocument();

@@ -8,7 +8,9 @@ from django.db.models import QuerySet
 
 from apps.agents.lab_agent import AnswerExplanation, structured_lab_response
 from apps.core.errors import StateConflict
+from apps.workspaces.models import WorkspaceSnapshot
 
+from .assessment_parts import part_deadline
 from .assessment_workers import _read_source
 from .models import (
     AssessmentRun,
@@ -34,9 +36,16 @@ def visible_sections(task: ExperimentTask, *, workspace: bool, now: datetime) ->
     if publication.direct_assessment:
         return {"CHOICE", "PROGRAMMING"} if publication.grades_published_at else set()
     sections = set()
-    if not workspace and now >= publication.window_end:
+    release_at = max(publication.window_end, publication.score_release_at or publication.window_end)
+    choice_release_at = (
+        max(release_at, part_deadline(task, "CHOICE")) if workspace else publication.window_end
+    )
+    if now >= choice_release_at:
         sections.add("CHOICE")
-    if now >= max(publication.window_end, publication.score_release_at or publication.window_end):
+    programming_release_at = (
+        max(release_at, part_deadline(task, "PROGRAMMING")) if workspace else release_at
+    )
+    if now >= programming_release_at:
         sections.add("PROGRAMMING")
     return sections
 
@@ -50,6 +59,48 @@ def graded_answers(section: AssessmentSection | None) -> QuerySet[QuestionSubmis
     return answers if section.kind == "CHOICE" else answers.filter(code_snapshot__isnull=False)
 
 
+def _programming_attempt(
+    task: ExperimentTask, question: PublicationTask,
+) -> tuple[WorkspaceSnapshot, str, dict[str, str | int]]:
+    section = AssessmentSection.objects.filter(task=task, kind="PROGRAMMING").first()
+    if not task.publication.direct_assessment and section is not None:
+        answer = graded_answers(section).select_related("grade", "code_snapshot__asset").filter(
+            question=question,
+        ).first()
+        if answer is None or answer.code_snapshot is None:
+            raise StateConflict(detail={"hint": "本题没有可查看的正式评测记录。"})
+        verdict = "PASSED" if answer.grade.score == question.max_score else "BELOW_FULL_SCORE"
+        return answer.code_snapshot, f"answer:{answer.pk}", {
+            "verdict": verdict, "score": str(answer.grade.score),
+            "max_score": str(question.max_score),
+        }
+
+    submitted = ProgrammingSubmission.objects.filter(task=task, question=question).first()
+    runs = AssessmentRun.objects.filter(pk=submitted.run_id) if submitted else (
+        reviewable_runs(task).filter(question=question).order_by("-created_at", "-pk")
+    )
+    run = runs.select_related("snapshot__asset").first()
+    if run is None:
+        raise StateConflict(detail={"hint": "本题没有可查看的正式评测记录。"})
+    return run.snapshot, f"run:{run.pk}", {
+        "verdict": "PASSED" if submitted else run.result_status,
+        "passed_cases": sum(bool(case["passed"]) for case in run.case_results),
+        "total_cases": len(run.case_results),
+    }
+
+
+def programming_review(task: ExperimentTask, question: PublicationTask) -> dict[str, object]:
+    snapshot, _, result = _programming_attempt(task, question)
+    try:
+        files = _read_source(snapshot)
+    except Exception:
+        logger.warning(
+            "Assessment review source unavailable", extra={"question_id": question.public_id},
+        )
+        files = None
+    return {**result, "language": snapshot.language, "files": files}
+
+
 def explain_question(
     task: ExperimentTask, question: PublicationTask, *, kind: str,
 ) -> dict[str, str]:
@@ -60,9 +111,9 @@ def explain_question(
         "instructions": question.instructions[:4000],
         "teacher_explanation": question.marking_spec.get("explanation", "")[:2000],
     }
-    section = AssessmentSection.objects.filter(task=task, kind=kind).first()
     snapshot = None
     if kind == "CHOICE":
+        section = AssessmentSection.objects.filter(task=task, kind=kind).first()
         answer = graded_answers(section).filter(question=question).first()
         if answer is None:
             raise StateConflict(detail={"hint": "本题没有可解析的正式答卷。"})
@@ -83,31 +134,8 @@ def explain_question(
         )
         source = f"answer:{answer.pk}"
     else:
-        if task.publication.direct_assessment or section is None:
-            submitted = ProgrammingSubmission.objects.filter(task=task, question=question).first()
-            runs = AssessmentRun.objects.filter(pk=submitted.run_id) if submitted else (
-                reviewable_runs(task).filter(question=question).order_by("-created_at", "-pk")
-            )
-            run = runs.select_related("snapshot__asset").first()
-            if run is None:
-                raise StateConflict(detail={"hint": "本题没有可解析的正式评测记录。"})
-            snapshot, source = run.snapshot, f"run:{run.pk}"
-            data.update(
-                verdict="PASSED" if submitted else run.result_status,
-                passed_cases=sum(bool(case["passed"]) for case in run.case_results),
-                total_cases=len(run.case_results),
-            )
-        else:
-            answer = graded_answers(section).select_related("grade", "code_snapshot__asset").filter(
-                question=question,
-            ).first()
-            if answer is None:
-                raise StateConflict(detail={"hint": "本题没有可解析的正式评测记录。"})
-            snapshot, source = answer.code_snapshot, f"answer:{answer.pk}"
-            verdict = "PASSED" if answer.grade.score == question.max_score else "BELOW_FULL_SCORE"
-            data.update(
-                verdict=verdict, score=str(answer.grade.score), max_score=str(question.max_score),
-            )
+        snapshot, source, result = _programming_attempt(task, question)
+        data.update(result)
         sample_count = 3 if task.publication.direct_assessment else 2
         data.update(
             language=snapshot.language,

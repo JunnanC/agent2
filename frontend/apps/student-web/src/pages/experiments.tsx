@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { keys } from "@edu/query-keys";
 import { Breadcrumbs, DataTable, FilterBar,  PageHeader, Panel, RequestStateView, StatusBadge } from "@edu/ui";
-import { formatDateTime, taskStatusLabel, taskStatusTone } from "@/lib/task-format";
+import { formatDateTime, studentTaskAccess, studentTaskStatus, taskStatusTone } from "@/lib/task-format";
 import { listStudentTasks } from "@/lib/student-tasks";
 
 const STATUS_FILTERS = [
@@ -13,6 +13,7 @@ const STATUS_FILTERS = [
   { value: "IN_PROGRESS", label: "进行中" },
   { value: "REPORT_DRAFT", label: "报告草稿" },
   { value: "COMPLETED", label: "已完成" },
+  { value: "closed", label: "已截止" },
   { value: "REJECTED", label: "需修改" },
   { value: "FAILED", label: "需处理" },
 ];
@@ -21,16 +22,23 @@ export function Experiments() {
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
 
+  const apiStatus = status === "all" || status === "closed" ? null : status;
   const tasks = useQuery({
-    queryKey: keys.tasks({ status: status === "all" ? null : status }),
-    queryFn: () => listStudentTasks(status === "all" ? {} : { status }),
+    queryKey: keys.tasks({ status: apiStatus }),
+    queryFn: () => listStudentTasks(apiStatus ? { status: apiStatus } : {}),
   });
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (tasks.data?.rows ?? [])
-      .filter((task) => !query || task.title.toLowerCase().includes(query));
-  }, [tasks.data, search]);
+      .filter((task) => !query || task.title.toLowerCase().includes(query))
+      .filter((task) => {
+        if (status === "all") return true;
+        if (status !== "closed") return studentTaskStatus(task) !== "已截止";
+        const access = studentTaskAccess(task);
+        return access.label === "查看答卷" && !access.href.endsWith("/assessment");
+      });
+  }, [tasks.data, search, status]);
 
   return (
     <>
@@ -65,7 +73,7 @@ export function Experiments() {
                 {
                   key: "title", header: "任务", render: (task) => (
                     <div>
-                      <Link className="task-title" to={`/experiments/${task.public_id}`}>{task.title}</Link>
+                      <Link className="task-title" to={studentTaskAccess(task).href}>{task.title}</Link>
                       <small style={{ display: "block" }}>{task.template_name ?? task.template_version_id}</small>
                     </div>
                   ),
@@ -78,22 +86,13 @@ export function Experiments() {
                 ) },
                 { key: "deadline", header: "截止", render: (task) => formatDateTime(task.effective_deadline) },
                 { key: "status", header: "状态", render: (task) => (
-                  <StatusBadge tone={taskStatusTone(task.status)}>{taskStatusLabel(task.status)}</StatusBadge>
+                  <StatusBadge tone={taskStatusTone(task.status)}>{studentTaskStatus(task)}</StatusBadge>
                 ) },
                 {
-                  key: "actions", header: "", align: "right", width: 150, render: (task) => (
-                    <div className="table-actions">
-                      {task.assessment_available
-                        ? <Link className="btn sm primary" to={`/experiments/${task.public_id}/assessment`}>{
-                          ["COMPLETED", "APPROVED"].includes(task.status)
-                            ? "查看答卷"
-                            : ["IN_PROGRESS", "REPORT_DRAFT", "READY"].includes(task.status)
-                              ? "继续答题"
-                              : "进入实验答题"
-                        }</Link>
-                        : <Link className="btn sm" to={`/experiments/${task.public_id}`}>查看详情</Link>}
-                    </div>
-                  ),
+                  key: "actions", header: "", align: "right", width: 150, render: (task) => {
+                    const action = studentTaskAccess(task);
+                    return <Link className={`btn sm${action.taking ? " primary" : ""}`} to={action.href}>{action.label}</Link>;
+                  },
                 },
               ]}
             />

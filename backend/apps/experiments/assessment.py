@@ -27,6 +27,7 @@ from apps.provisioning.assessment_judge import ordered_cases
 from .assessment_explanations import (
     explain_question,
     graded_answers,
+    programming_review,
     reviewable_runs,
     visible_sections,
 )
@@ -43,6 +44,7 @@ from .models import (
     AssessmentSection,
     CodeDraft,
     ExperimentTask,
+    PartRedo,
     ProgrammingSubmission,
     PublicationTask,
     QuestionGrade,
@@ -102,6 +104,18 @@ def assessment_explanation(*, actor: User, task_id: str, question_id: str) -> di
     if kind not in visible_sections(task, workspace=bool(session_for(task)), now=timezone.now()):
         raise StateConflict(detail={"hint": "成绩发布后才可查看 AI 解析。"})
     return explain_question(task, question, kind=kind)
+
+
+def assessment_review_code(*, actor: User, task_id: str, question_id: str) -> dict[str, Any]:
+    task = _task(actor, task_id)
+    question = _question(task, question_id)
+    if _kind(question) != "PROGRAMMING":
+        raise ResourceNotFound()
+    if "PROGRAMMING" not in visible_sections(
+        task, workspace=bool(session_for(task)), now=timezone.now(),
+    ):
+        raise StateConflict(detail={"hint": "成绩公开后才可查看正式评测代码。"})
+    return programming_review(task, question)
 
 
 def _kind(question: PublicationTask) -> str:
@@ -274,15 +288,18 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
         row.question_id: row for row in ProgrammingSubmission.objects.filter(task=task)
         .select_related("code_snapshot")
     } if session or direct and released else {}
-    answer_visible = released if direct else not session and now >= publication.window_end
     section_rows = {
         row.kind: row
         for row in AssessmentSection.objects.filter(task=task).select_related("current_submission")
     }
     explainable = set()
     visible = visible_sections(task, workspace=bool(session), now=now)
-    if "CHOICE" in visible:
-        explainable.update(graded_answers(section_rows.get("CHOICE")).values_list(
+    choice = section_rows.get("CHOICE")
+    answer_visible = "CHOICE" in visible and (
+        direct or not session or choice is not None and choice.status == "SUBMITTED"
+    )
+    if answer_visible:
+        explainable.update(graded_answers(choice).values_list(
             "question_id", flat=True,
         ))
     if "PROGRAMMING" in visible:
@@ -349,6 +366,13 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
             {**section, **next(part for part in parts if part["kind"] == section["kind"])}
             for section in sections
         ]
+    review_only = released or (
+        (publication.status == "CLOSED" or now >= max(
+            publication.window_end, task.effective_deadline or publication.window_end,
+        ))
+        and not any(section["editable"] for section in sections)
+        and not PartRedo.objects.filter(task=task, redo_until__gt=now).exists()
+    )
     report_template = publication.assessment_report_template
     return {
         "task_id": task.public_id, "questions": values, "sections": sections,
@@ -361,6 +385,7 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
         "all_submitted": all(s["status"] == "SUBMITTED" for s in sections),
         "server_time": now, "choice_answers_visible": answer_visible,
         "workspace_available": available, "workspace_flow": bool(session),
+        "review_only": review_only,
         "direct_assessment": direct, "grades_published_at": publication.grades_published_at,
         "guidance": publication.experiment_spec.get("guidance", ""),
         "report_requirements": publication.experiment_spec.get("report_requirements", ""),

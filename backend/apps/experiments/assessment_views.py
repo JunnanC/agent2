@@ -14,6 +14,7 @@ from apps.core.idempotency import StoredResponse
 from .assessment import (
     assessment_data,
     assessment_explanation,
+    assessment_review_code,
     read_draft,
     report_draft,
     request_run,
@@ -107,6 +108,16 @@ class AnswerExplanationView(APIView):
     )
     def post(self, request: HttpRequest, task_id: str, question_id: str) -> Response:
         return _response(request, assessment_explanation(
+            actor=request.user, task_id=task_id, question_id=question_id,
+        ))
+
+
+class AssessmentReviewCodeView(APIView):
+    permission_classes = [IsUserPortal]
+
+    @extend_schema(responses=AssessmentResponseSerializer, extensions={"x-portals": ["USER"]})
+    def get(self, request: HttpRequest, task_id: str, question_id: str) -> Response:
+        return _response(request, assessment_review_code(
             actor=request.user, task_id=task_id, question_id=question_id,
         ))
 

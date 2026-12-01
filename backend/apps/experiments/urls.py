@@ -10,6 +10,7 @@ from .assessment_views import (
     AssessmentDraftView,
     AssessmentHistoryView,
     AssessmentReportDraftView,
+    AssessmentReviewCodeView,
     AssessmentRunDetailView,
     AssessmentRunView,
     AssessmentView,
@@ -95,6 +96,8 @@ urlpatterns = [
     path("tasks/<str:task_id>/assessment", AssessmentView.as_view(), name="assessment"),
     path("tasks/<str:task_id>/questions/<str:question_id>/ai-explanation",
          AnswerExplanationView.as_view(), name="assessment-ai-explanation"),
+    path("tasks/<str:task_id>/questions/<str:question_id>/review-code",
+         AssessmentReviewCodeView.as_view(), name="assessment-review-code"),
     path("tasks/<str:task_id>/workspace", WorkspaceView.as_view(), name="student-workspace"),
     path(
         "tasks/<str:task_id>/workspace/questions/<str:question_id>",

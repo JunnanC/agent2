@@ -111,6 +111,7 @@ export interface Assessment {
   server_time: string;
   choice_answers_visible: boolean;
   workspace_available?: boolean;
+  review_only?: boolean;
   workspace_flow?: boolean;
   current_question_id?: string | null;
   parts?: AssessmentPart[];
@@ -163,6 +164,10 @@ function fileBody(file: File) {
 }
 
 export const assessmentApi = {
+  reviewCode: (taskId: string, questionId: string) => request<{
+    language: string; files: Record<string, string> | null; verdict: string;
+    score?: string; max_score?: string; passed_cases?: number; total_cases?: number;
+  }>(`${questionPath(taskId, questionId)}/review-code`).then((response) => response.data),
   explainAnswer: (taskId: string, questionId: string) =>
     request<{ reason: string; next_step: string }>(`${questionPath(taskId, questionId)}/ai-explanation`, {
       method: "POST", idempotencyKey: newIdempotencyKey(),

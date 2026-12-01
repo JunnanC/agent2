@@ -1,8 +1,11 @@
+import { AssessmentReview } from "@/components/assessment-review";
+import { AttachmentReport } from "@/components/attachment-report";
 import { AssetActions } from "@/components/asset-actions";
+import { AnswerExplanation } from "@/components/answer-explanation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { assessmentApi, labAssessmentApi, reportApi } from "@edu/api-client";
 import type { Assessment, AssessmentLanguage, CaseResult, ChoiceQuestion, ProgrammingQuestion } from "@edu/api-client";
 import { newIdempotencyKey } from "@edu/auth-client";
@@ -118,25 +121,6 @@ function useAutosave<T>({ load, save, register, draftKey, immediate = false, sav
     timer.current = setTimeout(() => { void saveWithRetry(); }, immediate ? 0 : 2000);
   };
   return { value, change, status, touched, failed: /保存失败|版本冲突/.test(status), flush };
-}
-
-function AnswerExplanation({ taskId, questionId }: { taskId: string; questionId: string }) {
-  const explanation = useMutation({ mutationFn: () => assessmentApi.explainAnswer(taskId, questionId) });
-  const status = (explanation.error as { status?: number } | null)?.status;
-  return <section className="assessment-ai-explanation" aria-label="本题 AI 解析">
-    {!explanation.data && <button className="btn sm" type="button" disabled={explanation.isPending}
-      onClick={() => explanation.mutate()}>
-      {explanation.isPending ? "正在生成…" : explanation.isError ? "重试 AI 解析" : "AI 解析"}
-    </button>}
-    {explanation.isPending && <p role="status">正在根据本次作答生成解析…</p>}
-    {explanation.isError && <p role="alert">{status === 429 ? "请求过于频繁，请稍后再试。" : "AI 解析暂时无法生成，请重试。"}</p>}
-    {explanation.data && <div role="status" className="assessment-guidance-text">
-      <h3>AI 解析</h3>
-      <p>{explanation.data.reason}</p>
-      <p><strong>下一步</strong> {explanation.data.next_step}</p>
-      <small className="subtle">AI 生成，仅供参考</small>
-    </div>}
-  </section>;
 }
 
 function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected, result, direct, current, number, onAnswered }: {
@@ -436,74 +420,6 @@ function CaseList({ question, results, onUseInput }: {
   </div>;
 }
 
-function AttachmentReport({ taskId, onChange, requirements }: {
-  taskId: string; onChange: () => void; requirements?: string;
-}) {
-  const toast = useToast();
-  const report = useQuery({
-    queryKey: ["attachment-report", taskId], queryFn: () => assessmentApi.attachmentReport(taskId),
-    refetchInterval: 10000,
-  });
-  const [file, setFile] = useState<File | null>(null);
-  const uploadKey = useRef<string | undefined>(undefined);
-  const [uploading, setUploading] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
-  const data = report.data;
-  if (report.isPending) return <LoadingState label="正在载入实验报告" />;
-  if (!data) return <p role="alert">无法读取实验报告。 <button className="btn" onClick={() => void report.refetch()}>重试</button></p>;
-  async function upload() {
-    if (!file) return;
-    setUploading(true);
-    try {
-      uploadKey.current ??= newIdempotencyKey();
-      await assessmentApi.submitReport(taskId, file, uploadKey.current);
-      form.current?.reset();
-      setFile(null);
-      await report.refetch();
-      onChange();
-      toast.notify("实验报告已提交");
-    } catch (error) {
-      toast.notify(error instanceof Error ? error.message : "报告上传失败", "error");
-    } finally {
-      setUploading(false);
-    }
-  }
-  return <section className="panel assessment-attachment-report">
-    <h2>实验报告</h2>
-    <p>{data.redo_until ? "补做截止" : "提交截止"} {formatDateTime(data.deadline)}</p>
-    {data.status === "RETURNED" && <p role="status">教师已退回，请在补做截止前重交。</p>}
-    {requirements && <div className="assessment-guidance-text">{requirements}</div>}
-    {data.template
-      ? <div className="assessment-report-template"><span>教师模板 · {data.template.file_name}</span>
-        <AssetActions assetId={data.template.asset_id} title={data.template.file_name} /></div>
-      : !data.direct_assessment && <p className="subtle">教师尚未上传报告模板。</p>}
-    {data.attachment && <div className="assessment-report-template">
-      <span>当前附件 · {data.attachment.file_name}{data.submitted_at && ` · ${formatDateTime(data.submitted_at)}`}</span>
-      <AssetActions assetId={data.attachment.asset_id} title={data.attachment.file_name} />
-    </div>}
-    {data.score != null && <p>报告成绩 {data.score} / {data.max_score}</p>}
-    {data.score_cap < Number(data.max_score) && <p className="subtle">本次报告评分上限 {data.score_cap} 分。</p>}
-    {data.feedback && <p>教师评语 · {data.feedback}</p>}
-    {data.released_at && data.attachment && data.status === "GRADED" && <>
-      {data.comments?.length ? <ol aria-label="教师批注">{data.comments.map((comment, index) =>
-        <li key={index}>第 {comment.paragraph} 段 · {comment.text}</li>)}</ol> : null}
-      <p>{data.signer} · {formatDateTime(data.released_at)}</p>
-      <a className="btn" href={labAssessmentApi.reviewedReportUrl(taskId)}>下载已批阅 Word</a>
-    </>}
-    {data.editable && <form ref={form} className="assessment-report-upload" onSubmit={(event) => { event.preventDefault(); void upload(); }}>
-      <label>{data.direct_assessment ? "Word 报告" : "报告附件"}<input type="file"
-        accept={data.direct_assessment ? ".docx" : ".pdf,.docx,.md,.txt"} disabled={uploading}
-        onChange={(event) => {
-          uploadKey.current = undefined;
-          setFile(event.currentTarget.files?.[0] ?? null);
-        }} /></label>
-      <button type="submit" className="btn primary" disabled={!file || uploading}>
-        {uploading ? "正在上传和扫描附件…" : data.attachment ? "替换并提交报告" : "提交报告"}
-      </button>
-    </form>}
-  </section>;
-}
-
 function ReportAnswer({ taskId, register, disabled }: { taskId: string; register: Register; disabled: boolean }) {
   const toast = useToast();
   const [uploading, setUploading] = useState(false);
@@ -623,7 +539,7 @@ function AssessmentPage({ taskId }: { taskId: string }) {
     enabled: Boolean(data?.grades_published_at),
   });
   const workspaceFlow = Boolean(data?.workspace_available || data?.workspace_flow);
-  const workspace = useStudentWorkspace(taskId, workspaceFlow);
+  const workspace = useStudentWorkspace(taskId, workspaceFlow && !data?.review_only);
   const entered = workspace.entry.isSuccess;
   useEffect(() => {
     if (entered) void refetchAssessment();
@@ -751,6 +667,10 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         : error?.payload?.message ?? "实验暂时无法打开";
     return <div className="state-block"><p role="alert">{message}</p><button className="btn" onClick={() => void assessment.refetch()}>重试</button><Link to="/experiments">返回实验列表</Link></div>;
   }
+  if (data.review_only) return <main className="assessment-workbench">
+    <header><Link to="/experiments">返回实验列表</Link><h1>{data.title || "实验答卷"}</h1></header>
+    <AssessmentReview taskId={taskId} data={data} />
+  </main>;
   const programNavigation = <nav className="assessment-question-list" aria-label="编程题列表">
     {programs.map((question, index) => <button type="button" className="btn" key={question.id}
       aria-pressed={question.id === selectedQuestion?.id} onClick={() => selectProgram(question.id)}>
@@ -784,11 +704,11 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         {sectionState?.deadline && <p className="assessment-deadline"><Icon name="clock" size={15} /> 本部分截止 {formatDateTime(sectionState.deadline)}</p>}
       </div>
       <Link className="btn assessment-back" to={`/experiments/${taskId}`} onClick={(event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-        event.preventDefault();
-        void switchView(() => navigate(`/experiments/${taskId}`));
-      }}>
-        <Icon name="arrow-left" size={16} /> 返回实验详情
+          if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+          event.preventDefault();
+          void switchView(() => navigate(`/experiments/${taskId}`));
+        }}>
+          <Icon name="arrow-left" size={16} /> 返回实验详情
       </Link>
     </header>
     {receipt && <p role="status" className="assessment-receipt">

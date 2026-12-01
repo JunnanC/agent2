@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { studentApi, timetableApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Breadcrumbs, EmptyState, Markdown, Modal, PageHeader, Panel, RequestStateView, StatusBadge, ScheduleSlots } from "@edu/ui";
-import { formatDate, formatDateTime, studentTaskHref, taskStatusLabel, taskStatusTone } from "@/lib/task-format";
+import { formatDate, formatDateTime, studentTaskAccess, studentTaskHref, studentTaskStatus, taskStatusTone } from "@/lib/task-format";
 import { CourseDiscussion } from "@/components/course-discussion";
 import { CourseAgent } from "@/components/course-agent";
 import { EnrollmentExit } from "@/components/enrollment-exit";
@@ -225,20 +225,19 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
               empty={!tasks.data?.rows.length}
               emptyState={<EmptyState title="本课程暂无实验任务" hint="实验发布后会出现在这里。" />}>
               <div>
-                {(tasks.data?.rows ?? []).map((task) => (
-                  <div className="task-row" key={task.public_id}>
+                {(tasks.data?.rows ?? []).map((task) => {
+                  const action = studentTaskAccess(task);
+                  return <div className="task-row" key={task.public_id}>
                     <div>
-                      <Link className="task-title" to={studentTaskHref(task)}>{task.title}</Link>
+                      <Link className="task-title" to={action.href}>{task.title}</Link>
                       <div className="task-meta">完成度 {task.progress}% · 截止 {formatDateTime(task.effective_deadline)}</div>
                     </div>
                     <div className="task-side">
-                      <StatusBadge tone={taskStatusTone(task.status)}>{taskStatusLabel(task.status)}</StatusBadge>
-                      {studentTaskHref(task).endsWith("/assessment")
-                        ? <Link className="btn sm primary" to={`/experiments/${task.public_id}/assessment`}>进入实验答题</Link>
-                        : <Link className="btn sm" to={`/experiments/${task.public_id}`}>查看详情</Link>}
+                      <StatusBadge tone={taskStatusTone(task.status)}>{studentTaskStatus(task)}</StatusBadge>
+                      <Link className="btn sm" to={action.href}>{action.label}</Link>
                     </div>
-                  </div>
-                ))}
+                  </div>;
+                })}
               </div>
             </RequestStateView>
           </Panel>

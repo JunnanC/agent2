@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { studentApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { EmptyState, Panel, RequestStateView, isSafeUrl } from "@edu/ui";
+import { studentTaskAccess } from "@/lib/task-format";
 import { listStudentTasks } from "@/lib/student-tasks";
 
 export function ChapterResources({ courseId, chapterId }: { courseId: string; chapterId: string }) {
@@ -21,7 +22,11 @@ export function ChapterResources({ courseId, chapterId }: { courseId: string; ch
     </Panel>
     <Panel title={<h2>本章实验</h2>}>
       <RequestStateView loading={tasks.isLoading} error={tasks.error} onRetry={() => void tasks.refetch()} empty={!experiments.length} emptyState={<EmptyState title="本章暂无分配给你的实验" />}>
-        {experiments.map(task => <div className="item" key={task.public_id}><Link to={`/experiments/${task.public_id}`}>{task.title}</Link><Link className="btn" to={`/experiments/${task.public_id}${task.assessment_available ? "/assessment" : ""}`}>{task.assessment_available ? "进入实验答题" : "查看实验"}</Link></div>)}
+        {experiments.map(task => {
+          const action = studentTaskAccess(task);
+          return <div className="item" key={task.public_id}><Link to={action.href}>{task.title}</Link>
+            <Link className="btn" to={action.href}>{action.label}</Link></div>;
+        })}
       </RequestStateView>
     </Panel>
   </>;
