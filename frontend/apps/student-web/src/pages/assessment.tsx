@@ -144,11 +144,13 @@ function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected,
       : sameOptions(submittedSelected, question.correct_option_ids) ? "正确" : "错误";
   }
   return <article id={`choice-${question.id}`} className="panel assessment-choice" data-current={current}>
-    <h2 className="assessment-question-title">
-      <span className="assessment-choice-number" aria-hidden="true">{number}.</span>
-      {question.title} {!direct && <small>{question.max_score} 分</small>}
-    </h2>
-    <p className="assessment-question-text">{question.description}</p>
+    <header className="assessment-choice-prompt">
+      <h2 className="assessment-question-title">
+        <span className="assessment-choice-number" aria-hidden="true">{number}.</span>
+        {question.title} {!direct && <small>{question.max_score} 分</small>}
+      </h2>
+      <p className="assessment-question-text">{question.description}</p>
+    </header>
     <fieldset disabled={disabled || draft.value === null}>
       <legend>{question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题（完全正确才得分）"}</legend>
       {question.options.map((option, index) => <label className="item choice-option" key={option.id}>
@@ -505,17 +507,14 @@ function AssessmentPage({ taskId }: { taskId: string }) {
   const [section, setSection] = useState<"CHOICE" | "PROGRAMMING" | "REPORT" | null>(null);
   const [active, setActive] = useState("");
   const [activeChoice, setActiveChoice] = useState("");
-  const choiceAnswers = useRef<HTMLDivElement>(null);
+  const [guidanceCollapsed, setGuidanceCollapsed] = useState(false);
   const [answeredChoices, setAnsweredChoices] = useState<Record<string, boolean>>({});
   const updateAnsweredChoice = useCallback((questionId: string, answered: boolean) => {
     setAnsweredChoices((current) => Boolean(current[questionId]) === answered ? current : { ...current, [questionId]: answered });
   }, []);
   const jumpToChoice = (questionId: string) => {
-    const panel = choiceAnswers.current;
     const question = document.getElementById(`choice-${questionId}`);
-    if (panel && question) {
-      panel.scrollTop += question.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
-    }
+    question?.scrollIntoView({ block: "start", behavior: "smooth" });
     setActiveChoice(questionId);
   };
   const selectionQueue = useRef<Promise<void>>(Promise.resolve());
@@ -684,10 +683,19 @@ function AssessmentPage({ taskId }: { taskId: string }) {
   const separateGuidance = data.direct_assessment && !programming;
   const guidance = data.guidance ? <div className="assessment-guidance-text">{data.guidance}</div> : <p className="subtle">暂无实验指导。</p>;
   const guidancePanel = (separateGuidance || choosing) && <aside
-    className={`panel assessment-guidance${separateGuidance ? "" : " assessment-choice-desktop"}`} aria-label="实验指导">
-    <h2>实验指导</h2>
-    {guidance}
-    {selectedSection === "PROGRAMMING" && programNavigation}
+    className="panel assessment-guidance" aria-label="实验指导" data-collapsed={guidanceCollapsed}>
+    <header className="assessment-guidance-header">
+      <h2>实验指导</h2>
+      <button type="button" className="btn sm" aria-expanded={!guidanceCollapsed} aria-controls="assessment-guidance-content"
+        aria-label={guidanceCollapsed ? "展开实验指导" : "收起实验指导"}
+        onClick={() => setGuidanceCollapsed((collapsed) => !collapsed)}>
+        {guidanceCollapsed ? "展开" : "收起"}
+      </button>
+    </header>
+    <div id="assessment-guidance-content" className="assessment-guidance-content" hidden={guidanceCollapsed}>
+      {guidance}
+      {selectedSection === "PROGRAMMING" && programNavigation}
+    </div>
   </aside>;
   return <main className={`assessment-workbench${programming ? " assessment-workbench--programming" : ""}${choosing ? " assessment-workbench--choice" : ""}`}>
     <Modal open={confirmation !== null} onClose={() => { if (!busy) setConfirmation(null); }} title="确认交卷"
@@ -741,24 +749,14 @@ function AssessmentPage({ taskId }: { taskId: string }) {
     {workspaceFlow && workspace.entry.isError && <p role="alert">无法进入实验。
       <button className="btn sm" onClick={() => void workspace.entry.refetch()}>重试</button></p>}
     {sectionState?.feedback && <p className="assessment-feedback" role="note">教师评语：{sectionState.feedback}</p>}
-    <div className={[programming && "assessment-program-view", separateGuidance && "assessment-guided-workspace", choosing && "assessment-choice-view"].filter(Boolean).join(" ")}>
-      {choosing ? <div className="assessment-choice-rail">
-        {guidancePanel}
-        <nav className="panel assessment-choice-nav" aria-label="选择题列表">
-          <h2>题目导航</h2>
-          <div className="assessment-question-list">
-            {choices.map((question, index) => <button key={question.id} type="button" className="btn"
-              aria-pressed={question.id === currentChoice} aria-controls={`choice-${question.id}`} onClick={() => jumpToChoice(question.id)}
-              >{index + 1}. {question.title}</button>)}
-          </div>
-        </nav>
-      </div> : guidancePanel}
+    <div data-guidance-collapsed={guidanceCollapsed} className={[programming && "assessment-program-view", separateGuidance && "assessment-guided-workspace", choosing && "assessment-choice-view"].filter(Boolean).join(" ")}>
+      {guidancePanel}
       <div className="assessment-choice-workspace">
         {choosing && <header className="assessment-choice-toolbar assessment-choice-desktop">
           <h2>题目</h2>
           <p role="status">已作答 {answeredChoiceCount} / {choices.length} 题</p>
         </header>}
-      <div ref={choosing ? choiceAnswers : undefined} className={[
+      <div className={[
         programming && "assessment-program-content", separateGuidance && "assessment-guided-answer", choosing && "assessment-choice-answers",
       ].filter(Boolean).join(" ")}>
     {selectedSection === "REPORT" && workspaceFlow
