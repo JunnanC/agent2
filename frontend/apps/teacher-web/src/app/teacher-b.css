@@ -375,3 +375,5 @@ html:has(.teacher-b) { scrollbar-gutter: auto; }
 .teacher-b .page-heading { padding-block: 16px 12px; }
 .teacher-b h1 { font-size: 26px; }
 .teacher-b .lab-design-header h1 { font-size: 26px; }
+.teacher-b .released-grade-empty { padding: 24px; border-top: 1px solid var(--line); }
+.teacher-b .released-grade-empty .state-block { margin: 0; min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }

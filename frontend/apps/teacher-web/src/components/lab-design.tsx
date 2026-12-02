@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { assessmentPartsApi, labAssessmentApi, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
+import { assessmentPartsApi, labAssessmentApi, teachingApi, type Chapter, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
 import { useToast } from "@edu/ui";
 import { apiErrorMessage } from "@/lib/format";
 import "./lab-workbench.css";
@@ -8,6 +8,8 @@ import "./lab-workbench.css";
 const fieldLabels = { CHOICE: "选择题", PROGRAMMING: "编程题", REPORT: "报告" } as const;
 const kindLabels = { SINGLE_CHOICE: "单选题", MULTIPLE_CHOICE: "多选题", PROGRAMMING: "编程题" } as const;
 const codeEntry = { python: "main.py", c: "main.c", cpp: "main.cpp", java: "Main.java", go: "main.go" } as const;
+
+const normalizeNumber = (value: string) => value.replace(/^0+(?=\d)/, "");
 
 function localDate(value: string) {
   const date = new Date(value);
@@ -48,9 +50,9 @@ export function LabDesignDialog({ courseId, publicationId, onClose, onSaved }: {
   });
   let initial: LabDesignInput | undefined;
   if (saved.data) {
-    const { design, title, window_start, window_end, environment_id } = saved.data;
+    const { design, title, window_start, window_end, environment_id, course_chapter_id } = saved.data;
     initial = {
-      ...design, title, environment_id: environment_id ?? "",
+      ...design, title, course_chapter_id: course_chapter_id ?? "", environment_id: environment_id ?? "",
       window_start: localDate(window_start), window_end: localDate(window_end),
       questions: design.questions.map((item) => {
         const language = item.question_spec.allowed_languages?.[0];
@@ -99,9 +101,11 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   const [form, setForm] = useState(initial);
   const [purpose, setPurpose] = useState("");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [removeTemplate, setRemoveTemplate] = useState(false);
+  const chapters = useQuery({ queryKey: ["lab-design-chapters", courseId], queryFn: () => teachingApi.courseResource<Chapter>(courseId, "chapters") });
   const [reportFile, setReportFile] = useState<File | null>(null);
-  const [choiceCount, setChoiceCount] = useState(5);
-  const [programCount, setProgramCount] = useState(0);
+  const [choiceCount, setChoiceCount] = useState("5");
+  const [programCount, setProgramCount] = useState("0");
   const [conversation, setConversation] = useState<string[]>([]);
   const [savedTarget, setSavedTarget] = useState(target);
   const [active, setActive] = useState(0);
@@ -118,7 +122,7 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   }
 
   const suggest = useMutation({
-    mutationFn: () => labAssessmentApi.suggest(courseId, purpose.trim(), environment?.language, { choice_count: choiceCount, programming_count: programCount, history: conversation.slice(-10), existing_titles: form.questions.map(item => item.title), file: sourceFile ?? undefined }),
+    mutationFn: () => labAssessmentApi.suggest(courseId, purpose.trim(), environment?.language, { choice_count: Number(choiceCount), programming_count: Number(programCount), history: conversation.slice(-10), existing_titles: form.questions.map(item => item.title), file: sourceFile ?? undefined }),
     onMutate: () => onBusyChange(true),
     onSettled: () => onBusyChange(false),
     onSuccess: (draft) => {
@@ -137,12 +141,16 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
     mutationFn: async () => {
       const result = await labAssessmentApi.saveDesign(courseId, {
         ...form,
+        remove_report_template: removeTemplate && !reportFile,
         window_start: new Date(form.window_start).toISOString(),
         window_end: new Date(form.window_end).toISOString(),
       }, savedTarget);
       setSavedTarget({ id: result.public_id, version: result.row_version });
+      setRemoveTemplate(false);
       if (reportFile && Number(form.part_maxima.REPORT) > 0) {
-        await assessmentPartsApi.uploadTemplate(courseId, result.public_id, reportFile, result.row_version);
+        const uploaded = await assessmentPartsApi.uploadTemplate(courseId, result.public_id, reportFile, result.row_version);
+        setSavedTarget({ id: result.public_id, version: uploaded.row_version });
+        setReportFile(null);
       }
       return result;
     },
@@ -172,31 +180,43 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
       <label>截止时间<input className="field" type="datetime-local" value={form.window_end} required
         onChange={(event) => update("window_end", event.target.value)} /></label>
     </div>
+    <label>所属课程章节<select className="field" value={form.course_chapter_id ?? ""}
+      disabled={chapters.isPending || chapters.isError}
+      onChange={event => update("course_chapter_id", event.target.value)}>
+      <option value="">尚未归入章节</option>
+      {chapters.data?.rows.map(chapter => <option key={chapter.public_id} value={chapter.public_id}>{chapter.title}</option>)}
+    </select></label>
+    {chapters.isError && <p role="alert">章节加载失败。<button type="button" className="btn sm" onClick={() => void chapters.refetch()}>重试</button></p>}
     <div className="lab-fields lab-maxima">
       {Object.entries(fieldLabels).map(([key, label]) => {
         const kind = key as keyof LabDesignInput["part_maxima"];
         return <label key={kind}>{label}满分<input className="field" type="number" step="0.01" required
           min="0" max="999.99" value={form.part_maxima[kind]}
-          onChange={(event) => update("part_maxima", { ...form.part_maxima, [kind]: event.target.value })} /></label>;
+          onChange={(event) => { event.currentTarget.value = normalizeNumber(event.currentTarget.value); update("part_maxima", { ...form.part_maxima, [kind]: event.currentTarget.value }); }} /></label>;
       })}
     </div>
     <label>实验指导<textarea className="field" rows={4} maxLength={30000} value={form.guidance}
       onChange={(event) => update("guidance", event.target.value)} /></label>
-    <label>上传报告模板（Word）<input type="file" accept=".docx" onChange={(event) => { const file = event.target.files?.[0] ?? null; setReportFile(file); if (file && Number(form.part_maxima.REPORT) === 0) update("part_maxima", { ...form.part_maxima, REPORT: "100" }); }} /></label>
-    <p className="subtle">学生下载教师附件，在本地填写后上传报告。{reportFile?.name || reportTemplateName}</p>
+    <FileSelection label="上传报告模板（Word）" accept=".docx" file={reportFile}
+      savedName={removeTemplate ? undefined : reportTemplateName}
+      onChange={file => { setReportFile(file); if (file && Number(form.part_maxima.REPORT) === 0) update("part_maxima", { ...form.part_maxima, REPORT: "100" }); }}
+      onRemoveSaved={() => setRemoveTemplate(true)} />
+    <p className="subtle">学生下载教师附件，在本地填写后上传报告。</p>
+    {removeTemplate && <p role="status">保存草稿后删除原报告模板。<button type="button" className="btn sm" onClick={() => setRemoveTemplate(false)}>撤销删除</button></p>}
     <section className="lab-section">
       <h3>题目</h3>
-      <label>识别题目文件<input type="file" accept=".docx,.txt" onChange={(event) => setSourceFile(event.target.files?.[0] ?? null)} /></label>
+      <FileSelection label="识别题目文件" accept=".docx,.txt" file={sourceFile} onChange={setSourceFile} />
+      <p className="subtle">题目文件用于本次 AI 识别；生成的题目随草稿保存。</p>
       <div className="lab-fields">
-        <label>选择题数量（0 表示不生成）<input className="field" type="number" min={0} max={50} value={choiceCount} onChange={event => setChoiceCount(Number(event.target.value))} /></label>
-        <label>编程题数量（0 表示不生成）<input className="field" type="number" min={0} max={50} value={programCount} onChange={event => setProgramCount(Number(event.target.value))} /></label>
+        <label>选择题数量（0 表示不生成）<input className="field" type="number" min={0} max={50} value={choiceCount} onChange={event => { event.currentTarget.value = normalizeNumber(event.currentTarget.value); setChoiceCount(event.currentTarget.value); }} /></label>
+        <label>编程题数量（0 表示不生成）<input className="field" type="number" min={0} max={50} value={programCount} onChange={event => { event.currentTarget.value = normalizeNumber(event.currentTarget.value); setProgramCount(event.currentTarget.value); }} /></label>
       </div>
       {conversation.length > 0 && <details><summary>出题对话记录</summary>{conversation.map((message, index) => <p key={index}>{index % 2 ? "AI：" : "教师："}{message}</p>)}</details>}
       <div className="lab-inline-action">
         <label>与 AI 对话<textarea rows={3} className="field" value={purpose} maxLength={4000}
           onChange={(event) => setPurpose(event.target.value)} placeholder="输入出题要求，或继续要求补充、调整题目" /></label>
         <button className="btn" type="button"
-          disabled={(!purpose.trim() && !sourceFile) || choiceCount + programCount === 0 || (programCount > 0 && !environment) || form.questions.length >= 50 || suggest.isPending || save.isPending}
+          disabled={(!purpose.trim() && !sourceFile) || Number(choiceCount) + Number(programCount) === 0 || (Number(programCount) > 0 && !environment) || form.questions.length >= 50 || suggest.isPending || save.isPending}
           onClick={() => suggest.mutate()}>{suggest.isPending ? "正在生成…" : "生成 AI 草稿"}</button>
       </div>
       <div className="page-actions">
@@ -290,4 +310,25 @@ function Cases({ title, rows, maximum, onChange }: {
     <button className="btn sm" type="button" disabled={rows.length >= maximum}
       onClick={() => onChange([...rows, { input: "", output: "" }])}>新增{title}</button>
   </fieldset>;
+}
+
+function FileSelection({ label, accept, file, savedName, onChange, onRemoveSaved }: {
+  label: string; accept: string; file: File | null; savedName?: string;
+  onChange: (file: File | null) => void; onRemoveSaved?: () => void;
+}) {
+  const id = useId();
+  return <div className="lab-file-selection">
+    <label htmlFor={id}>{label}</label>
+    <input id={id} type="file" accept={accept} onChange={event => {
+      const selected = event.currentTarget.files?.[0];
+      if (selected) onChange(selected);
+      event.currentTarget.value = "";
+    }} />
+    {(file || savedName) && <div className="lab-file-row">
+      <span className="lab-file-name">{file ? "待保存：" : "已保存："}{file?.name ?? savedName}</span>
+      <button type="button" className="btn sm" onClick={() => file ? onChange(null) : onRemoveSaved?.()}>
+        {file ? "取消选择文件" : "删除报告模板"}
+      </button>
+    </div>}
+  </div>;
 }

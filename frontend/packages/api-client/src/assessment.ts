@@ -279,7 +279,7 @@ export interface ReportQueueItem {
 
 export const assessmentPartsApi = {
   uploadTemplate: (courseId: string, publicationId: string, file: File, version: string | number) =>
-    request(`${teachingCoursePath(courseId)}/experiments/${encodeURIComponent(publicationId)}/report-template`, {
+    request<{ row_version: number }>(`${teachingCoursePath(courseId)}/experiments/${encodeURIComponent(publicationId)}/report-template`, {
       method: "POST", body: fileBody(file), ifMatch: version, idempotencyKey: newIdempotencyKey(),
     }).then((r) => r.data),
   reports: (courseId: string, publicationId?: string) =>
@@ -445,6 +445,8 @@ export interface LabQuestion {
 }
 
 export interface LabDesignInput {
+  course_chapter_id?: string;
+  remove_report_template?: boolean;
   title: string;
   guidance: string;
   report_requirements: string;
@@ -456,6 +458,7 @@ export interface LabDesignInput {
 }
 
 interface SavedLabDesign {
+  course_chapter_id?: string | null;
   report_template?: { asset_id: string; file_name: string } | null;
   public_id: string;
   row_version: number;

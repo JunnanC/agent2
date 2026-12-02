@@ -123,7 +123,7 @@ def _idempotent(
         principal=PrincipalScope(user.public_id, "SESSION", str(request.portal)),
         method=request.method,
         endpoint=request.path,
-        key=getattr(request, "idempotency_key", None),
+        key=getattr(request, "idempotency_key", None) or request.headers.get("Idempotency-Key"),
         payload=payload,
         operation=operation,
     )

@@ -512,3 +512,71 @@ class TestDirectExperiment(TestCase):
         assert [(part["score"], part["max_score"]) for part in tasks[0]["parts"]] == [
             ("30.00", "30.00"), ("2.00", "10.00"),
         ]
+
+    def test_draft_chapter_and_template_removal_round_trip(self) -> None:
+        from apps.courses.models import Chapter
+        from apps.courses.tests.helpers import create_draft_course
+
+        chapter = Chapter.objects.create(course=self.course, title="排序", position=1)
+        other = create_draft_course(self.owner, code="OTHER-DIRECT")
+        foreign = Chapter.objects.create(course=other, title="其他", position=1)
+        now = timezone.now()
+        body = {
+            "title": "草稿",
+            "window_start": now.isoformat(),
+            "window_end": (now + timedelta(hours=1)).isoformat(),
+            "questions": [],
+            "part_maxima": {"CHOICE": "0", "PROGRAMMING": "0", "REPORT": "100"},
+            "course_chapter_id": chapter.public_id,
+        }
+        response = self.teacher.post(
+            self.course_url + "/experiment-designs",
+            body,
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="draft-chapter",
+            **self.teacher_headers,
+        )
+        assert response.status_code == 201, response.content
+        saved = response.json()["data"]
+        publication = TaskPublication.objects.get(public_id=saved["public_id"])
+        assert publication.course_chapter == chapter
+        path = self.course_url + "/experiment-designs/" + publication.public_id
+        assert (
+            self.teacher.get(path, **self.teacher_headers).json()["data"]["course_chapter_id"]
+            == chapter.public_id
+        )
+        asset = ObjectAsset.objects.create(
+            bucket="reports",
+            object_key="draft-template.docx",
+            original_name="模板.docx",
+            size_bytes=10,
+            digest_sha256="a" * 64,
+            owner_type="USER",
+            owner_ref=self.owner.public_id,
+            purpose="REPORT_TEMPLATE",
+        )
+        TaskPublication.objects.filter(pk=publication.pk).update(report_template_asset=asset)
+        with patch("apps.reports.assessment_reports._retire") as retire:
+            response = self.teacher.patch(
+                path,
+                {**body, "remove_report_template": True},
+                content_type="application/json",
+                HTTP_IF_MATCH=f'"{publication.row_version}"',
+                HTTP_IDEMPOTENCY_KEY="remove-draft-template",
+                **self.teacher_headers,
+            )
+        assert response.status_code == 200, response.content
+        publication.refresh_from_db()
+        assert publication.report_template_asset is None
+        retire.assert_called_once()
+        response = self.teacher.patch(
+            path,
+            {**body, "course_chapter_id": foreign.public_id},
+            content_type="application/json",
+            HTTP_IF_MATCH=f'"{publication.row_version}"',
+            HTTP_IDEMPOTENCY_KEY="foreign-draft-chapter",
+            **self.teacher_headers,
+        )
+        assert response.status_code == 409, response.content
+        publication.refresh_from_db()
+        assert publication.course_chapter == chapter

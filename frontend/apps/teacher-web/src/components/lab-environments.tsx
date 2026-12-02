@@ -34,13 +34,16 @@ export function TestLabEnvironment({ courseId, environmentId, publicationId }: {
   const result = status.data;
   const pending = test.isPending || Boolean(testId && !status.isError
     && result?.status !== "PASSED" && result?.status !== "FAILED");
-  return <div>
+  return <div className="lab-environment-test">
     <button className="btn sm" type="button" disabled={pending} onClick={() => test.mutate()}>
       {pending ? "正在测试…" : "测试环境"}
     </button>
     {result?.status === "PASSED" && <p role="status">编译或解释执行通过</p>}
     {result?.status === "FAILED" && <p role="alert">
-      {result.reason === "runtime_unavailable" ? "无法使用所选运行时或镜像。" : "环境测试未通过。"}
+      {result.reason === "image_unavailable" ? "运行节点缺少已审批镜像，请在实验环境中选择可用镜像，或联系管理员同步镜像。"
+        : result.reason === "runtime_unavailable" ? "无法连接运行节点，请联系管理员检查 Docker 服务。"
+        : result.reason === "worker_unavailable" ? "测试任务提交失败，请稍后重试。"
+        : result.reason === "execution_error" ? "环境执行异常，请联系管理员查看测试日志。" : "环境测试未通过。"}
       {result.stderr && <span className="lab-code"> {result.stderr}</span>}
     </p>}
     {status.isError && <p role="alert">暂时无法读取测试结果，可重新测试。</p>}

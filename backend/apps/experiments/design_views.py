@@ -14,7 +14,7 @@ from apps.accounts.permissions import IsTeachingPortal
 from apps.core.concurrency import compare_and_swap, parse_if_match
 from apps.core.errors import ResourceNotFound, StateConflict
 from apps.core.idempotency import StoredResponse
-from apps.courses.models import CourseStaffGrant
+from apps.courses.models import Chapter, CourseStaffGrant
 from apps.labtemplates.questions import QUESTION_TYPES
 
 from .assessment_views import AssessmentResponseSerializer
@@ -251,6 +251,8 @@ class PartMaximaSerializer(serializers.Serializer):
 
 
 class ExperimentDesignSerializer(serializers.Serializer):
+    course_chapter_id = serializers.CharField(max_length=26, allow_blank=True, required=False)
+    remove_report_template = serializers.BooleanField(default=False)
     title = serializers.CharField(max_length=180)
     guidance = serializers.CharField(max_length=30000, allow_blank=True, default="")
     report_requirements = serializers.CharField(max_length=16000, allow_blank=True, default="")
@@ -295,6 +297,16 @@ class ExperimentDesignWriteView(APIView):
                 "window_end": data["window_end"],
                 "report_required": data["part_maxima"]["REPORT"] > 0,
             }
+            if "course_chapter_id" in data:
+                chapter = None
+                if data["course_chapter_id"]:
+                    chapter = Chapter.objects.filter(
+                        course=course,
+                        public_id=data["course_chapter_id"],
+                    ).first()
+                    if chapter is None:
+                        raise StateConflict(detail={"course_chapter_id": "cross_course_or_missing"})
+                changes["course_chapter"] = chapter
             with transaction.atomic():
                 if publication_id:
                     item = (
@@ -311,7 +323,10 @@ class ExperimentDesignWriteView(APIView):
                     if item.status != TaskPublication.Status.DRAFT or expected is None:
                         raise StateConflict(detail={"publication": "draft_required"})
                     old_template = item.report_template_asset
-                    if old_template and not changes["report_required"]:
+                    remove_template = (
+                        data["remove_report_template"] or not changes["report_required"]
+                    )
+                    if old_template and remove_template:
                         changes["report_template_asset"] = None
                     item = compare_and_swap(
                         TaskPublication,
@@ -319,7 +334,7 @@ class ExperimentDesignWriteView(APIView):
                         expected_version=expected,
                         changes=changes,
                     )
-                    if old_template and not changes["report_required"]:
+                    if old_template and remove_template:
                         from apps.reports.assessment_reports import _retire
 
                         if not old_template.experiment_report_templates.exists():

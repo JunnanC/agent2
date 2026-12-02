@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from docker.errors import NotFound
+from docker.errors import ImageNotFound, NotFound
 
 OUTPUT_LIMIT = 65536
 SOURCE_LIMIT = 20 * 1024 * 1024
@@ -77,6 +77,18 @@ def source_archive(files: Mapping[str, bytes], *, owner: int = 10001) -> bytes:
             item.mode, item.size = 0o555, len(content)
             archive.addfile(item, io.BytesIO(content))
     return output.getvalue()
+
+
+def resolve_stdio_image(client: Any, reference: str, digest: str) -> str:
+    """Resolve an approved repository digest or an exact local build image ID."""
+    try:
+        client.images.get(reference)
+        return reference
+    except ImageNotFound:
+        local = client.images.get(digest)
+        if local.id != digest:
+            raise RuntimeError("Local image does not match approved digest") from None
+        return str(local.id)
 
 
 class StdioExecutor:

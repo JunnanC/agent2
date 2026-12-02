@@ -38,3 +38,11 @@
 .lab-design-header { position: sticky; top: 0; z-index: 5; padding-block: 12px; background: var(--paper); }
 .lab-design-page .field { width: 100%; min-width: 0; }
 @media(max-width: 800px) { .lab-design-page { padding: 16px; } .lab-design-page .lab-question-workspace, .lab-design-page .lab-fields, .lab-design-page .lab-maxima { grid-template-columns: 1fr; } .lab-design-page .lab-question-tabs { position: static; max-height: 220px; } .lab-inline-action { flex-wrap: wrap; } }
+.lab-file-selection { display: grid; gap: 8px; min-width: 0; }
+.lab-file-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 6px; }
+.lab-file-name { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+.publication-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 290px; }
+.publication-actions > * { flex-shrink: 0; }
+.publication-actions .publication-file { flex-basis: 100%; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-environment-test { display: contents; }
+.lab-environment-test > p { flex-basis: 100%; margin: 0; white-space: normal; text-align: left; }
