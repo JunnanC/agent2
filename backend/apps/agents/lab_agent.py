@@ -38,8 +38,8 @@ class LabDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
     guidance: str = Field(max_length=16000)
     report_requirements: str = Field(max_length=10000)
-    questions: list[DraftChoice] = Field(min_length=1, max_length=5)
-    programming_questions: list[DraftProgramming] = Field(default_factory=list, max_length=2)
+    questions: list[DraftChoice] = Field(default_factory=list, max_length=50)
+    programming_questions: list[DraftProgramming] = Field(default_factory=list, max_length=50)
 
 
 class AnswerExplanation(BaseModel):

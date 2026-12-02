@@ -356,3 +356,19 @@
   .assessment-guidance[data-collapsed="true"] .assessment-guidance-header { flex-direction: column; gap: 12px; }
   .assessment-guidance[data-collapsed="true"] h2 { writing-mode: vertical-rl; }
 }
+
+@media (min-width: 961px) {
+  .assessment-workbench--choice { height: 100dvh; overflow: hidden; min-height: 0; }
+  .assessment-workbench--choice > .assessment-choice-view { flex: 1 1 0; grid-template-rows: minmax(0, 1fr); }
+  .assessment-choice-view > .assessment-guidance { position: static; height: auto; min-height: 0; }
+  .assessment-choice-view > .assessment-choice-workspace { overflow: hidden; }
+  .assessment-choice-toolbar { flex: none; }
+  .assessment-choice-answers { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .assessment-guidance-content { overscroll-behavior: contain; }
+}
+
+@media (min-width: 961px) {
+  .assessment-workbench--programming { overflow: hidden; }
+  .assessment-workbench--programming > .assessment-program-view { flex: 1 1 0; }
+  .assessment-programming { flex: 1 1 0; }
+}

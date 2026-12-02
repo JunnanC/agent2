@@ -316,3 +316,13 @@ a.agenda-lesson:hover { background: #f1e7db; }
   .student-portal .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .student-portal .metric-strip .metric { padding: 8px; }
 }
+
+/* Compact working headers leave the first screen for course content. */
+.student-portal h1 { font-size: 26px; }
+.student-portal .head { margin-block: 8px 12px; padding-block: 0; }
+.student-overview-heading, .agenda-heading { padding: 16px 0 12px; }
+.student-back { margin-top: 10px; }
+.student-portal .crumb { padding-block: 4px; }
+.course-agent-floating { position: fixed; top: 76px; right: 20px; z-index: 60; display: grid; justify-items: end; gap: 8px; }
+.course-agent-orb { width: 58px; height: 58px; border: 0; border-radius: 50%; background: var(--teal); color: white; cursor: pointer; font: inherit; font-size: 12px; padding: 9px; }
+.course-agent-floating > div { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 160px); overflow: auto; overscroll-behavior: contain; box-shadow: 0 8px 28px #0002; }

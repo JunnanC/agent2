@@ -1,10 +1,27 @@
+from typing import Any
+
 from rest_framework import serializers
 
 from .models import Course, CourseStaff, CourseStaffGrant, Enrollment
 from .ports import Blocker
 
 
+class CourseScheduleCreateSerializer(serializers.Serializer):
+    weekday = serializers.IntegerField(min_value=1, max_value=7)
+    start_period = serializers.IntegerField(min_value=1, max_value=24)
+    end_period = serializers.IntegerField(min_value=1, max_value=24)
+    week_start = serializers.IntegerField(min_value=1, max_value=60, default=1)
+    week_end = serializers.IntegerField(min_value=1, max_value=60, default=16)
+    classroom = serializers.CharField(max_length=128, allow_blank=True, default="")
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs["end_period"] < attrs["start_period"] or attrs["week_end"] < attrs["week_start"]:
+            raise serializers.ValidationError("结束节次或周次不能早于开始")
+        return attrs
+
+
 class CourseCreateSerializer(serializers.Serializer):
+    schedules = CourseScheduleCreateSerializer(many=True, required=False, max_length=20)
     code = serializers.CharField(max_length=64, required=False, allow_blank=True)
     title = serializers.CharField(max_length=160)
     summary = serializers.CharField(max_length=500, required=False, allow_blank=True)
@@ -173,6 +190,8 @@ class EnrollmentDataSerializer(serializers.Serializer):
     course_title = serializers.CharField()
     student_id = serializers.CharField()
     student_name = serializers.CharField()
+    student_number = serializers.CharField(allow_null=True)
+    administrative_class = serializers.CharField()
     cycle_no = serializers.IntegerField()
     status = serializers.CharField()
     application_message = serializers.CharField()
@@ -306,6 +325,12 @@ def enrollment_data(enrollment: Enrollment, *, include_events: bool = False) -> 
         "course_title": enrollment.course.title,
         "student_id": enrollment.student.public_id,
         "student_name": enrollment.student.display_name,
+        "student_number": enrollment.student.student_number,
+        "administrative_class": "、".join(
+            membership.administrative_class.name
+            for membership in enrollment.student.administrative_class_memberships.all()
+            if membership.ends_on is None
+        ),
         "cycle_no": enrollment.cycle_no,
         "status": enrollment.status,
         "application_message": enrollment.application_message,

@@ -5,7 +5,7 @@ import { studentApi, type Course } from "@edu/api-client";
 import { ApiError } from "@edu/auth-client";
 import { keys } from "@edu/query-keys";
 import { useToast } from "@edu/ui";
-import { Breadcrumbs, Button, EmptyState, FilterBar, Modal, PageHeader, Panel,  RequestStateView } from "@edu/ui";
+import { Breadcrumbs, Button, EmptyState, Modal, PageHeader, Panel,  RequestStateView } from "@edu/ui";
 import { formatDate } from "@/lib/task-format";
 import { EnrollmentExit } from "@/components/enrollment-exit";
 
@@ -14,7 +14,7 @@ export function JoinCourses() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"discover" | "enrollments">("discover");
-  const [search, setSearch] = useState("");
+  const search = "";
   const [applyTarget, setApplyTarget] = useState<{ courseId: string; title: string } | null>(null);
   const [invitationCode, setInvitationCode] = useState("");
   const [applicationMessage, setApplicationMessage] = useState("");
@@ -57,6 +57,9 @@ export function JoinCourses() {
     mutationFn: (code: string) => studentApi.resolveInvitation(code),
     onSuccess: (course, code) => {
       setResolved({ course, code });
+      if (joinedCourseIds.get(course.public_id) === "ACTIVE") navigate(`/courses/${course.public_id}`);
+      else if (joinedCourseIds.get(course.public_id) === "PENDING") toast.notify("申请已提交，等待教师审核");
+      else joinMutation.mutate({ courseId: course.public_id, payload: { invitation_code: code } });
     },
     onError: (error) => toast.notify(error instanceof ApiError ? error.payload?.message ?? "邀请码无效或已失效" : "邀请码无效或已失效", "error"),
   });
@@ -110,30 +113,18 @@ export function JoinCourses() {
       </div>
 
       <Panel>
-          <FilterBar
-            search={{ value: search, onChange: setSearch, label: "搜索课程", placeholder: "搜索课程名称或课程代码" }}
-          />
           <form className="page-actions section" onSubmit={(event) => {
             event.preventDefault();
             const code = invitationSearch.trim();
             if (code && !resolveInvitation.isPending && !joinMutation.isPending) resolveInvitation.mutate(code);
           }}>
-            <label className="form-label" htmlFor="direct-invitation-code" style={{ margin: 0 }}>课程码</label>
-            <input id="direct-invitation-code" className="field" value={invitationSearch} onChange={(event) => { setInvitationSearch(event.target.value); setResolved(null); }} placeholder="输入任课教师提供的课程码" />
+            <label className="form-label" htmlFor="direct-invitation-code" style={{ margin: 0 }}>邀请码</label>
+            <input id="direct-invitation-code" className="field" value={invitationSearch} onChange={(event) => { setInvitationSearch(event.target.value); setResolved(null); }} placeholder="输入邀请码" />
             <Button type="submit" variant="primary" disabled={!invitationSearch.trim() || resolveInvitation.isPending || joinMutation.isPending}>
-              {resolveInvitation.isPending || joinMutation.isPending ? "查询中…" : "查找教学班"}
+              {resolveInvitation.isPending || joinMutation.isPending ? "提交中…" : "加入课程班"}
             </Button>
           </form>
-          {resolved && resolved.code === invitationSearch.trim() && <div className="item section">
-            <div><strong>{resolved.course.title}</strong>
-              <small>{resolved.course.term_name} · {resolved.course.timetable_code ?? resolved.course.code} · {resolved.course.owner_name}</small></div>
-            {joinedCourseIds.get(resolved.course.public_id) === "ACTIVE"
-              ? <Button onClick={() => navigate(`/courses/${resolved.course.public_id}`)}>进入教学班</Button>
-              : <Button variant="primary" disabled={joinMutation.isPending || joinedCourseIds.get(resolved.course.public_id) === "PENDING"}
-                onClick={() => joinMutation.mutate({ courseId: resolved.course.public_id, payload: { invitation_code: resolved.code } })}>
-                {joinedCourseIds.get(resolved.course.public_id) === "PENDING" ? "待教师审核" : "确认申请加入"}
-              </Button>}
-          </div>}
+          {resolved && <p role="status">{resolved.course.title} · {joinMutation.isPending ? "正在提交申请…" : "已找到课程"}</p>}
         <RequestStateView
           loading={catalog.isLoading || enrollments.isLoading}
           error={catalog.error ?? enrollments.error}

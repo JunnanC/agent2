@@ -79,13 +79,13 @@ it("答题窗口结束后，日历待办进入任务详情", async () => {
   expect(await screen.findByText("任务详情页面")).toBeInTheDocument();
 });
 
-it("待办和概览都包含接口后续页的任务", async () => {
+it("待办包含接口后续页的任务且不显示学习概览", async () => {
   const firstPage = tasks(100, "11").map(task => ({ ...task, course_id: "past-course" }));
   vi.mocked(taskApi.list).mockResolvedValueOnce({ ...list(firstPage), pageSize: 100, total: 101 });
   show(tasks(1));
   expect(await screen.findByRole("button", { name: /编程基础.*10日任务1/ })).toBeInTheDocument();
   expect(taskApi.list).toHaveBeenLastCalledWith({ page_size: 100, page: 2 });
-  expect(screen.getByText("101")).toBeInTheDocument();
+  expect(screen.queryByText("学习概览")).not.toBeInTheDocument();
 });
 
 it("7 项任务分为 3、3、1 项，保留总数并禁用首尾翻页", async () => {

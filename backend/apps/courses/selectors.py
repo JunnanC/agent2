@@ -257,8 +257,10 @@ def paged_enrollments(
     course: Course | None = None,
     status: str = "",
 ) -> tuple[QuerySet[Enrollment], int]:
-    enrollments = visible_enrollments(actor=actor, portal=portal, course=course).order_by(
-        "-applied_at", "-id"
+    enrollments = (
+        visible_enrollments(actor=actor, portal=portal, course=course)
+        .prefetch_related("student__administrative_class_memberships__administrative_class")
+        .order_by("-applied_at", "-id")
     )
     if status:
         enrollments = enrollments.filter(status=status)

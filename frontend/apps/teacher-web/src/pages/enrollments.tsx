@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { teachingApi } from "@edu/api-client";
@@ -39,14 +39,20 @@ export function Enrollments() {
     enabled: Boolean(importJobId),
     refetchInterval: (query) => {
       const data = query.state.data as { status?: string } | null;
-      return ["SUBMITTED", "RUNNING"].includes(String(data?.status ?? "")) ? 4000 : false;
+      return ["SUBMITTED", "PENDING", "RUNNING"].includes(String(data?.status ?? "")) ? 4000 : false;
     },
   });
+  useEffect(() => {
+    if (importJob.data?.status === "COMPLETED") {
+      void client.invalidateQueries({ queryKey: keys.teachingEnrollments(courseId) });
+      void client.invalidateQueries({ queryKey: keys.teachingCourses() });
+    }
+  }, [client, courseId, importJob.data?.status]);
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (enrollments.data?.rows ?? []).filter((row) =>
-      !query || row.student_name.toLowerCase().includes(query) || row.course_code?.toLowerCase().includes(query));
+      !query || row.student_name.toLowerCase().includes(query) || row.student_number?.toLowerCase().includes(query));
   }, [enrollments.data, search]);
 
   const pendingCount = (enrollments.data?.rows ?? []).filter((row) => row.status === "PENDING").length;
@@ -94,25 +100,19 @@ export function Enrollments() {
   });
 
   const runImportPrecheck = useMutation({
-    mutationFn: (file: File) => new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("文件读取失败"));
-      reader.onload = () => resolve(String(reader.result ?? ""));
-      reader.readAsText(file);
-    }).then((text) => {
-      const rowsList = text
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-      return teachingApi.imports.precheck(courseId, { rows: rowsList, file_name: file.name });
-    }),
+    mutationFn: (file: File) => {
+      const body = new FormData(); body.append("file", file);
+      return teachingApi.imports.precheck(courseId, body);
+    },
     onSuccess: (job) => {
-      setImportJobId(job.job_id);
+      setImportJobId(job.public_id ?? job.job_id);
       toast.notify("导入预检已提交，正在处理");
     },
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
 
+  const executeImport = useMutation({ mutationFn: () => teachingApi.imports.execute(courseId, importJobId!),
+    onSuccess: () => { void importJob.refetch(); refreshMembers(); }, onError: (error) => toast.notify(apiErrorMessage(error), "error") });
   const jobStages = (importJob.data?.stages ?? []).map((stage, index) => ({
     key: String(index),
     label: stage.name,
@@ -147,7 +147,7 @@ export function Enrollments() {
         >
           <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
             <input className="field" style={{ maxWidth: 230 }} type="search"
-              placeholder="按学生姓名或课程代码搜索" aria-label="搜索学生"
+              placeholder="按学生姓名或学号搜索" aria-label="搜索学生"
               value={search} onChange={(event) => setSearch(event.target.value)} />
             <span className="subtle" style={{ marginLeft: "auto" }}>{rows.length} 条记录</span>
           </div>
@@ -192,7 +192,7 @@ export function Enrollments() {
       <section className="panel agenda-panel">
         <div className="panel-head"><div><h2>学生名单</h2><p className="small">{course.data?.active_enrollment_count ?? "—"} 名学生</p></div>
           <Button disabled={runImportPrecheck.isPending} onClick={() => fileInputRef.current?.click()}>导入名单</Button>
-          <input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={(event) => {
+          <input ref={fileInputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) runImportPrecheck.mutate(file);
             event.target.value = "";
@@ -200,8 +200,11 @@ export function Enrollments() {
         </div>
         <RequestStateView loading={roster.isPending} error={roster.error} onRetry={() => void roster.refetch()}
           empty={!roster.data?.length} emptyState={<p className="empty">本班还没有学生。</p>}>
-          <DataTable rows={roster.data ?? []} rowKey={(row: Enrollment) => row.public_id} columns={[
+          <input className="field" type="search" aria-label="搜索学生名单" placeholder="按姓名或学号搜索" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <DataTable rows={(roster.data ?? []).filter(row => !search.trim() || `${row.student_name} ${row.student_number ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()))} rowKey={(row: Enrollment) => row.public_id} columns={[
             { key: "name", header: "姓名", render: (row: Enrollment) => <strong>{row.student_name}</strong> },
+            { key: "number", header: "学号", render: (row: Enrollment) => row.student_number || "—" },
+            { key: "class", header: "专业班级", render: (row: Enrollment) => row.administrative_class || "—" },
             { key: "joined", header: "入班时间", render: (row: Enrollment) => formatDateTime(row.activated_at) },
             { key: "action", header: "操作", align: "right", render: (row: Enrollment) =>
               <button type="button" className="text-button" onClick={() => setRemoveTarget(row)}>移除</button> },
@@ -214,7 +217,7 @@ export function Enrollments() {
       </>}>
         {!importJobId || !importJob.data ? (
           <>
-            <p className="subtle" style={{ margin: "4px 0 10px" }}>名单使用 UTF-8 CSV，学号列名为 student_number。系统会匹配已注册的学生账号。</p>
+            <p className="subtle" style={{ margin: "4px 0 10px" }}>支持 Excel（.xlsx）或 UTF-8 CSV，需包含学号（student_number）列，系统匹配已注册学生账号。课表文件不包含学号，不能作为学生名单。</p>
             <Button size="sm" onClick={() => fileInputRef.current?.click()}>选择文件</Button>
             {runImportPrecheck.isPending ? <small style={{ display: "block", marginTop: 8 }}>正在提交预检…</small> : null}
           </>
@@ -229,6 +232,11 @@ export function Enrollments() {
           />
         )}
       </Panel>
+      {importJob.data?.status === "READY" && <Panel title={<h2>名单预检结果</h2>}>
+        <p>共 {importJob.data.summary?.total ?? 0} 人，可导入 {importJob.data.summary?.valid ?? 0} 人。</p>
+        {importJob.data.items?.filter(item => item.error_code).map(item => <p key={item.row_no}>第 {item.row_no} 行：{item.error_code}</p>)}
+        <Button disabled={executeImport.isPending || !importJob.data.summary?.valid} onClick={() => executeImport.mutate()}>确认导入有效学生</Button>
+      </Panel>}
       <details className="course-tools"><summary>入班统计</summary>
         <Panel><div className="metric-strip">
           <Metric label="待审核" value={String(course.data?.pending_enrollments ?? pendingCount)} icon="user" />

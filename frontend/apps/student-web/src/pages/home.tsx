@@ -1,16 +1,15 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { assessmentApi, studentApi } from "@edu/api-client";
+import { studentApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Button, Metric, Panel, RequestStateView, StatusBadge } from "@edu/ui";
+import { Button, RequestStateView, StatusBadge } from "@edu/ui";
 import type { CalendarItem } from "@edu/ui";
 import { isTaskActionable, studentTaskHref, studentTaskStatus, taskStatusTone, formatDate } from "@/lib/task-format";
 import { StudentJournal } from "@/components/student-journal";
 import { listStudentTasks } from "@/lib/student-tasks";
 import { useStudentTimetable } from "@/lib/use-student-timetable";
 
-const TERMINAL_STATUSES = new Set(["COMPLETED", "WITHDRAWN"]);
 const UNFINISHED_STATUSES = new Set(["ASSIGNED", "PROVISIONING", "READY", "IN_PROGRESS", "REPORT_DRAFT", "REJECTED", "FAILED"]);
 const FOCUSED_TASKS_PAGE_SIZE = 3;
 
@@ -29,54 +28,6 @@ export function Home() {
     enrollment.course_id,
     enrollment.course_title || enrollment.course_code || enrollment.course_id,
   ])), [enrollmentsQuery.data]);
-  const activeTasks = useMemo(() => tasks.filter((task) => !TERMINAL_STATUSES.has(task.status)), [tasks]);
-  const draftCount = tasks.filter((task) => task.status === "REPORT_DRAFT").length;
-  const inProgressCount = tasks.filter((task) => ["IN_PROGRESS", "REPORT_DRAFT"].includes(task.status)).length;
-  const completedTasks = useMemo(() => tasks.filter((task) => task.status === "COMPLETED"), [tasks]);
-  const earliestDeadline = activeTasks
-    .map((task) => task.effective_deadline)
-    .filter((deadline): deadline is string => Boolean(deadline))
-    .sort()[0];
-
-  /** 最近一次评分：取已公开的分卷总成绩（最多查 3 个） */
-  const completedKey = completedTasks.map((task) => task.public_id).join("|");
-  const recentReviews = useQuery({
-    queryKey: ["recent-review-scores", completedKey],
-    queryFn: async () => {
-      const targets = completedTasks.slice(0, 3);
-      return Promise.all(targets.map(async task => {
-        const assessment = await assessmentApi.get(task.public_id).catch(() => null);
-        if (!assessment?.sections.length || assessment.sections.some(section => section.score == null)) return null;
-        return { score: assessment.sections.reduce((sum, section) => sum + Number(section.score), 0) };
-      }));
-    },
-    enabled: completedTasks.length > 0,
-    staleTime: 60_000,
-  });
-
-  /** 本周学习节奏：服务端 /me/dashboard 聚合本周判题执行时长(分钟) */
-  const dashboard = useQuery({ queryKey: keys.studentDashboard(), queryFn: () => studentApi.dashboard(), staleTime: 60_000 });
-  const weeklyStudy = dashboard.data?.weekly_study;
-
-  const totalMinutes = weeklyStudy?.total_minutes ?? 0;
-  const lastWeekMinutes = weeklyStudy?.last_week_minutes ?? 0;
-  const weeklySub = dashboard.data == null
-    ? dashboard.isError ? "暂时无法读取学习时长" : "统计加载中"
-    : (!weeklyStudy?.has_records
-      ? "本周还没有学习记录"
-      : lastWeekMinutes > 0
-        ? totalMinutes >= lastWeekMinutes
-          ? `比上周多 ${totalMinutes - lastWeekMinutes} 分钟`
-          : `比上周少 ${lastWeekMinutes - totalMinutes} 分钟`
-        : "上周没有执行记录");
-
-  const latestScore = (recentReviews.data ?? []).find(review => review?.score != null)?.score ?? null;
-  const reviewedSub = completedTasks.length === 0
-    ? "尚未获得评审"
-    : latestScore != null
-      ? `最近一次评分 ${latestScore} 分`
-      : `共 ${completedTasks.length} 个任务已完成评审`;
-
   const calendarItems = useMemo<(CalendarItem & { taskId: string })[]>(() => {
     const rows: (CalendarItem & { taskId: string })[] = [];
     const classes = schedule.timetable.data?.classes;
@@ -136,7 +87,6 @@ export function Home() {
   const selectPage = (page: number) => setSelection({ ...currentSelection, date: selectedDate, page });
   const visibleItems = focusedItems.slice((taskPage - 1) * FOCUSED_TASKS_PAGE_SIZE, taskPage * FOCUSED_TASKS_PAGE_SIZE);
 
-  const formatHours = (minutes: number) => (minutes >= 60 ? `${(minutes / 60).toFixed(1)} h` : `${minutes} min`);
 
   return (
     <>
@@ -165,21 +115,6 @@ export function Home() {
           </div>
         </RequestStateView>
       </StudentJournal>
-      <Panel className="section agenda-metrics" title={<><h2>学习概览</h2><span className="subtle">全部课程</span></>}>
-        <RequestStateView loading={tasksQuery.isLoading && !tasks.length}
-          error={tasksQuery.error}
-          onRetry={() => { void tasksQuery.refetch(); }}
-          empty={false} emptyState={null}>
-          <div className="metric-strip">
-            <Metric label="进行中的实验" value={String(inProgressCount)}
-              sub={draftCount > 0 ? `其中 ${draftCount} 个待提交` : "暂无待提交"} />
-            <Metric label="本周学习时长" value={formatHours(totalMinutes)} sub={weeklySub} />
-            <Metric label="待完成任务" value={String(activeTasks.length)}
-              sub={earliestDeadline ? `最近截止 ${formatDate(earliestDeadline)}` : "暂无截止日期"} />
-            <Metric label="已获评审" value={String(completedTasks.length)} sub={reviewedSub} />
-          </div>
-        </RequestStateView>
-      </Panel>
     </>
   );
 }

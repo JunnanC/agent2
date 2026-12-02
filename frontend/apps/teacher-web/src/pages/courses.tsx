@@ -14,12 +14,14 @@ export function Courses() {
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
+  const [scheduled, setScheduled] = useState(true);
+  const [slot, setSlot] = useState({ weekday: 1, start_period: 1, end_period: 2, week_start: 1, week_end: 16, classroom: "" });
   const [visibility, setVisibility] = useState<"PUBLIC" | "UNLISTED">("UNLISTED");
 
   const courses = useQuery({ queryKey: keys.teachingCourses({}), queryFn: () => teachingApi.courses({ page_size: 100 }) });
 
   const create = useMutation({
-    mutationFn: () => teachingApi.createCourse({ title: title.trim(), summary: summary.trim(), visibility, enrollment_mode: "APPROVAL" }),
+    mutationFn: () => teachingApi.createCourse({ title: title.trim(), summary: summary.trim(), visibility, enrollment_mode: "APPROVAL", schedules: scheduled ? [slot] : [] }),
     onSuccess: (course) => {
       toast.notify(`课程「${course.title}」已创建`);
       setCreateOpen(false);
@@ -68,6 +70,12 @@ export function Courses() {
         <p className="subtle">课程代码在创建后自动生成。</p>
         <label className="form-label" htmlFor="c-summary">课程简介 <span>选填</span></label>
         <textarea id="c-summary" className="field" rows={3} value={summary} onChange={(event) => setSummary(event.target.value)} />
+        <label className="form-label"><input type="checkbox" checked={scheduled} onChange={event => setScheduled(event.target.checked)} /> 设置上课时间</label>
+        {scheduled && <div className="lab-fields">
+          <label>星期<select className="field" value={slot.weekday} onChange={e => setSlot({ ...slot, weekday: Number(e.target.value) })}>{["一", "二", "三", "四", "五", "六", "日"].map((day, index) => <option value={index + 1} key={day}>星期{day}</option>)}</select></label>
+          {([["start_period", "开始节次"], ["end_period", "结束节次"], ["week_start", "开始周"], ["week_end", "结束周"]] as const).map(([key, label]) => <label key={key}>{label}<input className="field" type="number" min={1} max={key.includes("period") ? 24 : 60} value={slot[key]} onChange={e => setSlot({ ...slot, [key]: Number(e.target.value) })} /></label>)}
+          <label>教室<input className="field" value={slot.classroom} onChange={e => setSlot({ ...slot, classroom: e.target.value })} /></label>
+        </div>}
         <label className="form-label" htmlFor="c-visibility">课程可见性</label>
         <select id="c-visibility" className="field" value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}>
           <option value="UNLISTED">不公开展示</option><option value="PUBLIC">公开展示</option>

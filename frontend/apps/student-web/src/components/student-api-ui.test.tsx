@@ -101,7 +101,7 @@ describe("课程与实验助手", () => {
     vi.mocked(agentApi.sendMessage).mockResolvedValue(user);
     vi.mocked(agentApi.feedback).mockResolvedValue({ public_id: "feedback-1", status: "OPEN" });
     show(<CourseAgent courseId="course-1" />);
-    fireEvent.click(screen.getByRole("button", { name: "打开助手" }));
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
     fireEvent.click(await screen.findByRole("button", { name: "开始对话" }));
     const input = await screen.findByLabelText("向助手提问");
     fireEvent.change(input, { target: { value: "什么是函数？" } });
@@ -122,7 +122,7 @@ describe("课程与实验助手", () => {
     vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
     vi.mocked(agentApi.decideToolCall).mockResolvedValue({ public_id: "state-1", status: "REJECTED", row_version: 8 });
     show(<CourseAgent courseId="course-1" taskId="task-1" />);
-    fireEvent.click(screen.getByRole("button", { name: "打开助手" }));
+    fireEvent.click(screen.getByRole("button", { name: "实验助手" }));
     fireEvent.click(await screen.findByRole("button", { name: "开始对话" }));
     fireEvent.click(await screen.findByRole("button", { name: "拒绝执行" }));
     await waitFor(() => expect(agentApi.decideToolCall).toHaveBeenCalledWith("tool-1", { decision: "REJECTED" }, 7));

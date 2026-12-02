@@ -23,8 +23,6 @@ def normalized_design(
         raise StateConflict(detail={"part_maxima": "choice_questions_and_points_required"})
     if ("PROGRAMMING" in types) != (Decimal(points["PROGRAMMING"]) > 0):
         raise StateConflict(detail={"part_maxima": "programming_questions_and_points_required"})
-    if Decimal(points["REPORT"]) > 0 and not data["report_requirements"].strip():
-        raise StateConflict(detail={"report_requirements": "required"})
     if not any(Decimal(value) > 0 for value in points.values()):
         raise StateConflict(detail={"part_maxima": "at_least_one_part_required"})
 

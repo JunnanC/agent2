@@ -145,8 +145,7 @@ def _data(item: Any) -> dict[str, object]:
             "row_version": item.row_version,
             "answers": [
                 _data(answer)
-                for answer in item.answers
-                .filter(status="VISIBLE")
+                for answer in item.answers.filter(status="VISIBLE")
                 .select_related("author")
                 .order_by("created_at")
             ],
@@ -263,8 +262,7 @@ class UserCourseContentView(APIView):
             return _list(
                 request,
                 list(
-                    course.announcements
-                    .filter(status=Announcement.Status.PUBLISHED)
+                    course.announcements.filter(status=Announcement.Status.PUBLISHED)
                     .filter(publish_at__lte=now)
                     .order_by("-pinned", "-publish_at")
                 ),
@@ -277,8 +275,9 @@ class UserCourseContentView(APIView):
             return _list(
                 request,
                 list(
-                    course.questions
-                    .exclude(status__in=(Question.Status.HIDDEN, Question.Status.LOCKED))
+                    course.questions.exclude(
+                        status__in=(Question.Status.HIDDEN, Question.Status.LOCKED)
+                    )
                     .select_related("author")
                     .order_by("-pinned", "-created_at")
                 ),
@@ -702,15 +701,32 @@ class TeachingImportView(APIView):
     def post(self, request: HttpRequest, course_id: str) -> Response:
         uploaded = request.FILES.get("file")
         filename = str(getattr(uploaded, "name", "enrollment.csv") or "enrollment.csv")
-        if uploaded is not None and PurePosixPath(filename).suffix.casefold() != ".csv":
+        if uploaded is not None and PurePosixPath(filename).suffix.casefold() not in {
+            ".csv",
+            ".xlsx",
+        }:
             from .errors import ContentStateConflict
 
-            raise ContentStateConflict(detail={"file": "csv_extension_required"})
+            raise ContentStateConflict(detail={"file": "csv_or_xlsx_extension_required"})
         if uploaded is not None and uploaded.size > 10 * 1024 * 1024:
             from .errors import ContentStateConflict
 
             raise ContentStateConflict(detail={"file": "too_large"})
-        raw = uploaded.read().decode("utf-8-sig") if uploaded else str(request.data.get("csv", ""))
+        if uploaded and filename.lower().endswith(".xlsx"):
+            from .workbook_import import roster_csv
+
+            raw = roster_csv(uploaded.read())
+        else:
+            try:
+                raw = (
+                    uploaded.read().decode("utf-8-sig")
+                    if uploaded
+                    else str(request.data.get("csv", ""))
+                )
+            except UnicodeDecodeError as exc:
+                from rest_framework.exceptions import ValidationError
+
+                raise ValidationError({"file": "CSV 文件必须使用 UTF-8 编码"}) from exc
         job = create_import_job(
             course_id=course_id,
             actor=request.user,
@@ -737,8 +753,7 @@ class TeachingImportDetailView(APIView):
     def get(self, request: HttpRequest, course_id: str, job_id: str) -> Response:
         try:
             job = (
-                EnrollmentImportJob.objects
-                .select_related("course")
+                EnrollmentImportJob.objects.select_related("course")
                 .prefetch_related("items__enrollment")
                 .get(public_id=job_id, course__public_id=course_id)
             )
@@ -820,8 +835,7 @@ class TeachingCopyJobDetailView(APIView):
     def get(self, request: HttpRequest, course_id: str, job_id: str) -> Response:
         try:
             job = (
-                CourseCopyJob.objects
-                .select_related("source_course", "target_course")
+                CourseCopyJob.objects.select_related("source_course", "target_course")
                 .prefetch_related("items")
                 .get(public_id=job_id, source_course__public_id=course_id)
             )

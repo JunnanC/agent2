@@ -54,6 +54,7 @@ describe("student API contracts", () => {
     expect((init.body as FormData).get("file")).toBe(workbook);
     expect((init.body as FormData).get("term_id")).toBe("term-1");
     expect(new Headers(init.headers).get("Content-Type")).toBeNull();
+    expect(new Headers(init.headers).get("Idempotency-Key")).toBeTruthy();
   });
 
   it("supports OIDC start and callback wrappers", async () => {
