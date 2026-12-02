@@ -26,3 +26,15 @@
   .lab-question-workspace, .lab-fields { grid-template-columns: minmax(0, 1fr); }
   .lab-question-tabs { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
 }
+
+.lab-design-page { width: min(1320px, 100%); margin: auto; padding: 20px 24px 48px; }
+.lab-design-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.lab-design-page .lab-form, .lab-design-page .lab-form > *, .lab-design-page label { min-width: 0; }
+.lab-design-page .lab-question-workspace { grid-template-columns: minmax(180px, 26%) minmax(0, 1fr); align-items: start; }
+.lab-design-page .lab-question-tabs { position: sticky; top: 16px; max-height: 75dvh; overflow-y: auto; }
+.lab-design-page .lab-question-tabs .btn { height: auto; min-height: 44px; line-height: 1.5; padding: 10px 12px; }
+.teacher-b .lab-design-page .lab-question-tabs { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.teacher-b .lab-design-page .lab-question-tabs .btn { display: block; width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.lab-design-header { position: sticky; top: 0; z-index: 5; padding-block: 12px; background: var(--paper); }
+.lab-design-page .field { width: 100%; min-width: 0; }
+@media(max-width: 800px) { .lab-design-page { padding: 16px; } .lab-design-page .lab-question-workspace, .lab-design-page .lab-fields, .lab-design-page .lab-maxima { grid-template-columns: 1fr; } .lab-design-page .lab-question-tabs { position: static; max-height: 220px; } .lab-inline-action { flex-wrap: wrap; } }

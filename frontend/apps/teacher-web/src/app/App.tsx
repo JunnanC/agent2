@@ -11,6 +11,7 @@ import { AuthGuard } from "./guards";
 import { Login } from "@/pages/login";
 import { Register } from "@/pages/register";
 import { Home } from "@/pages/home";
+import { ExperimentDesign } from "@/pages/experiment-design";
 import { Courses } from "@/pages/courses";
 import { Enrollments } from "@/pages/enrollments";
 import { Templates } from "@/pages/templates";
@@ -33,6 +34,8 @@ export function App(): JSX.Element {
           <Route element={<AuthGuard />}>
             <Route path="/" element={<Home />} />
             <Route path="/courses" element={<Courses />} />
+            <Route path="/courses/:courseId/experiments/new" element={<ExperimentDesign />} />
+            <Route path="/courses/:courseId/experiments/:publicationId/edit" element={<ExperimentDesign />} />
             <Route path="/courses/:courseId" element={<CourseOverview />} />
             <Route path="/courses/:courseId/students/:studentId" element={<StudentDetail />} />
             <Route path="/courses/:courseId/publishing/:publicationId/reviews" element={<Reviews />} />

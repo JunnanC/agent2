@@ -322,6 +322,7 @@ class CourseEnrollmentApplyView(APIView):
         serializer.is_valid(raise_exception=True)
         if not serializer.validated_data.get("invitation_code", "").strip():
             from rest_framework.exceptions import ValidationError
+
             raise ValidationError({"invitation_code": "请输入课程邀请码，提交后等待教师审核"})
 
         def operation() -> StoredResponse:
@@ -511,6 +512,9 @@ class TeachingCourseListView(APIView):
         serializer = CourseCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        from django.db import transaction
+
+        @transaction.atomic
         def operation() -> StoredResponse:
             data = serializer.validated_data
             value = create_course_service(
@@ -528,6 +532,10 @@ class TeachingCourseListView(APIView):
                 teaching_end=data.get("teaching_end"),
                 context=_context(request),
             )
+            from .models import CourseSchedule
+
+            for schedule in data.get("schedules", []):
+                CourseSchedule.objects.create(course=value, **schedule)
             return StoredResponse(
                 201,
                 _body(request, course_data(value)),

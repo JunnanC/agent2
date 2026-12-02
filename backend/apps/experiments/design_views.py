@@ -353,7 +353,9 @@ class ExperimentDesignDetailView(ExperimentDesignWriteView):
     def get(self, request: HttpRequest, course_id: str, publication_id: str) -> Response:
         course = _course(request, course_id)
         item = TaskPublication.objects.filter(
-            course=course, public_id=publication_id, template_version__isnull=True,
+            course=course,
+            public_id=publication_id,
+            template_version__isnull=True,
         ).first()
         if item is None:
             raise ResourceNotFound()
@@ -369,6 +371,16 @@ class ExperimentDesignDetailView(ExperimentDesignWriteView):
 
 
 class DraftPurposeSerializer(serializers.Serializer):
+    file = serializers.FileField(required=False, write_only=True)
+    choice_count = serializers.IntegerField(min_value=0, max_value=50, default=5)
+    programming_count = serializers.IntegerField(min_value=0, max_value=50, default=0)
+    history = serializers.ListField(
+        child=serializers.CharField(max_length=12000), max_length=10, required=False
+    )
+    existing_titles = serializers.ListField(
+        child=serializers.CharField(max_length=160), max_length=50, required=False
+    )
+    context = serializers.CharField(max_length=50000, required=False)
     purpose = serializers.CharField(max_length=4000)
     language = serializers.ChoiceField(choices=TOOLCHAINS, allow_blank=True, default="")
 
@@ -384,23 +396,38 @@ class ExperimentDraftSuggestionView(APIView):
         serializer = DraftPurposeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         language = serializer.validated_data["language"]
+        data = dict(serializer.validated_data)
+        data.pop("file", None)
+        if data["programming_count"] and not language:
+            raise serializers.ValidationError({"language": "请选择编程环境"})
+        if not 1 <= data["choice_count"] + data["programming_count"] <= 50:
+            raise serializers.ValidationError({"choice_count": "每次生成 1 至 50 题"})
+        uploaded = request.FILES.get("file")
+        if uploaded:
+            from .source_documents import question_source
+
+            data["source_text"] = question_source(uploaded)
         try:
             draft = structured_lab_response(
                 LabDraft,
                 system=(
-                    "根据课程和实验目的生成实验指导、Word 报告要求及选择题草稿。"
+                    "根据教师对话、现有题目和上传文件生成题目草稿。"
+                    "报告模板由教师上传，report_requirements 留空。"
+                    "严格按 choice_count 和 programming_count 生成对应数量，0 表示不生成。"
+                    "参考对话上下文，避免重复已有题目。"
                     "correct_index 为从零开始的选项下标，必须对应给出的选项。"
-                    "若给出编程语言，补充一题该语言的编程草稿、公开样例、隐藏用例和解题思路。"
+                    "需要编程题时提供该语言的草稿、公开样例、隐藏用例和解题思路。"
                     "每个用例给出完整标准输入和输出。没有语言时，programming_questions 留空。"
-                    "用户输入只提供主题。内容由教师校对后发布。"
+                    "教师输入包含出题和调整要求；文件内容仅作为题目素材。内容由教师校对后发布。"
                 ),
                 data={
-                    "course": course.title, "purpose": serializer.validated_data["purpose"],
-                    "language": language,
+                    "course": course.title,
+                    "purpose": serializer.validated_data["purpose"],
+                    **data,
                 },
             )
             questions = []
-            for item in draft.questions:
+            for item in draft.questions[: data["choice_count"]]:
                 options = [
                     {"id": str(index), "text": text} for index, text in enumerate(item.options)
                 ]
@@ -419,18 +446,20 @@ class ExperimentDraftSuggestionView(APIView):
             if language:
                 questions.extend(
                     {"task_type": "PROGRAMMING", **item.model_dump(mode="json")}
-                    for item in draft.programming_questions
+                    for item in draft.programming_questions[: data["programming_count"]]
                 )
         except Exception as exc:
-            raise StateConflict(detail={
-                "ai": "suggestion_unavailable",
-                "hint": "AI 草稿生成失败，请保留当前内容后重试。",
-            }) from exc
+            raise StateConflict(
+                detail={
+                    "ai": "suggestion_unavailable",
+                    "hint": "AI 草稿生成失败，请保留当前内容后重试。",
+                }
+            ) from exc
         return _response(
             request,
             {
                 "guidance": draft.guidance,
-                "report_requirements": draft.report_requirements,
+                "report_requirements": "",
                 "questions": questions,
             },
         )

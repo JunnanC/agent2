@@ -456,6 +456,7 @@ export interface LabDesignInput {
 }
 
 interface SavedLabDesign {
+  report_template?: { asset_id: string; file_name: string } | null;
   public_id: string;
   row_version: number;
   title: string;
@@ -508,10 +509,14 @@ export const labAssessmentApi = {
     request<{ status: string; reason?: string; stderr?: string }>(
       `${labEnvironmentsPath(courseId)}/${environmentId}/test`, { query: { test_id: testId } },
     ).then((r) => r.data),
-  suggest: (courseId: string, purpose: string, language: AssessmentLanguage | "" = "") =>
+  suggest: (courseId: string, purpose: string, language: AssessmentLanguage | "" = "", options?: { choice_count: number; programming_count: number; history: string[]; existing_titles: string[]; file?: File }) =>
     request<Pick<LabDesignInput, "guidance" | "questions" | "report_requirements">>(
       `${labDesignPath(courseId)}/suggest`, {
-        method: "POST", body: { purpose, language }, idempotencyKey: newIdempotencyKey(),
+        method: "POST", body: options?.file ? (() => {
+          const body = new FormData(); body.append("file", options.file); body.append("purpose", purpose || "识别文件中的题目"); body.append("language", language);
+          body.append("choice_count", String(options.choice_count)); body.append("programming_count", String(options.programming_count));
+          body.append("context", JSON.stringify({ history: options.history, existing_titles: options.existing_titles })); return body;
+        })() : { purpose, language, ...options }, idempotencyKey: newIdempotencyKey(),
       },
     ).then((r) => r.data),
   design: (courseId: string, id: string) =>

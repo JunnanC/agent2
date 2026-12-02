@@ -52,6 +52,8 @@ export interface Course {
 }
 
 export interface Enrollment {
+  student_number?: string | null;
+  administrative_class?: string;
   public_id: string;
   course_id: string;
   course_code?: string;
@@ -446,8 +448,11 @@ export interface Invitation {
 }
 
 export interface ImportJob {
+  public_id?: string;
+  summary?: { total?: number; valid?: number; errors?: number };
+  items?: Array<{ row_no: number; error_code?: string; status: string }>;
   job_id: string;
-  status: "SUBMITTED" | "PRECHECK_FAILED" | "RUNNING" | "COMPLETED" | "FAILED";
+  status: "PENDING" | "READY" | "SUBMITTED" | "PRECHECK_FAILED" | "RUNNING" | "COMPLETED" | "FAILED";
   stages?: Array<{ name: string; status: string }>;
   stats?: Record<string, number>;
   row_version?: string;

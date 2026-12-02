@@ -23,10 +23,12 @@ function agentReplyPending(messages: AgentMessage[]): boolean {
 
 export function CourseAgent({ courseId, taskId }: { courseId: string; taskId?: string }) {
   const [open, setOpen] = useState(false);
-  return <Panel title={<h2>{taskId ? "实验助手" : "课程助手"}</h2>} actions={<Button onClick={() => setOpen(!open)}>{open ? "收起助手" : "打开助手"}</Button>}>
-    {open ? <AgentConversation key={`${courseId}-${taskId ?? "course"}`} courseId={courseId} taskId={taskId} /> :
-      <p className="subtle">使用教师开放的辅助模式，获取课程解答和实验指导。</p>}
-  </Panel>;
+  return <aside className="course-agent-floating" aria-label={taskId ? "实验助手" : "课程助手"}>
+    <button type="button" className="course-agent-orb" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "关闭助手" : taskId ? "实验助手" : "课程助手"}</button>
+    <div hidden={!open}><Panel title={<h2>{taskId ? "实验助手" : "课程助手"}</h2>}>
+      {open && <AgentConversation key={`${courseId}-${taskId ?? "course"}`} courseId={courseId} taskId={taskId} />}
+    </Panel></div>
+  </aside>;
 }
 
 function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: string }) {

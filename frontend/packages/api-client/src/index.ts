@@ -227,10 +227,10 @@ export const timetableApi = {
     const body = new FormData();
     body.append("file", file);
     if (termId) body.append("term_id", termId);
-    return request<TimetableImport>("/teaching/timetable-imports", { method: "POST", body }).then((r) => r.data);
+    return request<TimetableImport>("/teaching/timetable-imports", { method: "POST", body, idempotencyKey: newIdempotencyKey() }).then((r) => r.data);
   },
-  updateMapping: (jobId: string, mapping: Record<string, string>) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/mapping`, { method: "PUT", body: { mapping } }).then((r) => r.data),
-  confirm: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/confirm`, { method: "POST", body: {} }).then((r) => r.data),
+  updateMapping: (jobId: string, mapping: Record<string, string>) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/mapping`, { method: "PUT", body: { mapping }, idempotencyKey: newIdempotencyKey() }).then((r) => r.data),
+  confirm: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/confirm`, { method: "POST", body: {}, idempotencyKey: newIdempotencyKey() }).then((r) => r.data),
 };
 
 export const studentAnalyticsApi = {
@@ -298,7 +298,7 @@ export const teachingApi = {
   course: (courseId: string) =>
     request<TeachingCourseList["courses"][number]>(`/teaching/courses/${courseId}`).then((r) => r.data),
 
-  createCourse: (payload: Partial<Course>, reuseKey?: string) =>
+  createCourse: (payload: Partial<Course> & { schedules?: Array<{ weekday: number; start_period: number; end_period: number; week_start: number; week_end: number; classroom: string }> }, reuseKey?: string) =>
     request<Course>("/teaching/courses", {
       method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(),
     }).then((r) => r.data),
@@ -336,10 +336,11 @@ export const teachingApi = {
     }).then((r) => r.data),
 
   imports: {
-    precheck: (courseId: string, payload: { rows?: string[]; file_name?: string }, reuseKey?: string) =>
+    precheck: (courseId: string, payload: FormData | { csv?: string; rows?: string[]; file_name?: string }, reuseKey?: string) =>
       request<ImportJob>(`/teaching/courses/${courseId}/enrollment-imports/precheck`, {
         method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(),
       }).then((r) => r.data),
+    execute: (courseId: string, jobId: string) => request<ImportJob>(`/teaching/courses/${courseId}/enrollment-imports/${jobId}`, { method: "POST", body: {}, idempotencyKey: newIdempotencyKey() }).then(r => r.data),
     get: (courseId: string, jobId: string) =>
       request<ImportJob>(`/teaching/courses/${courseId}/enrollment-imports/${jobId}`).then((r) => r.data),
   },

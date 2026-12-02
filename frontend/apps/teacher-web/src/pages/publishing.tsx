@@ -1,7 +1,7 @@
 import { request, newIdempotencyKey } from "@edu/auth-client";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { assessmentPartsApi, teachingApi } from "@edu/api-client";
 import type { Chapter, Publication, Template } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
@@ -9,7 +9,6 @@ import {
   ConfirmDialog, EmptyState, Modal, Panel, RequestStateView, StatusBadge, useToast,
 } from "@edu/ui";
 import { RubricCreate } from "@/components/rubric-create";
-import { LabDesignDialog } from "@/components/lab-design";
 import { LabEnvironments, TestLabEnvironment } from "@/components/lab-environments";
 import { PRECHECK_STATUS_LABEL, PUBLICATION_STATUS_LABEL, apiErrorMessage, formatDateTime } from "@/lib/format";
 import { precheckFailureMessage } from "@/lib/precheck-errors";
@@ -46,7 +45,7 @@ export function Publishing() {
   const [withdrawTarget, setWithdrawTarget] = useState<Publication | null>(null);
   const [closeTarget, setCloseTarget] = useState<Publication | null>(null);
   const [createOpen, setCreateOpen] = useState(Boolean(searchParams.get("template")));
-  const [designTarget, setDesignTarget] = useState<string | null>(null);
+  const navigate = useNavigate();
   const [environmentsOpen, setEnvironmentsOpen] = useState(false);
   const [createForm, setCreateForm] = useState({ ...initialCreateForm, templateId: searchParams.get("template") ?? "" });
 
@@ -192,7 +191,7 @@ export function Publishing() {
         <h2>实验发布</h2>
         <div className="page-actions">
           <button type="button" className="btn" onClick={() => setEnvironmentsOpen(true)}>实验环境</button>
-          <button type="button" className="btn primary" onClick={() => setDesignTarget("")}>新建实验</button>
+          <button type="button" className="btn primary" onClick={() => navigate(`/courses/${courseId}/experiments/new`)}>新建实验</button>
         </div>
       </div>
 
@@ -206,7 +205,7 @@ export function Publishing() {
             <EmptyState
               title="暂无实验发布"
               hint="设置实验指导、题目、分值和截止时间后发布给本教学班。"
-              action={<button type="button" className="btn primary" onClick={() => setDesignTarget("")}>新建实验</button>}
+              action={<button type="button" className="btn primary" onClick={() => navigate(`/courses/${courseId}/experiments/new`)}>新建实验</button>}
             />
           )}
         >
@@ -256,7 +255,7 @@ export function Publishing() {
                         {(!direct || row.status !== "DRAFT") && <Link className="btn sm"
                           to={`/courses/${courseId}/publishing/${row.public_id}/reviews${direct ? "?tab=reports&direct=1" : ""}`}>报告与评审</Link>}
                         {direct && row.status === "DRAFT" && <button type="button" className="btn sm"
-                          onClick={() => setDesignTarget(row.public_id)}>编辑草稿</button>}
+                          onClick={() => navigate(`/courses/${courseId}/experiments/${row.public_id}/edit`)}>编辑草稿</button>}
                         {direct && environmentId && <TestLabEnvironment courseId={courseId}
                           environmentId={environmentId} publicationId={row.public_id} />}
                         {["DRAFT", "PUBLISH_FAILED"].includes(row.status) && (!direct || row.report_required) && <label className="btn sm" aria-label={`${row.title}的报告模板`}>
@@ -351,8 +350,6 @@ export function Publishing() {
         </Panel>
       </div>
 
-      {designTarget !== null && <LabDesignDialog courseId={courseId} publicationId={designTarget}
-        onClose={() => setDesignTarget(null)} onSaved={() => { setDesignTarget(null); invalidate(); }} />}
       {environmentsOpen && <LabEnvironments courseId={courseId} onClose={() => setEnvironmentsOpen(false)} />}
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} eyebrow="实验发布"
         title="创建发布草稿"

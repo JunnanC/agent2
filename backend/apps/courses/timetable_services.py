@@ -58,12 +58,19 @@ def _read_workbook(content: bytes, filename: str) -> tuple[list[str], list[dict[
         raise ContentStateConflict(detail={"file": "xlsx_extension_required"})
     if not content or len(content) > MAX_UPLOAD_BYTES:
         raise ContentStateConflict(detail={"file": "empty_or_too_large"})
+    from .workbook_import import matrix_timetable, workbook_sheets
+
+    sheets = workbook_sheets(content)
+    matrix = matrix_timetable(sheets)
+    if matrix:
+        return matrix
     try:
         with zipfile.ZipFile(BytesIO(content)) as archive:
             if sum(item.file_size for item in archive.infolist()) > MAX_WORKBOOK_XML_BYTES:
                 raise ContentStateConflict(detail={"file": "expanded_content_too_large"})
         with closing(load_workbook(BytesIO(content), read_only=True, data_only=True)) as workbook:
             sheet = workbook.active
+            sheet.reset_dimensions()
             if (sheet.max_column or 0) > MAX_TIMETABLE_COLUMNS:
                 raise ContentStateConflict(detail={"file": "too_many_columns"})
             iterator = sheet.iter_rows(values_only=True, max_row=MAX_TIMETABLE_ROWS + 2)
@@ -126,6 +133,7 @@ def create_timetable_import_job(
         filename=filename[:255],
         headers=headers,
         source_rows=rows,
+        mapping={field: label for field, label in TIMETABLE_FIELDS.items() if label in headers},
     )
 
 

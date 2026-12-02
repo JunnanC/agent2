@@ -43,12 +43,13 @@ export function AuthGuard() {
   const rows = notifications.data?.rows ?? [];
   const home = "/" + homeSearch.current;
   const coursePage = pathname.startsWith("/courses/");
+  const designPage = /\/experiments\/(new|[^/]+\/edit)$/.test(pathname);
   return <div className="teacher-b">
     <TeacherHeader name={session.me.display_name || session.me.username} unread={rows.filter((item) => !item.read).length}
       onNotifications={() => showNotifications(true)}
       onLogout={() => { void session.logout().finally(() => navigate("/login", { replace: true })).catch(() => undefined); }} />
     <main className="wrap">
-      {coursePage ? <CourseLayout home={home}><Outlet /></CourseLayout> : pathname === "/" ? <Outlet /> :
+      {designPage ? <Outlet /> : coursePage ? <CourseLayout home={home}><Outlet /></CourseLayout> : pathname === "/" ? <Outlet /> :
         <div className="subpage"><Link className="back" to={home}><TeacherIcon name="left" />返回教师工作台</Link><Outlet /></div>}
     </main>
     {notificationsOpen && <TeacherDialog title="通知中心" onClose={() => showNotifications(false)}>

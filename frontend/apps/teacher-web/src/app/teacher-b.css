@@ -371,3 +371,7 @@ html:has(.teacher-b) { scrollbar-gutter: auto; }
 .teacher-b .grade-feedback { list-style: none; }
 .teacher-b .roster-requests { padding-inline: 0; }
 .teacher-b .roster-requests .small { overflow-wrap: anywhere; }
+
+.teacher-b .page-heading { padding-block: 16px 12px; }
+.teacher-b h1 { font-size: 26px; }
+.teacher-b .lab-design-header h1 { font-size: 26px; }

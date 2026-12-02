@@ -149,7 +149,7 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
             {[
               ["course-info", "课程介绍"], ["course-tasks", "实验任务"],
               ...(termId ? [["course-schedule", "班级课表"]] : []),
-              ["course-updates", "公告与日历"], ["course-agent", "课程助手"],
+              ["course-updates", "公告与日历"],
             ].map(([id, label]) => <Link key={id} to={`/courses/${courseId}#${id}`}
               aria-current={!chapterId && !discussionPage && (location.hash || "#course-info") === `#${id}` ? "location" : undefined}>
               {label}

@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { labAssessmentApi, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
-import { Modal, useToast } from "@edu/ui";
+import { assessmentPartsApi, labAssessmentApi, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
+import { useToast } from "@edu/ui";
 import { apiErrorMessage } from "@/lib/format";
 import "./lab-workbench.css";
 
@@ -66,13 +66,11 @@ export function LabDesignDialog({ courseId, publicationId, onClose, onSaved }: {
     };
   }
   const formReady = Boolean((initial || !publicationId) && environments.data && !environments.isError && !saved.isError);
-  return <Modal open wide title={publicationId ? "编辑实验草稿" : "新建实验"}
-    onClose={() => { if (!busy) onClose(); }}
-    actions={<>
+  return <main className="lab-design-page"><header className="lab-design-header"><h1>{publicationId ? "编辑实验草稿" : "新建实验"}</h1><div className="page-actions">
       <button className="btn" type="button" disabled={busy} onClick={onClose}>取消</button>
       <button className="btn primary" type="submit" form={formId}
         disabled={!formReady || busy}>保存实验草稿</button>
-    </>}>
+    </div></header>
     {saved.isError || environments.isError
       ? <p role="alert">读取失败。 <button className="btn" onClick={() => {
           if (publicationId) void saved.refetch();
@@ -81,16 +79,18 @@ export function LabDesignDialog({ courseId, publicationId, onClose, onSaved }: {
       : publicationId && !initial || environments.isPending ? <p role="status">正在加载实验配置…</p>
       : <LabDesignForm key={publicationId} courseId={courseId}
           initial={initial ?? blankDesign()} environments={environments.data?.rows ?? []}
+          reportTemplateName={saved.data?.report_template?.file_name}
           target={saved.data ? { id: publicationId, version: saved.data.row_version } : undefined}
           formId={formId} onBusyChange={setBusy} onSaved={onSaved} />}
-  </Modal>;
+  </main>;
 }
 
-function LabDesignForm({ courseId, initial, environments, target, formId, onBusyChange, onSaved }: {
+function LabDesignForm({ courseId, initial, environments, target, formId, onBusyChange, onSaved, reportTemplateName }: {
   courseId: string;
   initial: LabDesignInput;
   environments: LabEnvironment[];
   target?: { id: string; version: number };
+  reportTemplateName?: string;
   formId: string;
   onBusyChange: (busy: boolean) => void;
   onSaved: () => void;
@@ -98,6 +98,12 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   const toast = useToast();
   const [form, setForm] = useState(initial);
   const [purpose, setPurpose] = useState("");
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [reportFile, setReportFile] = useState<File | null>(null);
+  const [choiceCount, setChoiceCount] = useState(5);
+  const [programCount, setProgramCount] = useState(0);
+  const [conversation, setConversation] = useState<string[]>([]);
+  const [savedTarget, setSavedTarget] = useState(target);
   const [active, setActive] = useState(0);
   const question = form.questions[active];
   const environment = environments.find((item) => item.public_id === form.environment_id);
@@ -112,27 +118,34 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   }
 
   const suggest = useMutation({
-    mutationFn: () => labAssessmentApi.suggest(courseId, purpose.trim(), environment?.language),
+    mutationFn: () => labAssessmentApi.suggest(courseId, purpose.trim(), environment?.language, { choice_count: choiceCount, programming_count: programCount, history: conversation.slice(-10), existing_titles: form.questions.map(item => item.title), file: sourceFile ?? undefined }),
     onMutate: () => onBusyChange(true),
     onSettled: () => onBusyChange(false),
     onSuccess: (draft) => {
+      setConversation(current => [...current, purpose.trim(), `已生成 ${draft.questions.length} 题：${draft.questions.map(item => item.title).join("、")}`]);
       setActive(form.questions.length);
       setForm((current) => ({
         ...current,
         guidance: current.guidance || draft.guidance,
-        report_requirements: current.report_requirements || draft.report_requirements,
         questions: [...current.questions, ...draft.questions.slice(0, 50 - current.questions.length)],
       }));
-      toast.notify("AI 草稿已加入，请核对题意、答案和报告要求");
+      toast.notify("题目草稿已加入，请核对题意和答案，可继续提出修改要求");
     },
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
   const save = useMutation({
-    mutationFn: () => labAssessmentApi.saveDesign(courseId, {
-      ...form,
-      window_start: new Date(form.window_start).toISOString(),
-      window_end: new Date(form.window_end).toISOString(),
-    }, target),
+    mutationFn: async () => {
+      const result = await labAssessmentApi.saveDesign(courseId, {
+        ...form,
+        window_start: new Date(form.window_start).toISOString(),
+        window_end: new Date(form.window_end).toISOString(),
+      }, savedTarget);
+      setSavedTarget({ id: result.public_id, version: result.row_version });
+      if (reportFile && Number(form.part_maxima.REPORT) > 0) {
+        await assessmentPartsApi.uploadTemplate(courseId, result.public_id, reportFile, result.row_version);
+      }
+      return result;
+    },
     onSuccess: () => { toast.notify("实验草稿已保存"); onSaved(); },
     onMutate: () => onBusyChange(true),
     onSettled: () => onBusyChange(false),
@@ -141,6 +154,7 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (Number(form.part_maxima.REPORT) > 0 && !reportFile && !savedTarget) { toast.notify("请上传教师报告模板", "error"); return; }
     if (!save.isPending && !suggest.isPending) save.mutate();
   }
 
@@ -168,21 +182,26 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
     </div>
     <label>实验指导<textarea className="field" rows={4} maxLength={30000} value={form.guidance}
       onChange={(event) => update("guidance", event.target.value)} /></label>
-    <label>Word 报告要求<textarea className="field" rows={3} maxLength={16000} value={form.report_requirements}
-      placeholder="写明须提交的代码、截图和格式"
-      onChange={(event) => update("report_requirements", event.target.value)} /></label>
+    <label>上传报告模板（Word）<input type="file" accept=".docx" onChange={(event) => { const file = event.target.files?.[0] ?? null; setReportFile(file); if (file && Number(form.part_maxima.REPORT) === 0) update("part_maxima", { ...form.part_maxima, REPORT: "100" }); }} /></label>
+    <p className="subtle">学生下载教师附件，在本地填写后上传报告。{reportFile?.name || reportTemplateName}</p>
     <section className="lab-section">
       <h3>题目</h3>
+      <label>识别题目文件<input type="file" accept=".docx,.txt" onChange={(event) => setSourceFile(event.target.files?.[0] ?? null)} /></label>
+      <div className="lab-fields">
+        <label>选择题数量（0 表示不生成）<input className="field" type="number" min={0} max={50} value={choiceCount} onChange={event => setChoiceCount(Number(event.target.value))} /></label>
+        <label>编程题数量（0 表示不生成）<input className="field" type="number" min={0} max={50} value={programCount} onChange={event => setProgramCount(Number(event.target.value))} /></label>
+      </div>
+      {conversation.length > 0 && <details><summary>出题对话记录</summary>{conversation.map((message, index) => <p key={index}>{index % 2 ? "AI：" : "教师："}{message}</p>)}</details>}
       <div className="lab-inline-action">
-        <label>实验目的<input className="field" value={purpose} maxLength={4000}
-          onChange={(event) => setPurpose(event.target.value)} /></label>
+        <label>与 AI 对话<textarea rows={3} className="field" value={purpose} maxLength={4000}
+          onChange={(event) => setPurpose(event.target.value)} placeholder="输入出题要求，或继续要求补充、调整题目" /></label>
         <button className="btn" type="button"
-          disabled={!purpose.trim() || form.questions.length >= 50 || suggest.isPending || save.isPending}
+          disabled={(!purpose.trim() && !sourceFile) || choiceCount + programCount === 0 || (programCount > 0 && !environment) || form.questions.length >= 50 || suggest.isPending || save.isPending}
           onClick={() => suggest.mutate()}>{suggest.isPending ? "正在生成…" : "生成 AI 草稿"}</button>
       </div>
       <div className="page-actions">
         {Object.entries(kindLabels).map(([kind, label]) => (
-          <button className="btn sm" type="button" key={kind} disabled={form.questions.length >= 50}
+          <button className="btn sm" type="button" key={kind} disabled={form.questions.length >= 50 || suggest.isPending || save.isPending}
             onClick={() => addQuestion(kind as LabQuestion["task_type"])}>添加{label}</button>
         ))}
       </div>

@@ -21,6 +21,33 @@ PROXY_HEADERS = {
 class CourseApiTests(TestCase):
     password = "ValidPassword!234"
 
+    def test_course_creation_saves_weekly_schedule(self) -> None:
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        slot = {
+            "weekday": 3,
+            "start_period": 3,
+            "end_period": 4,
+            "week_start": 1,
+            "week_end": 16,
+            "classroom": "教1-302",
+        }
+        response = client.post(
+            "/api/v2/teaching/courses",
+            {"title": "排课课程", "visibility": "UNLISTED", "schedules": [slot]},
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+            HTTP_X_PORTAL="TEACHING",
+            HTTP_IDEMPOTENCY_KEY="create-with-schedule",
+            **PROXY_HEADERS,
+        )
+        assert response.status_code == 201, response.content
+        schedule = CourseSchedule.objects.get(
+            course__public_id=response.json()["data"]["public_id"]
+        )
+        assert schedule.weekday == 3
+        assert schedule.classroom == "教1-302"
+
     def test_platform_can_read_teaching_class_rosters_without_changing_enrollments(self) -> None:
         from .helpers import create_draft_course
 

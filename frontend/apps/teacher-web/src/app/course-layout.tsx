@@ -1,24 +1,21 @@
 import { useState, type ReactNode } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { teachingApi, timetableApi } from "@edu/api-client";
+import { teachingApi } from "@edu/api-client";
 import type { Announcement } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Button, Panel, RequestStateView, EmptyState, useToast } from "@edu/ui";
 import { CourseMaterials } from "@/components/course-materials";
 import { CourseInvitationActions } from "@/components/course-invitation";
-import { ClassAgendaWeek } from "@/components/teaching-agenda";
 import { ClassExperiments, type ExperimentRow } from "@/components/class-experiments";
-import { LabDesignDialog } from "@/components/lab-design";
 import { TeacherIcon, type TeacherIconName } from "@/components/teacher-b";
 import { PUBLICATION_STATUS_LABEL } from "@/lib/format";
 import { copyText } from "@/lib/clipboard";
-import { asAgendaSlots, isReportPublication, reviewLink, schoolDateTime, schoolToday, useAgendaPublications, usePublicationReports } from "@/lib/teaching-agenda";
+import { isReportPublication, reviewLink, schoolDateTime, useAgendaPublications, usePublicationReports } from "@/lib/teaching-agenda";
 
 const courseTabs: Array<{ suffix: string; label: string; icon: TeacherIconName }> = [
   { suffix: "", label: "实验列表", icon: "flask" },
   { suffix: "/enrollments", label: "学生名单", icon: "users" },
-  { suffix: "?tab=schedule", label: "班级课表", icon: "calendar" },
   { suffix: "/analytics", label: "成绩分析", icon: "chart" },
 ];
 
@@ -39,13 +36,11 @@ function CourseCode({ courseId }: { courseId: string }) {
 export function CourseLayout({ children, home = "/" }: { children: ReactNode; home?: string }) {
   const { courseId = "" } = useParams();
   const { pathname, hash } = useLocation();
-  const [params] = useSearchParams();
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
   const publications = useAgendaPublications(courseId);
   const base = `/courses/${courseId}`;
   const active = pathname === base + "/enrollments" ? "/enrollments" :
-    pathname === base + "/analytics" ? "/analytics" :
-      pathname === base && params.get("tab") === "schedule" ? "?tab=schedule" : "";
+    pathname === base + "/analytics" ? "/analytics" : "";
   return <>
     <header className="page-heading">
       <div><Link className="back" to={home}><TeacherIcon name="left" />返回教师工作台</Link>
@@ -63,7 +58,7 @@ export function CourseLayout({ children, home = "/" }: { children: ReactNode; ho
         {active === "/enrollments" && course.isSuccess && <details className="course-tools" id="course-invitation" open={hash === "#course-invitation" ? true : undefined}>
           <summary>管理课程邀请码</summary><CourseInvitationActions key={courseId} courseId={courseId} />
         </details>}
-        {course.isSuccess && active !== "?tab=schedule" && <details className="course-tools">
+        {course.isSuccess && <details className="course-tools">
           <summary>教学班管理</summary>
           <div className="actions"><Link className="btn" to={base + "/students"}>实验进度</Link>
             <Link className="btn" to={base + "/publishing"}>实验发布</Link>
@@ -86,24 +81,11 @@ function CourseResources({ courseId }: { courseId: string }) {
 
 export function CourseOverview() {
   const { courseId = "" } = useParams();
-  const [params] = useSearchParams();
-  const showSchedule = params.get("tab") === "schedule";
-  const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
-  return showSchedule ? <CourseSchedule key={courseId} courseId={courseId} title={course.data?.title ?? "教学班"}
-    termName={course.data?.term_name ?? ""} termId={course.data?.term_id ?? ""} /> : <CourseExperimentList key={courseId} courseId={courseId} />;
-}
-
-function CourseSchedule({ courseId, title, termName, termId }: { courseId: string; title: string; termName: string; termId: string }) {
-  const schedule = useQuery({ queryKey: keys.teachingCourseTimetable(courseId), queryFn: () => timetableApi.teachingCourse(courseId) });
-  const classes = [{ id: courseId, title }];
-  return <RequestStateView loading={schedule.isLoading} error={schedule.error} onRetry={() => void schedule.refetch()} empty={false}>
-    <ClassAgendaWeek term={{ id: termId, label: termName, calendar: schedule.data?.term?.calendar }}
-      slots={asAgendaSlots(schedule.data?.schedules ?? [], classes)} classes={classes} today={schoolToday()} />
-  </RequestStateView>;
+  return <CourseExperimentList key={courseId} courseId={courseId} />;
 }
 
 function CourseExperimentList({ courseId }: { courseId: string }) {
-  const [design, setDesign] = useState(false);
+  const navigate = useNavigate();
   const client = useQueryClient();
   const toast = useToast();
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
@@ -135,14 +117,12 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
   return <>
     {course.data?.status === "DRAFT" && <div className="page-actions"><Button variant="primary" disabled={publish.isPending} onClick={() => publish.mutate()}>
       {publish.isPending ? "发布中…" : "发布课程"}</Button></div>}
-    <ClassExperiments rows={rows} actions={<button type="button" className="btn primary" onClick={() => setDesign(true)}>
+    <ClassExperiments rows={rows} actions={<button type="button" className="btn primary" onClick={() => navigate(`/courses/${courseId}/experiments/new`)}>
       <TeacherIcon name="plus" />新建实验</button>}
       state={publications.isPending ? <p className="empty" role="status">正在读取实验…</p> :
         publications.isError ? <p className="empty" role="alert">无法读取实验。 <button type="button" className="text-button" onClick={() => void publications.refetch()}>重试</button></p> : undefined} />
     {reports.some((query) => query.isError) && <p className="empty" role="alert">部分报告提交数暂不可用。 <button type="button" className="text-button"
       onClick={() => reports.forEach((query) => { if (query.isError) void query.refetch(); })}>重试</button></p>}
-    {design && <LabDesignDialog courseId={courseId} publicationId="" onClose={() => setDesign(false)}
-      onSaved={() => { setDesign(false); void client.invalidateQueries({ queryKey: keys.publications(courseId) }); }} />}
   </>;
 }
 
