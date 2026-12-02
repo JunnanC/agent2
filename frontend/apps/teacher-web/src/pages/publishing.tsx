@@ -223,7 +223,7 @@ export function Publishing() {
                   return (
                     <tr key={row.public_id}>
                       <td><strong>{row.title}</strong><small style={{ display: "block" }}>{row.template_name ?? row.template_version_id}</small>
-                        {!direct && <select className="field" aria-label={`${row.title} 所属课程章节`} value={row.course_chapter_id ?? ""} disabled={assignChapter.isPending} onChange={event => assignChapter.mutate({publication:row,chapterId:event.target.value})}><option value="" disabled>尚未归入章节</option>{courseChapters.data?.rows.map(chapter => <option key={chapter.public_id} value={chapter.public_id}>{chapter.title}</option>)}</select>}
+                        <select className="field" aria-label={`${row.title} 所属课程章节`} value={row.course_chapter_id ?? ""} disabled={assignChapter.isPending} onChange={event => assignChapter.mutate({publication:row,chapterId:event.target.value})}><option value="" disabled>尚未归入章节</option>{courseChapters.data?.rows.map(chapter => <option key={chapter.public_id} value={chapter.public_id}>{chapter.title}</option>)}</select>
                       </td>
                       <td>{row.version_no ? `v${row.version_no}` : "—"}</td>
                       <td>
@@ -251,7 +251,7 @@ export function Publishing() {
                           </small>
                         ) : null}
                       </td>
-                      <td className="table-actions">
+                      <td className="table-actions"><div className="publication-actions">
                         {(!direct || row.status !== "DRAFT") && <Link className="btn sm"
                           to={`/courses/${courseId}/publishing/${row.public_id}/reviews${direct ? "?tab=reports&direct=1" : ""}`}>报告与评审</Link>}
                         {direct && row.status === "DRAFT" && <button type="button" className="btn sm"
@@ -268,7 +268,7 @@ export function Publishing() {
                               if (file) templateUpload.mutate({ publication: row, file });
                             }} />
                         </label>}
-                        {row.report_template && <span className="subtle">{row.report_template.file_name}</span>}
+                        {row.report_template && <span className="subtle publication-file" title={row.report_template.file_name}>{row.report_template.file_name}</span>}
                         {!direct && row.status === "DRAFT" ? (
                           <button type="button" className="btn sm" disabled={runPrecheck.isPending}
                             onClick={() => row.template_version_id && runPrecheck.mutate(row.template_version_id)}>
@@ -287,7 +287,7 @@ export function Publishing() {
                         {allowed.includes("close") ? (
                           <button type="button" className="btn sm" onClick={() => setCloseTarget(row)}>关闭</button>
                         ) : null}
-                      </td>
+                      </div></td>
                     </tr>
                   );
                 })}

@@ -1,5 +1,6 @@
 """Course-scoped runtime configuration, testing and live usage samples."""
 
+import logging
 from contextlib import contextmanager
 from typing import Any
 from uuid import uuid4
@@ -13,11 +14,12 @@ from django.utils import timezone
 from apps.core.errors import StateConflict
 from apps.governance.models import ImageAsset, RuntimeAdapter
 from apps.labtemplates.toolchains import TOOLCHAINS_BY_LANGUAGE
-from apps.provisioning.stdio import StdioExecutor
+from apps.provisioning.stdio import StdioExecutor, resolve_stdio_image
 
 from .models import TeachingEnvironment
 
 ENVIRONMENT_LABEL = "edu.platform.environment"
+logger = logging.getLogger(__name__)
 TOOLCHAINS = tuple(TOOLCHAINS_BY_LANGUAGE)
 PROBES = {
     "python": ("main.py", 'print("environment-ok")'),
@@ -25,7 +27,7 @@ PROBES = {
     "cpp": ("main.cpp", '#include <iostream>\nint main() { std::cout << "environment-ok\\n"; }'),
     "java": (
         "Main.java",
-        'class Main { public static void main(String[] a) { '
+        "class Main { public static void main(String[] a) { "
         'System.out.println("environment-ok"); } }',
     ),
     "go": ("main.go", 'package main\nimport "fmt"\nfunc main() { fmt.Println("environment-ok") }'),
@@ -131,7 +133,7 @@ def run_environment_test(key: str, config: dict[str, Any]) -> None:
             f"@{config['image_digest']}"
         ).removeprefix("docker.io/library/")
         with runtime_client(config["runtime_adapter_config_ref"]) as client:
-            client.images.get(image_ref)
+            image_ref = resolve_stdio_image(client, image_ref, config["image_digest"])
             executor = StdioExecutor(
                 client,
                 image_ref,
@@ -146,9 +148,11 @@ def run_environment_test(key: str, config: dict[str, Any]) -> None:
                     inputs=[""],
                     timeout_seconds=8,
                     memory_mb=config["memory_mb"],
-                    compile_memory_mb=config["memory_mb"],
+                    compile_memory_mb=max(1024, config["memory_mb"]),
                 )
-                execution = compilation or outputs[0]
+                execution = (
+                    compilation if compilation and compilation.status != "PASSED" else outputs[0]
+                )
                 passed = (
                     execution.status == "PASSED" and execution.stdout.strip() == "environment-ok"
                 )
@@ -160,8 +164,22 @@ def run_environment_test(key: str, config: dict[str, Any]) -> None:
                 }
             finally:
                 executor.close()
+    except docker.errors.ImageNotFound:
+        result["reason"] = "image_unavailable"
+        logger.exception(
+            "Environment test image unavailable",
+            extra={"environment_id": config.get("environment_id")},
+        )
+    except docker.errors.DockerException:
+        logger.exception(
+            "Environment test Docker failure",
+            extra={"environment_id": config.get("environment_id")},
+        )
     except Exception:
-        pass
+        result["reason"] = "execution_error"
+        logger.exception(
+            "Environment test failed", extra={"environment_id": config.get("environment_id")}
+        )
     cache.set(key, {**result, "checked_at": timezone.now().isoformat()}, 900)
 
 

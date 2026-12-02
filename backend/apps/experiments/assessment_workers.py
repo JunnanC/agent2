@@ -24,7 +24,7 @@ from apps.governance.models import QuotaReservation
 from apps.governance.services import release_reservation, reserve_quota
 from apps.provisioning.assessment_judge import grade_groups, read_private_tests, validated_groups
 from apps.provisioning.services import release_runtime_capacity, reserve_runtime_capacity
-from apps.provisioning.stdio import StdioExecutor
+from apps.provisioning.stdio import StdioExecutor, resolve_stdio_image
 
 from .models import AssessmentRun, QuestionGrade
 
@@ -113,7 +113,7 @@ def _executor(task: Any, owner: str) -> tuple[Any, StdioExecutor]:
     if image_ref.startswith("docker.io/library/"):
         image_ref = image_ref.removeprefix("docker.io/library/")
     try:
-        client.images.get(image_ref)
+        image_ref = resolve_stdio_image(client, image_ref, task.image_digest)
     except Exception:
         client.close()
         raise
