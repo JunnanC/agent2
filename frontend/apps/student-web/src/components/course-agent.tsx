@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentApi, fileApi } from "@edu/api-client";
 import type { AgentFeedback, AgentMessage, AgentMode, AgentSession, AgentToolCall } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Button, EmptyState, Panel, RequestStateView, useToast } from "@edu/ui";
+import { Button, EmptyState, Icon, Panel, RequestStateView, useToast } from "@edu/ui";
 
 const modeLabels: Record<AgentMode, string> = {
   KNOWLEDGE_QA: "课程问答", SOCRATIC_HINT: "启发提示", DEBUG_ASSIST: "调试辅助",
@@ -23,9 +23,15 @@ function agentReplyPending(messages: AgentMessage[]): boolean {
 
 export function CourseAgent({ courseId, taskId }: { courseId: string; taskId?: string }) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const label = open ? "关闭助手" : taskId ? "实验助手" : "课程助手";
   return <aside className="course-agent-floating" aria-label={taskId ? "实验助手" : "课程助手"}>
-    <button type="button" className="course-agent-orb" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "关闭助手" : taskId ? "实验助手" : "课程助手"}</button>
-    <div hidden={!open}><Panel title={<h2>{taskId ? "实验助手" : "课程助手"}</h2>}>
+    <button type="button" className="course-agent-launcher" aria-expanded={open} aria-controls={panelId}
+      title={label} onClick={() => setOpen((value) => !value)}>
+      <Icon name="bot" size={32} className="course-agent-launcher-icon" />
+      <span className="course-agent-launcher-label">{label}</span>
+    </button>
+    <div id={panelId} hidden={!open}><Panel title={<h2>{taskId ? "实验助手" : "课程助手"}</h2>}>
       {open && <AgentConversation key={`${courseId}-${taskId ?? "course"}`} courseId={courseId} taskId={taskId} />}
     </Panel></div>
   </aside>;

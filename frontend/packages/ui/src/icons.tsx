@@ -8,7 +8,7 @@ export type IconName =
   | "circle-check" | "circle-dashed" | "help" | "info" | "alert-triangle"
   | "play" | "send" | "bookmark-plus" | "paperclip" | "list" | "h3" | "lightbulb"
   | "log-out" | "copy" | "download" | "boxes" | "box" | "cpu" | "server" | "monitor"
-  | "activity" | "gauge" | "refresh" | "shield" | "timer" | "message" | "settings" | "external";
+  | "activity" | "gauge" | "refresh" | "shield" | "timer" | "message" | "bot" | "settings" | "external";
 
 const paths: Record<IconName, ReactNode> = {
   layers: (<><path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 13 9 5 9-5" /><path d="m3 18 9 5 9-5" /></>),
@@ -62,6 +62,7 @@ const paths: Record<IconName, ReactNode> = {
   shield: (<><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Z" /><path d="m9 12 2 2 4-4.5" /></>),
   timer: (<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 1.5" /><path d="M9 2h6" /></>),
   message: (<><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></>),
+  bot: (<><rect x="4" y="7" width="16" height="14" rx="4" /><circle cx="12" cy="3" r="1" /><path d="M12 4v3M2 12v4M22 12v4M9 12h.01M15 12h.01M9 17h6" /></>),
   settings: (<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V11a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4Z" /></>),
   external: (<><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" /></>),
 };
