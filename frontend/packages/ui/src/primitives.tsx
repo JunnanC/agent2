@@ -1,35 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 
-export interface BreadcrumbsProps {
-  items: Array<{ label: string; onClick?: () => void }>;
-  current: string;
-}
-
-export function Breadcrumbs({ items, current }: BreadcrumbsProps) {
-  return (
-    <nav className="crumb" aria-label="面包屑">
-      {items.map((item, index) => (
-        <span key={`${item.label}-${index}`}>
-          <span
-            className={item.onClick ? "crumb-link" : undefined}
-            onClick={item.onClick}
-            role={item.onClick ? "link" : undefined}
-            tabIndex={item.onClick ? 0 : undefined}
-            onKeyDown={item.onClick
-              ? (event) => { if (event.key === "Enter") item.onClick?.(); }
-              : undefined}
-          >
-            {item.label}
-          </span>
-          {"　/　"}
-        </span>
-      ))}
-      <b>{current}</b>
-    </nav>
-  );
-}
-
 export interface PageHeaderProps {
   title: string;
   subtitle?: string;

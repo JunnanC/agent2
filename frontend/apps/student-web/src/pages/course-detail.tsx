@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { studentApi, timetableApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Breadcrumbs, EmptyState, Markdown, Modal, PageHeader, Panel, RequestStateView, StatusBadge, ScheduleSlots } from "@edu/ui";
+import { EmptyState, Markdown, Modal, Panel, RequestStateView, StatusBadge, ScheduleSlots } from "@edu/ui";
 import { formatDate, formatDateTime, studentTaskAccess, studentTaskHref, studentTaskStatus, taskStatusTone } from "@/lib/task-format";
 import { CourseDiscussion } from "@/components/course-discussion";
 import { CourseAgent } from "@/components/course-agent";
@@ -20,10 +20,9 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
   const { courseId = "", chapterId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [openedUpdate, setOpenedUpdate] = useState<{ courseId: string; title: string; body: string; time: string } | null>(null);
   const contentRef = useRef<HTMLElement>(null);
-  const chapterNavRef = useRef<HTMLElement>(null);
+  const chapterListRef = useRef<HTMLDivElement>(null);
   const lastOpenedChapter = useRef<string | null>(null);
   const detail = useQuery({ queryKey: keys.course(courseId), queryFn: () => studentApi.courseDetail(courseId),
     staleTime: 0, refetchOnMount: "always", retry: false });
@@ -41,7 +40,7 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
     enabled: loadOverview && Boolean(termId) });
   const tasks = useQuery({ queryKey: keys.tasks({ course_id: courseId }), queryFn: () => listStudentTasks({ course_id: courseId }), enabled: loadOverview });
   const chapterRows = chapters.data?.rows ?? [];
-  const currentChapterId = chapterId ?? activeChapterId ?? chapterRows[0]?.public_id ?? null;
+  const selectedChapter = chapterRows.find(chapter => chapter.public_id === chapterId);
   const calendarEntries = [
     ...(events.data?.rows ?? []).map(event => ({ id: `event-${event.public_id}`, title: event.title,
       date: event.start_at, end: event.end_at, body: event.description || "暂无详细说明。", href: "", kind: event.kind || "日历事件" })),
@@ -68,43 +67,6 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
   }, [canRead, chapterId, chapters.isSuccess, discussionPage, location.hash, location.pathname]);
 
   useEffect(() => {
-    if (!canRead || discussionPage || !chapters.data?.rows.length) return;
-    const rows = chapters.data.rows;
-    const firstChapterId = rows[0]?.public_id;
-    if (!firstChapterId) return;
-    let frame = 0;
-    const updateChapter = () => {
-      frame = 0;
-      let current = firstChapterId;
-      const container = contentRef.current;
-      const rootTop = container && hasIndependentScroll(container)
-        ? container.getBoundingClientRect().top : 0;
-      for (const chapter of rows) {
-        const panel = document.getElementById(`course-chapter-${chapter.public_id}`);
-        if (!panel) continue;
-        const offset = rootTop + (parseFloat(window.getComputedStyle(panel).scrollMarginTop) || 0);
-        if (panel.getBoundingClientRect().top <= offset + 1) current = chapter.public_id;
-        else break;
-      }
-      setActiveChapterId(current);
-    };
-    const scheduleUpdate = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateChapter);
-    };
-    updateChapter();
-    const content = contentRef.current;
-    content?.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      content?.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-    };
-  }, [canRead, chapters.data, courseId, discussionPage]);
-
-  useEffect(() => {
     if (!canRead || discussionPage || !location.hash) return;
     const id = decodeURIComponent(location.hash.slice(1));
     const frame = window.requestAnimationFrame(() => {
@@ -114,14 +76,14 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
   }, [canRead, discussionPage, chapters.isSuccess, location.hash]);
 
   useEffect(() => {
-    const nav = chapterNavRef.current;
-    const active = nav?.querySelector<HTMLElement>('[aria-current="location"]');
-    if (!nav || !active || nav.scrollHeight <= nav.clientHeight) return;
-    const bounds = nav.getBoundingClientRect();
+    const list = chapterListRef.current;
+    const active = list?.querySelector<HTMLElement>('.course-chapter-row[aria-current]');
+    if (!list || !active || list.scrollHeight <= list.clientHeight) return;
+    const bounds = list.getBoundingClientRect();
     const row = active.getBoundingClientRect();
-    if (row.top < bounds.top) nav.scrollTop += row.top - bounds.top;
-    else if (row.bottom > bounds.bottom) nav.scrollTop += row.bottom - bounds.bottom;
-  }, [currentChapterId, discussionPage]);
+    if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+    else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+  }, [canRead, chapters.isSuccess, chapterId, discussionPage]);
 
   const scrollToChapter = (chapterId: string) => {
     navigate(`/courses/${courseId}/chapters/${encodeURIComponent(chapterId)}`);
@@ -136,15 +98,16 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
       onRetry={() => void detail.refetch()} emptyState={<EmptyState title="无法进入课程" hint="请先等待教师审核通过，课程才会加入我的课程。" />} />;
   }
 
+  const backToCourse = <Link className="btn sm" to={`/courses/${courseId}`}>返回课程介绍</Link>;
+
   return (
     <>
-      <Breadcrumbs
-        items={[{ label: "学生门户", onClick: () => { window.location.assign("/"); } }, { label: "我的课程", onClick: () => { window.location.assign("/courses"); } }]}
-        current={discussionPage ? `${detail.data.title} · 课程问答` : detail.data.title}
-      />
-      <PageHeader title={discussionPage ? `${detail.data.title} · 课程问答` : detail.data.title} />
+      <header className="course-overview-heading">
+        <h1>{discussionPage ? `${detail.data.title} · 课程问答` : detail.data.title}</h1>
+        {!chapterId && !discussionPage && <Link to="/courses">我的课程</Link>}
+      </header>
       <div className="course-learning-shell">
-        <aside ref={chapterNavRef} className="panel course-chapter-nav">
+        <aside className="panel course-chapter-nav">
           <nav className="student-course-nav" aria-label="教学班模块">
             {[
               ["course-info", "课程介绍"], ["course-tasks", "实验任务"],
@@ -159,65 +122,55 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
             <h2 style={{ fontSize: 15 }}>课程章节</h2>
             <StatusBadge tone="good">已加入</StatusBadge>
           </div>
-          <RequestStateView loading={chapters.isLoading} error={chapters.error}
-            onRetry={() => void chapters.refetch()}
-            empty={!chapters.data?.rows.length}
-            emptyState={<div className="state-block"><strong>暂无章节</strong><p>教师尚未发布课程章节。</p></div>}>
-            <div>
-              {chapterRows.map((chapter, index) => (
-                <button type="button" key={chapter.public_id}
-                  className={`course-chapter-row${!discussionPage && chapter.public_id === currentChapterId ? " active" : ""}`}
-                  aria-current={!discussionPage && chapter.public_id === currentChapterId ? "location" : undefined}
-                  onClick={() => scrollToChapter(chapter.public_id)}>
-                  <span>{index + 1}</span>
-                  <strong>{chapter.title}</strong>
-                  {chapter.description ? <small>章节说明</small> : null}
-                </button>
-              ))}
-            </div>
-          </RequestStateView>
-          <Link to={`/courses/${courseId}/questions`}
-            className={`course-chapter-row${discussionPage ? " active" : ""}`}
-            aria-current={discussionPage ? "page" : undefined}>
-            <span>{chapterRows.length + 1}</span><strong>课程问答</strong>
-          </Link>
+          <div ref={chapterListRef} className="course-chapter-list">
+            <RequestStateView loading={chapters.isLoading} error={chapters.error}
+              onRetry={() => void chapters.refetch()}
+              empty={!chapters.data?.rows.length}
+              emptyState={<div className="state-block"><strong>暂无章节</strong><p>教师尚未发布课程章节。</p></div>}>
+              <div>
+                {chapterRows.map((chapter, index) => (
+                  <button type="button" key={chapter.public_id}
+                    className={`course-chapter-row${chapter.public_id === chapterId ? " active" : ""}`}
+                    aria-current={chapter.public_id === chapterId ? "location" : undefined}
+                    onClick={() => scrollToChapter(chapter.public_id)}>
+                    <span>{index + 1}</span>
+                    <strong>{chapter.title}</strong>
+                    {chapter.description ? <small>章节说明</small> : null}
+                  </button>
+                ))}
+              </div>
+            </RequestStateView>
+            <Link to={`/courses/${courseId}/questions`}
+              className={`course-chapter-row${discussionPage ? " active" : ""}`}
+              aria-current={discussionPage ? "page" : undefined}>
+              <span>{chapterRows.length + 1}</span><strong>课程问答</strong>
+            </Link>
+          </div>
         </aside>
 
         <section ref={contentRef} className="course-learning-main" aria-label="课程内容">
-          {chapterId || discussionPage ? <Link className="btn" to={`/courses/${courseId}`}>返回课程介绍</Link> : null}
-          {chapterId ? <><RequestStateView loading={chapters.isLoading} error={chapters.error} onRetry={() => void chapters.refetch()} empty={!chapterRows.some((chapter) => chapter.public_id === chapterId)} emptyState={<EmptyState title="章节不存在或尚未发布" />} >{chapterRows.filter((chapter) => chapter.public_id === chapterId).map((chapter) => <Panel key={chapter.public_id} title={<h2>{chapter.title}</h2>}><p className="course-chapter-description">{chapter.description || "本章节暂未提供说明。"}</p>{chapter.content ? <Markdown source={chapter.content} /> : null}</Panel>)}</RequestStateView>{chapterRows.some(chapter => chapter.public_id === chapterId) && <ChapterResources key={chapterId} courseId={courseId} chapterId={chapterId} />}</> : discussionPage ? <CourseDiscussion key={courseId} courseId={courseId} /> : <>
+          {discussionPage || (chapterId && !selectedChapter) ? backToCourse : null}
+          {chapterId ? <>
+            <RequestStateView loading={chapters.isLoading} error={chapters.error} onRetry={() => void chapters.refetch()}
+              empty={!selectedChapter} emptyState={<EmptyState title="章节不存在或尚未发布" />}>
+              {selectedChapter && <Panel title={<h2>{selectedChapter.title}</h2>} actions={backToCourse}>
+                <p className="course-chapter-description">{selectedChapter.description || "本章节暂未提供说明。"}</p>
+                {selectedChapter.content && <Markdown source={selectedChapter.content} />}
+              </Panel>}
+            </RequestStateView>
+            {selectedChapter && <ChapterResources key={chapterId} courseId={courseId} chapterId={chapterId} />}
+          </> : discussionPage ? <CourseDiscussion key={courseId} courseId={courseId} /> : <>
           <Panel id="course-info" title={<h2>课程介绍</h2>} actions={enrollment ? <EnrollmentExit enrollment={enrollment} onExited={() => navigate("/courses", { replace: true })} /> : undefined}>
             {detail.data.summary && <p className="course-chapter-description">{detail.data.summary}</p>}
-            {detail.data.description && detail.data.description !== detail.data.summary && <Markdown source={detail.data.description} />}
-            <div className="grid equal section" style={{ marginTop: 0 }}>
-              <div>
-                <span className="eyebrow">课程代码</span>
-                <strong style={{ display: "block" }}>{detail.data?.timetable_code ?? detail.data?.code ?? "—"}</strong>
-                <span className="eyebrow" style={{ marginTop: 10, display: "block" }}>课程负责人</span>
-                <strong style={{ display: "block" }}>{detail.data?.owner_name ?? "—"} · {detail.data?.term_name ?? "—"}</strong>
-                <span className="eyebrow" style={{ marginTop: 10, display: "block" }}>教学周期</span>
-                <strong style={{ display: "block" }}>{formatDate(detail.data?.teaching_start)} — {formatDate(detail.data?.teaching_end)}</strong>
-              </div>
-              <div>
-                <span className="eyebrow">课程状态</span>
-                <div style={{ margin: "4px 0 10px" }}>
-                  <StatusBadge tone="good">已加入</StatusBadge>
-                </div>
-                <span className="eyebrow">课程截止</span>
-                <strong style={{ display: "block" }}>{formatDate(detail.data?.teaching_end)}</strong>
-              </div>
-            </div>
+            <dl className="course-overview-facts">
+              <div><dt>任课教师</dt><dd>{detail.data.owner_name || "—"}</dd></div>
+              <div><dt>课程代码</dt><dd>{detail.data.timetable_code || detail.data.code || "—"}</dd></div>
+              {detail.data.term_name && <div><dt>学期</dt><dd>{detail.data.term_name === "Legacy Current Term" ? "当前学期" : detail.data.term_name}</dd></div>}
+              {detail.data.teaching_end && <div><dt>课程截止</dt><dd>{formatDate(detail.data.teaching_end)}</dd></div>}
+            </dl>
+            {detail.data.description && detail.data.description !== detail.data.summary &&
+              <details className="course-overview-description"><summary>完整课程说明</summary><Markdown source={detail.data.description} /></details>}
           </Panel>
-
-          {chapterRows.map((chapter, index) => (
-            <Panel id={`course-chapter-${chapter.public_id}`} key={chapter.public_id}
-              title={<><h2>{chapter.title}</h2><span className="subtle">章节 {index + 1}</span></>}>
-              <p className="course-chapter-description">
-                {chapter.description || "本章节暂未提供说明。"}
-              </p>
-              <Link className="btn" to={`/courses/${courseId}/chapters/${chapter.public_id}`}>进入章节 · 材料与实验</Link>
-            </Panel>
-          ))}
 
           <Panel id="course-tasks" title={<><h2>本课程实验任务</h2><span className="subtle">按截止时间处理</span></>}>
             <RequestStateView loading={tasks.isLoading} error={tasks.error}

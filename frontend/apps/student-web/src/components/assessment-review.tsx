@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { assessmentApi, labAssessmentApi, type Assessment } from "@edu/api-client";
 import { AttachmentReport } from "./attachment-report";
 import { AnswerExplanation } from "./answer-explanation";
+import { ReviewQuestionContent } from "./review-question-content";
 import "@/pages/assessment.css";
 
 const verdicts: Record<string, string> = {
@@ -64,21 +65,10 @@ export function AssessmentReview({ taskId, data }: { taskId: string; data: Asses
       return <article className="panel assessment-review-question" key={question.id}>
         <h3>{index + 1}. {question.title}</h3>
         <p className="subtle">{programming ? "编程题" : question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题"}</p>
-        {question.description && <p className="assessment-guidance-text">{question.description}</p>}
-        {question.instructions && <p className="assessment-guidance-text">{question.instructions}</p>}
+        <ReviewQuestionContent question={question} selectedOptions={answer?.selected_option_ids} />
         {programming ? <>
-          {question.samples.length > 0 && <details><summary>公开示例</summary>
-            {question.samples.map((sample, i) => <div key={i} className="assessment-review-sample">
-              <div><strong>输入 {i + 1}</strong><pre>{sample.input}</pre></div>
-              <div><strong>输出 {i + 1}</strong><pre>{sample.output}</pre></div>
-            </div>)}
-          </details>}
           {question.ai_explanation_available && <ReviewCode taskId={taskId} questionId={question.id} />}
         </> : <>
-          <ol type="A">{question.options.map((option) => <li key={option.id}>
-            {option.text}{answer?.selected_option_ids.includes(option.id) && <strong> · 你的选择</strong>}
-            {question.correct_option_ids?.includes(option.id) && <strong> · 正确答案</strong>}
-          </li>)}</ol>
           {history.isSuccess && !answer?.selected_option_ids.length && <p className="subtle">{answer ? "本题未作答" : "暂无正式提交"}</p>}
           {score?.score != null && <p>本题得分 {score.score} / {score.max_score}</p>}
         </>}

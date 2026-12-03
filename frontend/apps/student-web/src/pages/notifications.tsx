@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { meApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Breadcrumbs, Button, EmptyState, Icon, Modal, Panel, RequestStateView, StatusBadge, isSafeUrl, useToast } from "@edu/ui";
+import { Button, EmptyState, Icon, Modal, Panel, RequestStateView, StatusBadge, isSafeUrl, useToast } from "@edu/ui";
 import type { IconName } from "@edu/ui";
 import { formatDateTime } from "@/lib/task-format";
 
@@ -74,7 +74,6 @@ export function Notifications() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: "学生门户" }]} current="通知" />
       <header className="student-overview-heading">
         <div><h1>通知</h1></div>
       </header>

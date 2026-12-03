@@ -36,6 +36,9 @@ it("我的课程展示待审核申请，撤回后刷新且不能进入待审核�
     return { ...pending, status: "WITHDRAWN" };
   });
   show();
+  expect(screen.getByRole("heading", { name: "我的课程", level: 1 })).toBeVisible();
+  expect(screen.queryByText("学生门户")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "加入课程" })).toHaveAttribute("href", "/courses/join");
   expect(await screen.findByRole("link", { name: "进入课程 已加入课程" })).toHaveAttribute("href", "/courses/active-course");
   expect(await screen.findByText("待审核课程")).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /进入课程 待审核课程/ })).not.toBeInTheDocument();

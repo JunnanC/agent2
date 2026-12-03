@@ -49,6 +49,8 @@ it("opens health and usage tabs from overview and supports the browser URL", asy
 it("shows classes first then the selected class members", async () => {
   const client = show("/students");
   expect(await screen.findByText("班级甲")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "学生管理", level: 1 })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "面包屑" })).not.toBeInTheDocument();
   expect(screen.queryByText("学生甲")).not.toBeInTheDocument();
   fireEvent.click(screen.getByText("班级甲").closest("tr")!.querySelector("button")!);
   expect(await screen.findByText("学生甲")).toBeInTheDocument();

@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { teachingApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Button, Modal, Breadcrumbs, PageHeader, Panel, RequestStateView, useToast } from "@edu/ui";
+import { Button, Modal, PageHeader, Panel, RequestStateView, useToast } from "@edu/ui";
 import { CourseInvitation } from "@/components/course-invitation";
 import { COURSE_STATUS_LABEL, apiErrorMessage } from "@/lib/format";
 
@@ -34,7 +34,6 @@ export function Courses() {
 
   return (
     <>
-      <Breadcrumbs items={[]} current="我的课程" />
       <PageHeader title="我的课程" actions={<Button variant="primary" onClick={() => setCreateOpen(true)}>新建课程</Button>} />
       <Panel className="courses-browser">
         <RequestStateView

@@ -1,16 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { studentApi, taskApi, timetableApi } from "@edu/api-client";
-import type { Task } from "@edu/api-client";
+import { assessmentApi, studentApi, taskApi, timetableApi } from "@edu/api-client";
+import type { Assessment, Task } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Home } from "./home";
 
 vi.mock("@edu/api-client", () => ({
   taskApi: { list: vi.fn() },
   studentApi: { myEnrollments: vi.fn(), dashboard: vi.fn() },
-  assessmentApi: { get: vi.fn() },
+  assessmentApi: { get: vi.fn(), explainAnswer: vi.fn() },
   timetableApi: { retrieve: vi.fn() },
 }));
 
@@ -77,6 +77,63 @@ it("答题窗口结束后，日历待办进入任务详情", async () => {
     window_start: new Date(Date.now() - 86_400_000).toISOString(), effective_deadline: new Date(Date.now() - 60_000).toISOString() })));
   fireEvent.click(await screen.findByRole("button", { name: /10日任务1/ }));
   expect(await screen.findByText("任务详情页面")).toBeInTheDocument();
+});
+
+it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实验答题", async () => {
+  const base = tasks(1)[0]!;
+  const closed = { ...base, public_id: "closed", title: "已截止实验", status: "SUBMITTED" as const,
+    assessment_available: true, window_start: new Date(Date.now() - 120_000).toISOString(),
+    effective_deadline: new Date(Date.now() - 60_000).toISOString() };
+  const active = { ...closed, public_id: "active", title: "未截止实验", status: "IN_PROGRESS" as const,
+    effective_deadline: new Date(Date.now() + 60_000).toISOString() };
+  vi.mocked(assessmentApi.get).mockResolvedValue({ direct_assessment: true, questions: [
+    { id: "choice", title: "选择题甲", task_type: "SINGLE_CHOICE", ai_explanation_available: true,
+      description: "栈按什么顺序出栈？", options: [{ id: "a", text: "后进先出" }] },
+    { id: "code", title: "编程题乙", task_type: "PROGRAMMING", ai_explanation_available: true,
+      description: "输出数组的最大值。", instructions: "使用标准输入输出。", samples: [{ input: "2 4 8", output: "8" }] },
+    { id: "waiting", title: "选择题丙", task_type: "MULTIPLE_CHOICE", options: [] },
+  ] } as Assessment);
+  vi.mocked(assessmentApi.explainAnswer).mockImplementation(async (_taskId, questionId) => ({
+    reason: questionId === "code" ? "边界条件分析" : "选项分析", next_step: "再检查一个样例。",
+  }));
+
+  show([closed, active]);
+  const opener = screen.getByRole("button", { name: "全部实验" });
+  opener.focus();
+  fireEvent.click(opener);
+  const dialog = within(await screen.findByRole("dialog", { name: "全部实验" }));
+  fireEvent.click(await dialog.findByRole("button", { name: /已截止实验/ }));
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(screen.getByRole("dialog", { name: "已截止实验" })).toBeInTheDocument();
+  const list = await dialog.findByRole("list", { name: "实验题目" });
+  const rows = list.querySelectorAll<HTMLElement>(":scope > li");
+  expect(rows).toHaveLength(3);
+  expect(within(rows[0]!).getByText("栈按什么顺序出栈？")).toBeVisible();
+  expect(within(rows[0]!).getByText("后进先出")).toBeVisible();
+  expect(within(rows[1]!).getByText("输出数组的最大值。")).toBeVisible();
+  expect(within(rows[1]!).getByText("使用标准输入输出。")).toBeVisible();
+  expect(within(rows[1]!).getByText("2 4 8")).toBeVisible();
+  expect(within(rows[1]!).getByText("8")).toBeVisible();
+  fireEvent.click(within(rows[0]!).getByRole("button", { name: "AI 解析" }));
+  expect(await within(rows[0]!).findByText("选项分析")).toBeInTheDocument();
+  fireEvent.click(within(rows[1]!).getByRole("button", { name: "AI 解析" }));
+  expect(await within(rows[1]!).findByText("边界条件分析")).toBeInTheDocument();
+  expect(assessmentApi.explainAnswer).toHaveBeenNthCalledWith(1, "closed", "choice");
+  expect(assessmentApi.explainAnswer).toHaveBeenNthCalledWith(2, "closed", "code");
+  expect(within(rows[2]!).getByRole("button", { name: "AI 解析" })).toBeDisabled();
+  expect(within(rows[2]!).getByText("成绩发布后可用。")).toBeInTheDocument();
+  expect(screen.queryByText("任务详情页面")).not.toBeInTheDocument();
+
+  fireEvent.click(dialog.getByRole("button", { name: "返回实验列表" }));
+  expect(screen.getByRole("dialog", { name: "全部实验" })).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(opener).toHaveFocus();
+
+  fireEvent.click(opener);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /未截止实验/ }));
+  expect(await screen.findByText("轻量答题页面")).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 it("待办包含接口后续页的任务且不显示学习概览", async () => {

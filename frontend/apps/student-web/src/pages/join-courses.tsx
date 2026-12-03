@@ -5,7 +5,7 @@ import { studentApi, type Course } from "@edu/api-client";
 import { ApiError } from "@edu/auth-client";
 import { keys } from "@edu/query-keys";
 import { useToast } from "@edu/ui";
-import { Breadcrumbs, Button, EmptyState, Modal, PageHeader, Panel,  RequestStateView } from "@edu/ui";
+import { Button, EmptyState, Modal, PageHeader, Panel, RequestStateView } from "@edu/ui";
 import { formatDate } from "@/lib/task-format";
 import { EnrollmentExit } from "@/components/enrollment-exit";
 
@@ -98,7 +98,6 @@ export function JoinCourses() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: "学生门户" }]} current="加入课程" />
       <PageHeader title="加入课程" />
 
       <div className="join-course-tabs" role="tablist" aria-label="课程列表">

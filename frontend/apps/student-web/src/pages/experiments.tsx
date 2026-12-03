@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { keys } from "@edu/query-keys";
-import { Breadcrumbs, DataTable, FilterBar,  PageHeader, Panel, RequestStateView, StatusBadge } from "@edu/ui";
+import { DataTable, FilterBar, PageHeader, Panel, RequestStateView, StatusBadge } from "@edu/ui";
 import { formatDateTime, studentTaskAccess, studentTaskStatus, taskStatusTone } from "@/lib/task-format";
 import { listStudentTasks } from "@/lib/student-tasks";
 
@@ -42,7 +42,6 @@ export function Experiments() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: "学生门户" }]} current="我的实验" />
       <PageHeader title="我的实验" />
       <Panel>
         <FilterBar

@@ -42,6 +42,8 @@ function show() {
 it("纯选择题无需运行环境即可编辑并预检", async () => {
   show();
   expect(await screen.findByText("题目编辑")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "实验设计" })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "面包屑" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "执行预检" }));
   await waitFor(() => expect(teachingApi.precheck).toHaveBeenCalledWith("course", "v1", "5"));
   expect(screen.queryByText(/execution_spec/)).not.toBeInTheDocument();

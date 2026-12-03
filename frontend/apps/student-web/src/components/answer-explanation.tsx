@@ -1,17 +1,33 @@
+import { useId, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { assessmentApi } from "@edu/api-client";
 
-export function AnswerExplanation({ taskId, questionId }: { taskId: string; questionId: string }) {
+export function AnswerExplanation({ taskId, questionId, heading, unavailable, children }: {
+  taskId: string; questionId: string; heading?: ReactNode; unavailable?: string; children?: ReactNode;
+}) {
   const explanation = useMutation({ mutationFn: () => assessmentApi.explainAnswer(taskId, questionId) });
+  const [collapsed, setCollapsed] = useState(false);
+  const resultId = useId();
   const status = (explanation.error as { status?: number } | null)?.status;
-  return <section className="assessment-ai-explanation" aria-label="本题 AI 解析">
-    {!explanation.data && <button className="btn sm" type="button" disabled={explanation.isPending}
-      onClick={() => explanation.mutate()}>
-      {explanation.isPending ? "正在生成…" : explanation.isError ? "重试 AI 解析" : "AI 解析"}
-    </button>}
+  const action = (heading || !explanation.data) && <button className="btn sm" type="button"
+    disabled={Boolean(unavailable) || explanation.isPending}
+    aria-controls={heading && explanation.data ? resultId : undefined}
+    aria-expanded={heading && explanation.data ? !collapsed : undefined}
+    onClick={() => {
+      if (explanation.data) setCollapsed(!collapsed);
+      else explanation.mutate();
+    }}>
+    {explanation.isPending ? "正在生成…" : explanation.isError ? "重试 AI 解析"
+      : explanation.data ? (collapsed ? "AI 解析" : "收起解析") : "AI 解析"}
+  </button>;
+  return <section className={heading ? "experiment-question-answer" : "assessment-ai-explanation"} aria-label="本题 AI 解析">
+    {heading ? <div className="experiment-dialog-row">{heading}{action}</div> : action}
+    {children}
+    {unavailable && <p className="subtle">{unavailable}</p>}
     {explanation.isPending && <p role="status">正在根据本次作答生成解析…</p>}
     {explanation.isError && <p role="alert">{status === 429 ? "请求过于频繁，请稍后再试。" : "AI 解析暂时无法生成，请重试。"}</p>}
-    {explanation.data && <div role="status" className="assessment-guidance-text">
+    {explanation.data && <div id={resultId} hidden={collapsed} role="status"
+      className={heading ? "assessment-ai-explanation assessment-guidance-text" : "assessment-guidance-text"}>
       <h3>AI 解析</h3>
       <p>{explanation.data.reason}</p>
       <p><strong>下一步</strong> {explanation.data.next_step}</p>

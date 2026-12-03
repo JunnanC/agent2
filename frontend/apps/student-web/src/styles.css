@@ -12,8 +12,7 @@
 .course-update-entry > span:first-child{min-width:0;display:grid;gap:4px}
 .course-update-entry strong{overflow-wrap:anywhere}
 .course-update-entry small{color:var(--muted)}
-.course-update-entry:hover{background:var(--surface-soft)}
-.course-update-entry:hover strong{text-decoration:underline;text-underline-offset:3px}
+.course-update-entry:hover{background:var(--surface-soft);text-decoration:none}
 .student-portal .course-card-body{justify-items:start;align-content:start;text-align:left;padding:24px;gap:12px}
 .student-portal .course-card-body h3{font-size:20px;font-weight:500}
 .student-portal .course-card-body p{font-size:13px;line-height:1.6}
@@ -120,15 +119,23 @@
 
 
 .asset-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-inline-start: 12px; }
-@media (min-width: 901px) {
-  .course-learning-shell { height: calc(100dvh - 140px); min-height: 360px; align-items: stretch; }
-  .course-learning-shell .course-chapter-nav { position: static; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-  .course-learning-main { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-inline-end: 8px; }
+.course-learning-main { min-width: 0; }
+.course-learning-main > .btn { justify-self: start; }
+.course-learning-main, .course-learning-main [id^="course-"] { scroll-margin-top: calc(var(--topbar-h) + 16px); }
+.course-overview-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-block: 16px 12px; }
+.student-portal .course-overview-heading h1 { margin: 0; font-size: 22px; min-width: 0; overflow-wrap: anywhere; }
+.course-overview-heading a { font-size: 13px; }
+.course-overview-facts { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 12px 0 0; }
+.course-overview-facts dt { color: var(--muted); font-size: 12px; }
+.course-overview-facts dd { margin: 4px 0 0; }
+.course-overview-description { margin-top: 12px; }
+@media (width > 1050px) and (height > 520px) {
+  .course-learning-shell .course-chapter-nav { display: flex; flex-direction: column; overflow: visible; }
+  .course-chapter-nav > :not(.course-chapter-list) { flex-shrink: 0; }
+  .course-chapter-list { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--control) transparent; padding: 3px; }
 }
-@media (max-width: 900px) {
-  .course-learning-shell { height: auto; }
+@media (max-height: 520px) {
   .course-learning-shell .course-chapter-nav { position: static; max-height: none; overflow: visible; }
-  .course-learning-main { overflow: visible; min-width: 0; }
 }
 
 /* Student portal tokens follow the approved teacher agenda. */
@@ -166,7 +173,8 @@
 .student-portal h1, .student-portal h2, .student-portal .brand-name { font-family: var(--display); }
 .student-portal h1 { font-size: 36px; line-height: 1.22; font-weight: 600; }
 .student-portal .topbar {
-  position: relative;
+  position: sticky;
+  top: 0;
   padding-inline: max(var(--content-pad), calc((100% - 1176px) / 2));
   background: var(--paper);
 }
@@ -180,12 +188,12 @@
 .student-portal .btn, .student-portal .field { border-color: var(--control); }
 .student-portal .btn.primary { border-color: var(--teal); }
 .student-portal .btn.primary:hover:enabled, .student-portal a.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.student-portal .crumb { padding: 6px 0; }
-.student-back { display: inline-flex; align-items: center; gap: 4px; margin-top: 20px; color: var(--muted); }
 .student-overview-heading, .agenda-heading, .agenda-section-title, .agenda-folio-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .student-overview-heading, .agenda-heading { padding: 32px 0 26px; }
+.student-portal .courses-heading { align-items: center; padding-block: 16px; }
+.student-portal .courses-heading h1 { margin: 0; font-size: 22px; }
 .agenda-heading > div, .agenda-week-step, .agenda-switch, .agenda-pager { display: inline-flex; align-items: center; gap: 8px; }
 .agenda-heading select, .agenda-week-step, .agenda-switch {
   border: 1px solid var(--control); border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit;
@@ -216,6 +224,7 @@
 .agenda-classes { grid-area: 2 / 1; padding: 24px 22px 22px; border-radius: 0 0 0 5px; }
 .agenda-classes .agenda-section-title { margin-bottom: 9px; padding-top: 19px; border-top: 1px solid #cfc2b1; }
 .agenda-index-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 0; min-height: 65px; color: var(--ink); }
+.agenda-index-row:hover strong { color: var(--teal); }
 .agenda-index-row + .agenda-index-row { border-top: 1px solid #d9cebf; }
 .agenda-index-row > span, .agenda-period, .agenda-lesson-copy, .agenda-folio-head time span { display: grid; gap: 4px; min-width: 0; }
 .agenda-index-row strong, .agenda-lesson-copy strong { overflow-wrap: anywhere; }
@@ -262,6 +271,7 @@ a.student-week-slot:hover { background: var(--course-hover); color: var(--course
 .agenda-lessons li + li { border-top: 1px solid var(--line); }
 .agenda-lesson { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 18px; background: #f7f1e8; color: var(--ink); }
 a.agenda-lesson:hover { background: #f1e7db; }
+a:is(.agenda-index-row, .agenda-lesson, .student-week-slot):hover { text-decoration: none; }
 .agenda-period strong { font: 400 24px/1.15 var(--display); }
 .agenda-lesson-copy { padding: 2px 0 2px 19px; border-left: 2px solid #b58c85; }
 .agenda-lesson-copy strong { font: 600 23px/1.25 var(--display); }
@@ -275,7 +285,7 @@ a.agenda-lesson:hover { background: #f1e7db; }
 .student-portal .agenda-metrics { margin-top: 16px; }
 .student-course-nav { display: grid; gap: 4px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .student-course-nav > a { padding: 8px 12px; border-radius: 4px; color: var(--ink); }
-.student-course-nav > a:hover, .student-course-nav > a[aria-current] { color: var(--teal); background: var(--teal-soft); }
+.student-course-nav > a:hover, .student-course-nav > a[aria-current] { color: var(--teal); background: var(--teal-soft); text-decoration: none; }
 @media (max-width: 1050px) {
   .student-course-nav { display: flex; flex-wrap: wrap; gap: 5px; }
 }

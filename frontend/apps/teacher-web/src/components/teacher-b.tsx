@@ -34,8 +34,8 @@ export function TeacherScrollFrame({ label, children }: { label: string; childre
   return <div className="scroll-frame" role="region" tabIndex={0} aria-label={label}>{children}</div>;
 }
 
-export function TeacherDialog({ title, onClose, children, actions, busy = false }: {
-  title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; busy?: boolean;
+export function TeacherDialog({ title, onClose, children, actions, busy = false, wide = false }: {
+  title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; busy?: boolean; wide?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -50,8 +50,16 @@ export function TeacherDialog({ title, onClose, children, actions, busy = false 
   }, []);
   // The native dialog handles keyboard focus and Escape. The pointer handler closes its backdrop.
   /* eslint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */
-  return <dialog ref={dialog} aria-labelledby={id}
-    onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
+  return <dialog ref={dialog} aria-labelledby={id} className={wide ? "teacher-dialog-wide" : undefined}
+    onKeyDown={(event) => {
+      // Keep a nested shared modal's Escape from also cancelling the native dialog.
+      if (event.key === "Escape" && event.currentTarget.querySelector('[aria-modal="true"]')) event.preventDefault();
+    }}
+    onCancel={(event) => {
+      if (event.target !== event.currentTarget) return;
+      event.preventDefault();
+      if (!busy && !event.currentTarget.querySelector('[aria-modal="true"]')) onClose();
+    }}
     onClick={(event) => { if (event.target === event.currentTarget) {
       const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
       if (!busy && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)) onClose();

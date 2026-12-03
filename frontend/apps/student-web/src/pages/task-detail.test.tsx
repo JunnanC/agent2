@@ -24,13 +24,18 @@ beforeEach(() => {
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task-1"]}>
-    <Routes><Route path="/experiments/:taskId" element={<TaskDetail />} /></Routes>
+    <Routes><Route path="/experiments/:taskId" element={<TaskDetail />} /><Route path="/experiments" element={<h1>我的实验</h1>} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
 }
 it("提供轻量答题入口", async () => {
   show();
   expect(await screen.findByRole("link", { name: "进入实验答题" })).toHaveAttribute("href", "/experiments/task-1/assessment");
   expect(screen.queryByRole("button", { name: /启动|进入实验工作台|查看 AI 解析/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: fixture.title, level: 1 })).toBeVisible();
+  expect(screen.queryByText("学生门户")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "返回教学班" })).toHaveAttribute("href", "/courses/course-1");
+  fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
+  expect(await screen.findByRole("heading", { name: "我的实验" })).toBeVisible();
 });
 it("截止后在实验详情显示只读题目，并在对应题目生成解析", async () => {
   vi.mocked(taskApi.detail).mockResolvedValue({ ...fixture, status: "COMPLETED",

@@ -57,10 +57,11 @@ interface JournalProps {
   date: string;
   onSelect: (date: string) => void;
   items: CalendarItem[];
+  onOpenExperiments: () => void;
   children: ReactNode;
 }
 
-export function StudentJournal({ schedule, date, onSelect, items, children }: JournalProps) {
+export function StudentJournal({ schedule, date, onSelect, items, onOpenExperiments, children }: JournalProps) {
   const [weekView, setWeekView] = useState(false);
   const { timetable, selectTerm } = schedule;
   const selected = new Date(`${date}T12:00:00`);
@@ -116,7 +117,8 @@ export function StudentJournal({ schedule, date, onSelect, items, children }: Jo
             : <ul className="agenda-lessons">{slots.map(slot => <li key={scheduleKey(slot)}><Lesson slot={slot} week={false} /></li>)}</ul>}
         </RequestStateView>
         <section className="agenda-tasks">
-          <div className="agenda-section-title"><h2>待完成任务</h2><Link to="/experiments">全部实验</Link></div>
+          <div className="agenda-section-title"><h2>待完成任务</h2><button className="btn sm" type="button"
+            aria-haspopup="dialog" onClick={onOpenExperiments}>全部实验</button></div>
           {children}
         </section>
       </div>

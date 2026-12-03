@@ -10,7 +10,7 @@ import { Enrollments } from "./enrollments";
 
 const writeText = vi.fn(async () => {});
 vi.mock("@edu/api-client", () => ({ teachingApi: {
-  enrollments: vi.fn(async () => ({ rows: [] })), course: vi.fn(async () => ({ title: "课程" })),
+  enrollments: vi.fn(async () => ({ rows: [] })), course: vi.fn(async () => ({ title: "课程", summary: "课程详细说明" })),
   publications: vi.fn(async () => ({ rows: [], total: 0 })),
   invitations: vi.fn(async () => ({ rows: [{ public_id: "old", code: "abc***", status: "ACTIVE" }] })),
   createInvitation: vi.fn(async () => ({ public_id: "new", code: "plain-code-123" })),
@@ -25,6 +25,16 @@ function renderEnrollments() {
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   return client;
 }
+
+it("keeps the course description collapsed until requested", async () => {
+  const client = renderEnrollments();
+  const summary = await screen.findByText("课程简介", { selector: "summary" });
+  const description = screen.getByText("课程详细说明");
+  expect(description).not.toBeVisible();
+  fireEvent.click(summary);
+  expect(description).toBeVisible();
+  client.clear();
+});
 
 it("opens invitation management and copies a new code when the old code is masked", async () => {
   const client = renderEnrollments();

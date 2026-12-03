@@ -8,7 +8,11 @@ import { Button, Panel, RequestStateView, EmptyState, useToast } from "@edu/ui";
 import { CourseMaterials } from "@/components/course-materials";
 import { CourseInvitationActions } from "@/components/course-invitation";
 import { ClassExperiments, type ExperimentRow } from "@/components/class-experiments";
-import { TeacherIcon, type TeacherIconName } from "@/components/teacher-b";
+import { TeacherDialog, TeacherIcon, type TeacherIconName } from "@/components/teacher-b";
+import { Students } from "@/pages/students";
+import { Publishing } from "@/pages/publishing";
+import { Templates } from "@/pages/templates";
+import { Courses } from "@/pages/courses";
 import { PUBLICATION_STATUS_LABEL } from "@/lib/format";
 import { copyText } from "@/lib/clipboard";
 import { isReportPublication, reviewLink, schoolDateTime, useAgendaPublications, usePublicationReports } from "@/lib/teaching-agenda";
@@ -18,6 +22,11 @@ const courseTabs: Array<{ suffix: string; label: string; icon: TeacherIconName }
   { suffix: "/enrollments", label: "学生名单", icon: "users" },
   { suffix: "/analytics", label: "成绩分析", icon: "chart" },
 ];
+
+const courseTools = [
+  { label: "实验进度", icon: "chart", View: Students }, { label: "实验发布", icon: "flask", View: Publishing },
+  { label: "实验模板", icon: "terminal", View: Templates }, { label: "管理教学班", icon: "users", View: Courses },
+] as const;
 
 function CourseCode({ courseId }: { courseId: string }) {
   const toast = useToast();
@@ -35,18 +44,25 @@ function CourseCode({ courseId }: { courseId: string }) {
 
 export function CourseLayout({ children, home = "/" }: { children: ReactNode; home?: string }) {
   const { courseId = "" } = useParams();
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
+  const [tool, setTool] = useState<{ entry: typeof courseTools[number]; location: string } | null>(null);
+  const currentTool = tool?.location === key ? tool.entry : undefined;
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
   const publications = useAgendaPublications(courseId);
   const base = `/courses/${courseId}`;
   const active = pathname === base + "/enrollments" ? "/enrollments" :
     pathname === base + "/analytics" ? "/analytics" : "";
   return <>
-    <header className="page-heading">
+    <header className="page-heading course-overview-heading">
       <div><Link className="back" to={home}><TeacherIcon name="left" />返回教师工作台</Link>
         <h1>{course.data?.title ?? "课程教学空间"}</h1>
-        <p className="meta">{course.data?.term_name && <span>{course.data.term_name}</span>}
-          <span>{course.data?.active_enrollment_count ?? "—"} 名学生</span><span>{publications.data?.length ?? "—"} 个实验</span></p>
+        <p className="meta">{course.data?.term_name && <span>{course.data.term_name === "Legacy Current Term" ? "当前学期" : course.data.term_name}</span>}
+          {course.data && <span>{course.data.active_enrollment_count} 名学生</span>}
+          {publications.data && <span>{publications.data.length} 个实验</span>}</p>
+        {course.data?.summary && <details className="course-overview-summary" key={courseId}>
+          <summary>课程简介</summary>
+          <p>{course.data.summary}</p>
+        </details>}
       </div>
       {course.isSuccess && <CourseCode key={courseId} courseId={courseId} />}
     </header>
@@ -60,14 +76,13 @@ export function CourseLayout({ children, home = "/" }: { children: ReactNode; ho
         </details>}
         {course.isSuccess && <details className="course-tools">
           <summary>教学班管理</summary>
-          <div className="actions"><Link className="btn" to={base + "/students"}>实验进度</Link>
-            <Link className="btn" to={base + "/publishing"}>实验发布</Link>
-            <Link className="btn" to={base + "/templates"}>实验模板</Link>
-            <Link className="btn" to="/courses">管理教学班</Link></div>
+          <div className="actions">{courseTools.map((entry) => <button key={entry.label} type="button" className="btn"
+            aria-haspopup="dialog" onClick={() => setTool({ entry, location: key })}><TeacherIcon name={entry.icon} />{entry.label}</button>)}</div>
           <CourseResources courseId={courseId} />
         </details>}
       </div>
     </div>
+    {currentTool && <TeacherDialog wide title={currentTool.label} onClose={() => setTool(null)}><currentTool.View /></TeacherDialog>}
   </>;
 }
 

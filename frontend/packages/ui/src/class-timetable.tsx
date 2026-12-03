@@ -23,7 +23,7 @@ export function ClassTimetable({ data, loading, error, retry, onTermChange, clas
   onTermChange: (term: string) => void;
   classLink: (id: string, title: string) => ReactNode;
 }) {
-  return <Panel className="section" title={<h2>{title}</h2>} actions={data && <label>学期{" "}
+  return <Panel className="section class-timetable" title={<h2>{title}</h2>} actions={data && <label>学期{" "}
     <select className="field" value={data.term.public_id} onChange={(event) => onTermChange(event.target.value)}>
       {data.terms.map((term) => <option key={term.public_id} value={term.public_id}>{term.name}</option>)}
     </select>

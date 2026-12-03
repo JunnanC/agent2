@@ -1,6 +1,6 @@
 export { AppShell, AppShellRoot } from "./navigation";
 export type { AppShellProps, NavItem, NavEntry, NavGroupEntry, AvatarMenuItem } from "./navigation";
-export { Breadcrumbs, PageHeader, Panel, StatusBadge, Metric, ProgressBar } from "./primitives";
+export { PageHeader, Panel, StatusBadge, Metric, ProgressBar } from "./primitives";
 export { Button, IconButton } from "./controls";
 export type { ButtonProps, IconButtonProps } from "./controls";
 export { Icon } from "./icons";

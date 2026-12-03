@@ -40,28 +40,24 @@ function show(path = "/courses/course-1") {
   </MemoryRouter></ToastProvider></QueryClientProvider>);
 }
 
-it("右侧滚动到章节时同步左侧高亮，向上滚动时也恢复对应章节", async () => {
+it("课程总览只在左侧列出章节，从目录打开后在右侧显示正文", async () => {
   vi.mocked(studentApi.courseDetail).mockResolvedValue(course);
   vi.mocked(studentApi.courseChapters).mockResolvedValue({ ...empty, total: 3, rows:
-    [1, 2, 3].map((index) => ({ public_id: `chapter-${index}`, course_id: "course-1", title: `第${index}章`, description: null, sort_order: index, status: "PUBLISHED", row_version: "1" })) });
-  let scroll = 0;
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    const index = Number(this.id.match(/^course-chapter-chapter-(\d)$/)?.[1]);
-    return { top: index ? 200 + (index - 1) * 400 - scroll : 0, bottom: 0, left: 0, right: 0,
-      width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) };
-  });
+    [1, 2, 3].map((index) => ({ public_id: `chapter-${index}`, course_id: "course-1", title: `第${index}章`, content: `第${index}章正文`, description: null, sort_order: index, status: "PUBLISHED", row_version: "1" })) });
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
   show();
-  const first = await screen.findByRole("button", { name: /第1章/ });
-  await waitFor(() => expect(first).toHaveAttribute("aria-current", "location"));
-  scroll = 610;
-  fireEvent.scroll(window);
-  await waitFor(() => expect(screen.getByRole("button", { name: /第2章/ })).toHaveAttribute("aria-current", "location"));
-  scroll = 1010;
-  fireEvent.scroll(window);
-  await waitFor(() => expect(screen.getByRole("button", { name: /第3章/ })).toHaveAttribute("aria-current", "location"));
-  scroll = 210;
-  fireEvent.scroll(window);
-  await waitFor(() => expect(first).toHaveAttribute("aria-current", "location"));
+  const sidebar = within(await screen.findByRole("complementary"));
+  const second = await sidebar.findByRole("button", { name: /第2章/ });
+  expect(sidebar.getAllByRole("button", { name: /第\d章/ })).toHaveLength(3);
+  expect(second).not.toHaveAttribute("aria-current");
+  const overview = within(screen.getByRole("region", { name: "课程内容" }));
+  expect(overview.queryByRole("heading", { name: /第\d章/ })).not.toBeInTheDocument();
+  expect(overview.queryByRole("link", { name: /进入章节/ })).not.toBeInTheDocument();
+  fireEvent.click(second);
+  const chapter = within(await screen.findByRole("region", { name: "课程内容" }));
+  expect(await chapter.findByRole("heading", { name: "第2章" })).toBeVisible();
+  expect(chapter.getByText("第2章正文")).toBeVisible();
+  expect(screen.getByRole("button", { name: /第2章/ })).toHaveAttribute("aria-current", "location");
 });
 
 it("三个章节后追加第四项问答入口，问答独立展示并能进入章节独立页", async () => {
@@ -75,13 +71,18 @@ it("三个章节后追加第四项问答入口，问答独立展示并能进入�
   expect(screen.queryByRole("heading", { name: /课程问答内容/ })).not.toBeInTheDocument();
   fireEvent.click(entry);
   expect(await screen.findByRole("heading", { name: "课程问答内容 course-1" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1, name: `${course.title} · 课程问答` })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "面包屑" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: /4.*课程问答/ })).toHaveAttribute("aria-current", "page");
   expect(screen.queryByRole("heading", { name: "课程日历" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /第3章/ }));
-  expect(await screen.findByRole("heading", { name: "第3章" })).toBeInTheDocument();
+  const chapter = await screen.findByRole("heading", { name: "第3章" });
+  expect(screen.getByRole("button", { name: /第3章/ })).toHaveAttribute("aria-current", "location");
+  expect(screen.getByRole("heading", { level: 1, name: course.title })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "面包屑" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "课程日历" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "第1章" })).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "返回课程介绍" })).toHaveAttribute("href", "/courses/course-1");
+  expect(within(chapter.closest(".panel")!).getByRole("link", { name: "返回课程介绍" })).toHaveAttribute("href", "/courses/course-1");
 });
 
 it.each(["auto", "visible"])("切换章节时回到新章节的开头（overflow-y: %s）", async (overflowY) => {
@@ -120,7 +121,14 @@ it("零章节时问答可直接返回课程介绍，进入问答不加载日历"
   fireEvent.click(back);
   expect(await screen.findByRole("heading", { name: "课程介绍" })).toBeInTheDocument();
   expect(screen.getByText("课程摘要")).toBeInTheDocument();
-  expect(screen.getByText("程序设计")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: course.title, level: 1 })).toBeVisible();
+  expect(screen.getByRole("link", { name: "我的课程" })).toHaveAttribute("href", "/courses");
+  expect(screen.queryByText("课程空间")).not.toBeInTheDocument();
+  expect(screen.getByText("程序设计")).not.toBeVisible();
+  fireEvent.click(screen.getByText("完整课程说明"));
+  expect(screen.getByText("程序设计")).toBeVisible();
+  const content = screen.getByRole("region", { name: "课程内容" });
+  expect(content.querySelector("#course-info")?.nextElementSibling).toHaveAttribute("id", "course-tasks");
   expect(screen.queryByRole("heading", { name: "课程问答内容 course-1" })).not.toBeInTheDocument();
 });
 
@@ -161,23 +169,6 @@ it("课程详情中确认退出后返回课程列表", async () => {
   expect(await screen.findByText("我的课程列表")).toBeInTheDocument();
   expect(studentApi.dropEnrollment).toHaveBeenCalledWith("en-1", { reason: "选课调整" }, "4");
 });
-
-it("在自然页面滚动时使用视口追踪活动章节", async () => {
-  vi.mocked(studentApi.courseDetail).mockResolvedValue(course);
-  vi.mocked(studentApi.courseChapters).mockResolvedValue({ ...empty, total: 3, rows:
-    [1, 2, 3].map((index) => ({ public_id: `chapter-${index}`, course_id: "course-1", title: `第${index}章`, description: null, sort_order: index, status: "PUBLISHED", row_version: "1" })) });
-  show();
-  await screen.findByRole("heading", { name: "第2章" });
-  const content = screen.getByRole("region", { name: "课程内容" });
-  content.style.overflowY = "visible";
-  vi.spyOn(content, "getBoundingClientRect").mockReturnValue({ top: -1500 } as DOMRect);
-  for (const [index, top] of [[1, -1200], [2, -20], [3, 700]]) {
-    vi.spyOn(document.getElementById(`course-chapter-chapter-${index}`)!, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
-  }
-  fireEvent.scroll(window);
-  await waitFor(() => expect(screen.getByRole("button", { name: /第2章/ })).toHaveAttribute("aria-current", "location"));
-});
-
 
 it("点击公告读取完整 Markdown 正文，关闭后可以查看日历事件详情", async () => {
   vi.mocked(studentApi.courseDetail).mockResolvedValue(course);

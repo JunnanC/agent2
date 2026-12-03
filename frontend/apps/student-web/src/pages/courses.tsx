@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { studentApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Breadcrumbs, Button, EmptyState, Panel, RequestStateView, StatusBadge } from "@edu/ui";
+import { Button, EmptyState, Panel, RequestStateView, StatusBadge } from "@edu/ui";
 import { formatDate } from "@/lib/task-format";
 import { StudentTimetable } from "@/components/student-timetable";
 import { LearningHistory } from "@/components/learning-history";
@@ -23,9 +23,8 @@ export function Courses() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: "学生门户" }]} current="我的课程" />
-      <header className="student-overview-heading">
-        <div><h1>我的课程</h1></div>
+      <header className="student-overview-heading courses-heading">
+        <h1>我的课程</h1>
         <Link className="btn primary" to="/courses/join">加入课程</Link>
       </header>
       <div className="courses-browser">

@@ -74,21 +74,6 @@ small { color: var(--muted); font-size: 12px; }
 .markdown-body img { max-width: 100%; height: auto; }
 :focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-input); }
 
-.crumb {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 10px 0 0 var(--content-pad);
-  margin-bottom: 18px;
-  max-width: var(--content-max);
-  width: 100%;
-  margin-left: auto;
-  margin-right: auto;
-  box-sizing: border-box;
-}
-.crumb b { color: var(--ink); font-weight: 600; }
-.crumb-link { color: var(--muted); cursor: pointer; }
-.crumb-link:hover { color: var(--teal); text-decoration: none; }
-
 /* ═══ Topbar ═══ */
 .topbar {
   height: var(--topbar-h);
@@ -341,7 +326,7 @@ small { color: var(--muted); font-size: 12px; }
   min-height: var(--control-h); white-space: nowrap;
   transition: background .25s ease-out, border-color .25s ease-out, transform .25s ease-out;
 }
-.btn:hover { background: var(--surface-soft); }
+.btn:hover { background: var(--surface-soft); text-decoration: none; }
 .btn:active { transform: translateY(1px); }
 .btn[disabled] { opacity: .55; cursor: not-allowed; }
 .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
@@ -393,6 +378,7 @@ textarea.field { resize: vertical; min-height: 88px; }
   transition: background .25s ease-out;
 }
 .item:hover { background: var(--surface-soft); }
+.class-timetable .item a:hover { color: var(--accent-hover, var(--ink)); text-decoration: none; }
 .item:last-child { border-bottom: 0; }
 .item strong { font-size: 13.5px; display: block; }
 .item small { display: block; margin-top: 2px; }
@@ -554,7 +540,6 @@ textarea.field { resize: vertical; min-height: 88px; }
 .course-chapter-row.active { background: var(--teal-soft); }
 .course-chapter-row.active strong { color: var(--teal); }
 .course-chapter-description { margin: 0; color: var(--muted); white-space: pre-wrap; }
-.course-learning-main > .panel[id^="course-chapter-"] { scroll-margin-top: calc(var(--topbar-h) + 24px); }
 .course-learning-main { display: grid; gap: var(--panel-gap); }
 .course-learning-stats { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 9px; }
 .course-learning-stats strong { color: var(--ink); margin-right: 3px; }

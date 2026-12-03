@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { assessmentApi, taskApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Button, ErrorState, Modal, Panel, RequestStateView, StatusBadge, useToast } from "@edu/ui";
+import { Button, ErrorState, Modal, PageHeader, Panel, RequestStateView, StatusBadge, useToast } from "@edu/ui";
 import { formatDateTime, studentTaskAccess, studentTaskStatus, taskStatusTone } from "@/lib/task-format";
 import { AssessmentReview } from "@/components/assessment-review";
 import { CourseAgent } from "@/components/course-agent";
@@ -36,11 +36,11 @@ export function TaskDetail() {
   const action = studentTaskAccess(current);
   const canExtend = !review && current.allowed_actions.some(action => ["extension", "request_extension"].includes(action));
   return <>
-    <div className="crumb"><Link className="crumb-link" to="/">学生门户</Link> / <Link className="crumb-link" to="/experiments">实验任务</Link> / <b>{current.title}</b></div>
-    <div className="page-actions"><h1>{current.title}</h1>
+    <PageHeader title={current.title} actions={<>
+      <Link className="btn" to="/experiments">返回实验列表</Link>
       {current.course_id && <Link className="btn" to={`/courses/${current.course_id}`}>返回教学班</Link>}
       {!review && action.href.endsWith("/assessment") && <Link className="btn primary" to={action.href}>{action.label}</Link>}
-    </div>
+    </>} />
     <Panel>
       <StatusBadge tone={taskStatusTone(current.status)}>{review ? "已截止" : studentTaskStatus(current)}</StatusBadge>
       <p>开放 {formatDateTime(current.window_start)} · 截止 {formatDateTime(current.effective_deadline)}</p>

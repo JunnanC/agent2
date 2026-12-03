@@ -7,6 +7,7 @@ import { Button, RequestStateView, StatusBadge } from "@edu/ui";
 import type { CalendarItem } from "@edu/ui";
 import { isTaskActionable, studentTaskHref, studentTaskStatus, taskStatusTone, formatDate } from "@/lib/task-format";
 import { StudentJournal } from "@/components/student-journal";
+import { ExperimentReviewDialog } from "@/components/experiment-review-dialog";
 import { listStudentTasks } from "@/lib/student-tasks";
 import { useStudentTimetable } from "@/lib/use-student-timetable";
 
@@ -16,6 +17,7 @@ const FOCUSED_TASKS_PAGE_SIZE = 3;
 export function Home() {
   const navigate = useNavigate();
   const schedule = useStudentTimetable();
+  const [showExperiments, setShowExperiments] = useState(false);
   const [selection, setSelection] = useState<{ term?: string; date: string | null; page: number }>({ term: schedule.term, date: null, page: 1 });
   const currentSelection = selection.term === schedule.term ? selection : { term: schedule.term, date: null, page: 1 };
   if (currentSelection !== selection) setSelection(currentSelection);
@@ -90,7 +92,8 @@ export function Home() {
 
   return (
     <>
-      <StudentJournal schedule={schedule} date={selectedDate} items={calendarItems} onSelect={selectDate}>
+      <StudentJournal schedule={schedule} date={selectedDate} items={calendarItems} onSelect={selectDate}
+        onOpenExperiments={() => setShowExperiments(true)}>
         <RequestStateView loading={tasksQuery.isLoading || schedule.timetable.isPending} error={tasksQuery.error || schedule.timetable.error}
           onRetry={() => { void tasksQuery.refetch(); void schedule.timetable.refetch(); }}
           empty={!focusedItems.length}
@@ -115,6 +118,8 @@ export function Home() {
           </div>
         </RequestStateView>
       </StudentJournal>
+      {showExperiments && <ExperimentReviewDialog tasks={tasks} loading={tasksQuery.isLoading}
+        error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} onClose={() => setShowExperiments(false)} />}
     </>
   );
 }

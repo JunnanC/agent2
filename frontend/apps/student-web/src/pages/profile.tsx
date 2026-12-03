@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { meApi } from "@edu/api-client";
-import { Breadcrumbs, Button, PageHeader, Panel,  useToast } from "@edu/ui";
+import { Button, PageHeader, Panel, useToast } from "@edu/ui";
 import { useSession } from "@/app/session";
 import { NotificationPreferencesPanel } from "@/components/notification-preferences";
 
@@ -29,7 +29,6 @@ export function Profile() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: "学生门户" }]} current="个人设置" />
       <PageHeader title="个人设置" />
       <div className="grid equal">
         <Panel title={<h2>个人资料</h2>}>

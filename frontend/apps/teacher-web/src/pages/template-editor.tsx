@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { teachingApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Breadcrumbs, Panel, RequestStateView, useToast } from "@edu/ui";
+import { Panel, RequestStateView, useToast } from "@edu/ui";
 import { AssessmentQuestions } from "@/components/assessment-questions";
 import {
   PRECHECK_STATUS_LABEL,
@@ -75,7 +75,6 @@ export function TemplateEditor() {
   }
   const locked = !version || version.status === "PUBLISHED" || version.status === "PRECHECKING" || busy;
   return <>
-    <Breadcrumbs items={[{ label: "教师门户" }, { label: "实验模板" }]} current="编辑实验" />
     <div className="tab-head"><h2>实验设计</h2></div>
     <Panel>
       <h2>实验题目与发布版本</h2>
