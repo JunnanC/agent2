@@ -36,9 +36,8 @@ html:has(.teacher-b) { scrollbar-gutter: auto; }
   .teacher-b .brand-mark { display: grid; place-items: center; color: var(--accent); width: 26px; height: 30px; }
   .teacher-b .brand-mark .icon { width: 25px; height: 25px; }
   .teacher-b .top-end { gap: 17px; }
-  .teacher-b .top button { background: transparent; color: var(--muted); border: 0; }
-  .teacher-b .bell { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 6px; }
-  .teacher-b .top button:hover { background: var(--accent-soft); }
+  .teacher-b .top button:where(:not(.ui-notification-bell)) { background: transparent; color: var(--muted); border: 0; }
+  .teacher-b .top button:where(:not(.ui-notification-bell)):hover { background: var(--accent-soft); }
   .teacher-b .profile { gap: 9px; font-size: 13px; white-space: nowrap; }
   .teacher-b .avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #53483b; background: #eee9de; font-size: inherit; font-weight: 700; }
   .teacher-b .icon { width: 18px; height: 18px; flex: none; vertical-align: middle; }
@@ -175,8 +174,8 @@ html:has(.teacher-b) { scrollbar-gutter: auto; }
     .teacher-b .class-code { align-self: start; min-height: 44px; }
     .teacher-b .class-code .text-button { min-height: 34px; }
     .teacher-b .btn, .teacher-b select { min-height: 44px; }
-    .teacher-b .btn.square, .teacher-b .bell, .teacher-b .week .jump-week { min-height: 44px; }
-    .teacher-b .btn.square, .teacher-b .bell { width: 44px; }
+    .teacher-b .btn.square, .teacher-b .week .jump-week { min-height: 44px; }
+    .teacher-b .btn.square { width: 44px; }
     .teacher-b .panel-head { padding-inline: 12px; min-height: 59px; }
     .teacher-b .schedule .panel-head { gap: 6px; }
     .teacher-b .schedule h2 { font-size: 17px; }
