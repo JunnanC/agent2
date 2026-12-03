@@ -2,6 +2,7 @@ import { AssessmentReview } from "@/components/assessment-review";
 import { AttachmentReport } from "@/components/attachment-report";
 import { AssetActions } from "@/components/asset-actions";
 import { AnswerExplanation } from "@/components/answer-explanation";
+import { RunPanelToggle } from "@/components/run-panel-toggle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -353,8 +354,7 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
       <section className="assessment-run-panel" aria-labelledby="assessment-run-title" data-open={resultsOpen}>
         <header>
           <h3 id="assessment-run-title">运行结果</h3>
-          <button type="button" className="btn sm assessment-run-toggle" aria-expanded={resultsOpen}
-            aria-controls="assessment-run-body" onClick={() => setResultsOpen(!resultsOpen)}>{resultsOpen ? "收起面板" : "展开面板"}</button>
+          <RunPanelToggle expanded={resultsOpen} onToggle={() => setResultsOpen((open) => !open)} />
         </header>
         <div className="assessment-run-body" id="assessment-run-body" ref={resultBody}>
           {pending && <p role="status">等待运行结果…</p>}

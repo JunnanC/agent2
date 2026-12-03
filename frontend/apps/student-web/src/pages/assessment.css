@@ -188,6 +188,44 @@
 .assessment-run-panel { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 36%; border-top: 1px solid var(--line); background: var(--surface-soft); }
 .assessment-run-panel > header { display: flex; flex: none; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 12px; }
 .assessment-run-panel > header h3 { font-size: 14px; }
+/*
+ * From Uiverse.io by catraco - https://uiverse.io/catraco/soft-cobra-99
+ * MIT License, Copyright (c) catraco, catraco (Catraco), catraco (Catraco)
+ */
+.assessment-run-toggle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 30px;
+  user-select: none;
+  fill: currentColor;
+}
+.assessment-run-toggle:hover { color: var(--teal); background: var(--teal-soft); }
+.assessment-run-toggle__expand, .assessment-run-toggle__compress {
+  position: absolute;
+  width: .875em;
+  animation: assessment-run-toggle-fill .5s;
+}
+.assessment-run-toggle__compress { display: none; }
+.assessment-run-toggle[aria-expanded="true"] .assessment-run-toggle__expand { display: none; }
+.assessment-run-toggle[aria-expanded="true"] .assessment-run-toggle__compress { display: block; }
+@keyframes assessment-run-toggle-fill {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assessment-run-toggle__expand, .assessment-run-toggle__compress { animation: none; }
+}
 .assessment-run-body { min-height: 0; overflow: auto; padding: 0 12px 12px; scrollbar-gutter: stable; }
 .assessment-run-body label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
 .assessment-run-body textarea.field { min-height: 60px; border-color: var(--control); font-family: Consolas, monospace; }
