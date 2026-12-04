@@ -79,7 +79,7 @@ def execute_workspace_attempt(run: AssessmentRun) -> None:
                 )
         if final:
             rows = case_results(
-                cases, results, visible_count=len(run.question.question_spec["samples"])
+                cases, results, visible_count=len(cases)
                 if run.task.template_version_id is None
                 else min(2, len(run.question.question_spec["samples"])),
             )

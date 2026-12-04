@@ -342,6 +342,24 @@ class TestDirectExperiment(TestCase):
         )
         assert response.status_code == 202, response.content
         report = ReportSubmission.objects.get(task=task)
+        assert report.review_status == ""
+        question = publication.chapter_snapshots.get().task_snapshots.get()
+        draft = client.get(
+            path + f"/questions/{question.public_id}/draft", **headers,
+        ).json()["data"]
+        response = client.post(
+            path + "/assessment/submit",
+            {"choices": {question.public_id: draft["row_version"]}, "programs": {},
+             "report_version": report.row_version, "confirm_incomplete": True},
+            content_type="application/json", HTTP_IDEMPOTENCY_KEY="whole-word", **headers,
+        )
+        assert response.status_code == 200, response.content
+        response = self.teacher.post(
+            teaching + "/word-reviews", {}, HTTP_IDEMPOTENCY_KEY="whole-batch-word",
+            **self.teacher_headers,
+        )
+        assert response.status_code == 202, response.content
+        report.refresh_from_db()
         assert report.review_status == "QUEUED"
         with (
             patch("apps.reports.assessment_review.asset_bytes", return_value=content),
@@ -405,7 +423,7 @@ class TestDirectExperiment(TestCase):
         grade = client.get(path + "/published-grade", **headers).json()["data"]
         assert grade["max_score"] == "100.00"
         assert grade["score"] == "65.00"
-        assert grade["parts"][0]["status"] == "NOT_SUBMITTED"
+        assert grade["parts"][0]["status"] == "SUBMITTED"
         assert b"Release explanation" in client.get(path + "/assessment", **headers).content
         assert b"Check the font" in client.get(path + "/report", **headers).content
         analytics = self.teacher.get(
@@ -484,6 +502,13 @@ class TestDirectExperiment(TestCase):
         report = ReportSubmission.objects.create(
             task=task, asset=asset, submitted_at=timezone.now(), review_status="FAILED",
         )
+        response = client.post(
+            path + "/assessment/submit",
+            {"choices": {question.public_id: saved.json()["data"]["row_version"]},
+             "programs": {}, "report_version": report.row_version, "confirm_incomplete": False},
+            content_type="application/json", HTTP_IDEMPOTENCY_KEY="whole-manual", **headers,
+        )
+        assert response.status_code == 200, response.content
         with patch("apps.reports.assessment_reports.asset_bytes", return_value=content):
             response = self.teacher.post(
                 self.course_url + f"/tasks/{task.public_id}/report",

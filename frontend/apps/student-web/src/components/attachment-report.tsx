@@ -31,7 +31,7 @@ export function AttachmentReport({ taskId, onChange, requirements, readOnly = fa
       setFile(null);
       await report.refetch();
       onChange?.();
-      toast.notify("实验报告已提交");
+      toast.notify(data?.direct_assessment ? "报告已保存，整体提交后教师可见" : "实验报告已提交");
     } catch (error) {
       toast.notify(error instanceof Error ? error.message : "报告上传失败", "error");
     } finally {
@@ -68,7 +68,7 @@ export function AttachmentReport({ taskId, onChange, requirements, readOnly = fa
           setFile(event.currentTarget.files?.[0] ?? null);
         }} /></label>
       <button type="submit" className="btn primary" disabled={!file || uploading}>
-        {uploading ? "正在上传和扫描附件…" : data.attachment ? "替换并提交报告" : "提交报告"}
+        {uploading ? "正在上传和扫描附件…" : data.direct_assessment ? (data.attachment ? "替换并保存报告" : "上传并保存报告") : data.attachment ? "替换并提交报告" : "提交报告"}
       </button>
     </form>}
   </section>;

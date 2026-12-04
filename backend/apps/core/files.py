@@ -187,6 +187,9 @@ class FileDownloadView(APIView):
             token=token, actor=request.user, portal=str(request.portal)
         )
         preview_requested = request.query_params.get("preview") == "1"
+        from apps.reports.docx_preview import DOCX, preview_html
+
+        word_preview = preview_requested and asset.media_type == DOCX
         preview = preview_requested and asset.media_type in {
             "application/pdf",
             "image/png",
@@ -195,7 +198,7 @@ class FileDownloadView(APIView):
             "image/webp",
             "text/plain",
         }
-        if preview_requested and not preview:
+        if preview_requested and not (preview or word_preview):
             response = HttpResponse(
                 "此格式暂不支持在线预览，请返回课程页面使用下载按钮。",
                 content_type="text/plain; charset=utf-8",
@@ -204,6 +207,20 @@ class FileDownloadView(APIView):
             response["Cache-Control"] = "private, no-store"
             response["X-Content-Type-Options"] = "nosniff"
             return response
+        html = None
+        if word_preview:
+            from apps.reports.word_review import asset_bytes
+
+            try:
+                html = preview_html(asset_bytes(asset), asset.original_name or "Word 文档")
+            except Exception:
+                response = HttpResponse(
+                    "无法预览此 Word 文档，请下载原稿查看。",
+                    status=422, content_type="text/plain; charset=utf-8",
+                )
+                response["Cache-Control"] = "private, no-store"
+                response["X-Content-Type-Options"] = "nosniff"
+                return response
         consume_download_grant(
             grant_id=grant.pk,
             actor=request.user,
@@ -212,6 +229,14 @@ class FileDownloadView(APIView):
             client_ip=client_ip(request),
             user_agent=request.headers.get("User-Agent", ""),
         )
+        if html is not None:
+            response = HttpResponse(html, content_type="text/html; charset=utf-8")
+            response["Content-Security-Policy"] = (
+                "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+            )
+            response["Cache-Control"] = "private, no-store"
+            response["X-Content-Type-Options"] = "nosniff"
+            return response
         stored = object_storage().open_object(
             bucket=asset.bucket,
             object_key=asset.object_key,

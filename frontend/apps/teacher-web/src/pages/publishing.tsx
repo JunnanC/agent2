@@ -8,6 +8,7 @@ import {
   ConfirmDialog, EmptyState, Panel, RequestStateView, StatusBadge, useToast,
 } from "@edu/ui";
 import { LabEnvironments, TestLabEnvironment } from "@/components/lab-environments";
+import { PublishedCases } from "@/components/published-cases";
 import { PRECHECK_STATUS_LABEL, apiErrorMessage, formatDateTime } from "@/lib/format";
 import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { precheckFailureMessage } from "@/lib/precheck-errors";
@@ -173,6 +174,7 @@ function PublicationList({ courseId }: { courseId: string }) {
                     {row.audience_count != null && <small>{row.audience_count} 名学生</small>}
                   </div>
                   <div className="publication-actions">
+                    {direct && row.status !== "DRAFT" && <PublishedCases courseId={courseId} publicationId={row.public_id} />}
                     {(!direct || row.status !== "DRAFT") && <Link className="btn sm"
                       to={`/courses/${courseId}/publishing/${row.public_id}/reviews${direct ? "?tab=reports&direct=1" : ""}`}>报告与评审</Link>}
                     {direct && row.status === "DRAFT" && <button type="button" className="btn sm"

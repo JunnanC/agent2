@@ -23,6 +23,8 @@ type ExamReviewQuestion = Omit<TeacherAssessmentReview["sections"][number]["ques
   instructions?: string;
   task_type?: string;
   samples?: Array<{ input: string; output: string }>;
+  passed?: boolean;
+  case_results?: Array<{ number: number; passed: boolean; input?: string; expected_output?: string; actual_output?: string; stderr?: string }>;
 };
 type ExamReview = Omit<TeacherAssessmentReview, "sections" | "choice_answers"> & {
   sections: Array<Omit<TeacherAssessmentReview["sections"][number], "questions"> & {
@@ -135,7 +137,7 @@ export function AssessmentReviews({ courseId, publicationId, initialTaskId = "" 
               ? "warn" as const
               : row.review_status === "COMPLETED" ? "good" as const : "neutral" as const;
             const kinds = row.workspace_flow
-              ? row.kinds.map((kind) => kind === "CHOICE" ? "选择题" : "编程题").join(" + ")
+              ? row.kinds.map((kind) => kind === "OVERALL" ? "实验整体交卷" : kind === "CHOICE" ? "选择题" : "编程题").join(" + ")
               : row.kinds.includes("CHOICE") && row.kinds.includes("PROGRAMMING")
               ? "选择题 + 编程与报告"
               : row.kinds.includes("CHOICE") ? "选择题" : "编程与报告";
@@ -317,7 +319,7 @@ function ProgrammingReview({ review }: { review: ExamReview }) {
         const source = sources.get(question.id);
         return <article className="assessment-programming-question" key={question.id}>
           <header><span>第 {index + 1} 题{question.language ? ` · ${question.language}` : ""}</span>
-            <strong>{review.parts?.length ? "已通过" : question.score == null ? "待判题" : `${question.score} / ${question.max_score}`}</strong></header>
+            <strong>{question.passed === false ? "未通过" : review.parts?.length ? "已通过" : question.score == null ? "待判题" : `${question.score} / ${question.max_score}`}</strong></header>
           <h4>{question.title || "未命名题目"}</h4>
           {question.description && <p>{question.description}</p>}
           {question.instructions && <p className="subtle">{question.instructions}</p>}
@@ -332,6 +334,17 @@ function ProgrammingReview({ review }: { review: ExamReview }) {
               <strong>{path}</strong><pre>{code}</pre>
             </div>)}
           </details>}
+          {question.case_results?.length ? <details><summary>查看最终运行用例结果</summary>
+            {question.case_results.map(result => <div className="assessment-published-case" key={result.number}>
+              <strong>用例 {result.number} · {result.passed ? "通过" : "未通过"}</strong>
+              <div className="assessment-sample">
+                <div><span>输入</span><pre>{result.input ?? "请在实验发布中查看此用例"}</pre></div>
+                <div><span>预期输出</span><pre>{result.expected_output ?? "请在实验发布中查看此用例"}</pre></div>
+                {result.actual_output != null && <div><span>实际输出</span><pre>{result.actual_output || "（无输出）"}</pre></div>}
+              </div>
+              {result.stderr && <pre>{result.stderr}</pre>}
+            </div>)}
+          </details> : null}
         </article>;
       })}
       {!section.questions.length && <p className="subtle">编程卷暂无作答记录。</p>}

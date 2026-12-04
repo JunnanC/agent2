@@ -66,6 +66,10 @@ it("保留版本检查的延期申请", async () => {
   show();
   fireEvent.click(await screen.findByRole("button", { name: "申请延期" }));
   fireEvent.change(screen.getByLabelText("申请原因"), { target: { value: "需要更多时间" } });
+  expect(screen.getByRole("button", { name: "提交延期申请" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("申请延期至"), { target: { value: "2099-01-02T12:00" } });
   fireEvent.click(screen.getByRole("button", { name: "提交延期申请" }));
-  await waitFor(() => expect(taskApi.requestExtension).toHaveBeenCalledWith("task-1", { reason: "需要更多时间" }, "2"));
+  await waitFor(() => expect(taskApi.requestExtension).toHaveBeenCalledWith("task-1", {
+    reason: "需要更多时间", requested_deadline: new Date("2099-01-02T12:00").toISOString(),
+  }, "2"));
 });

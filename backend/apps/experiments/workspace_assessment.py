@@ -86,7 +86,9 @@ def enter_workspace(*, actor: User, task_id: str) -> dict[str, Any]:
     publication = TaskPublication.objects.select_for_update().get(pk=task.publication_id)
     task = ExperimentTask.objects.select_for_update().get(pk=task.pk)
     task.publication = publication
-    if publication.direct_assessment and not part_open(task, publication.window_end):
+    if publication.direct_assessment and not part_open(
+        task, task.effective_deadline or publication.window_end,
+    ):
         return workspace_data(task)
     if not can_start_session(task):
         raise ResourceNotFound()

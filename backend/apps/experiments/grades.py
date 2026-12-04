@@ -41,6 +41,15 @@ def task_grades(
         if session_for(task) or task.publication.direct_assessment:
             if task.pk in result:
                 result[task.pk]["parts"] = part_scores(task, student=student)
+                session = session_for(task)
+                if not student and task.publication.direct_assessment and not (
+                    session and session.submitted_at
+                ):
+                    result[task.pk]["parts"] = [
+                        {**part, "status": "NOT_SUBMITTED", "score": None,
+                         **({"passed_questions": 0} if "passed_questions" in part else {})}
+                        for part in result[task.pk]["parts"]
+                    ]
                 published = published_grades.get(task.pk)
                 if published is not None:
                     result[task.pk].update(

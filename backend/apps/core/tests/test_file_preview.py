@@ -49,3 +49,44 @@ class FilePreviewTests(TestCase):
         response, consumed = self.response("text/html", True)
         assert response.status_code == 415
         assert not consumed
+
+    def test_docx_preview_is_passive_html_and_download_keeps_original(self):
+        from apps.experiments.tests.test_direct_experiment import word_file
+        from apps.reports.docx_preview import DOCX
+
+        with patch("apps.reports.word_review.asset_bytes", return_value=word_file()):
+            response, consumed = self.response(DOCX, True)
+        assert response.status_code == 200 and consumed
+        assert b"Report evidence" in response.content
+        assert response["Content-Type"].startswith("text/html")
+        assert "default-src 'none'" in response["Content-Security-Policy"]
+        response, consumed = self.response(DOCX, False)
+        assert consumed and response["Content-Disposition"].startswith("attachment")
+        response.close()
+
+    def test_corrupt_word_does_not_consume_preview_grant(self):
+        from apps.reports.docx_preview import DOCX
+
+        with patch("apps.reports.word_review.asset_bytes", return_value=b"broken"):
+            response, consumed = self.response(DOCX, True)
+        assert response.status_code == 422 and not consumed
+
+    def test_word_text_and_title_are_escaped(self):
+        from zipfile import ZipFile
+
+        from apps.experiments.tests.test_direct_experiment import word_file
+        from apps.reports.docx_preview import preview_html
+
+        output = BytesIO()
+        with ZipFile(BytesIO(word_file())) as source, ZipFile(output, "w") as target:
+            for name in source.namelist():
+                target.writestr(
+                    name,
+                    source.read(name).replace(
+                        b"Report evidence",
+                        b"&lt;script&gt;alert(1)&lt;/script&gt;",
+                    ),
+                )
+        html = preview_html(output.getvalue(), '<img src=x onerror="alert(1)">')
+        assert "<script>" not in html and "<img src=x" not in html
+        assert "&lt;script&gt;" in html and "&lt;img src=x" in html

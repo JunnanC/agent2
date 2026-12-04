@@ -111,6 +111,15 @@
   min-height: 0;
 }
 .assessment-pane-picker { display: none; }
+.assessment-statement-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.assessment-statement-header > span { color: var(--muted); font-size: 13px; }
+.assessment-confirmation-message { white-space: pre-line; }
+@media (min-width: 821px) {
+  .assessment-programming[data-statement-collapsed="true"] { grid-template-columns: 64px minmax(0, 1fr); }
+  .assessment-programming[data-statement-collapsed="true"] .assessment-statement { padding: 12px 8px; }
+  .assessment-programming[data-statement-collapsed="true"] .assessment-statement-header > span { display: none; }
+  .assessment-programming[data-statement-collapsed="true"] .assessment-statement-header .btn { writing-mode: vertical-rl; padding: 12px; }
+}
 .assessment-statement { min-width: 0; padding: clamp(14px, 1.75vw, 26px); overflow: auto; }
 .assessment-statement .assessment-question-list { margin-bottom: 20px; }
 .assessment-statement h3 { margin: 0; font-size: 15px; }
@@ -243,6 +252,11 @@
 .assessment-attachment-report p { margin: 0; }
 .assessment-report-upload { display: grid; justify-items: start; gap: 8px; }
 .assessment-report-upload label { display: grid; max-width: 100%; gap: 4px; }
+.assessment-report-template { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; }
+.assessment-report-template > span { min-width: 0; overflow-wrap: anywhere; }
+.assessment-report-template .asset-actions { display: flex; flex-wrap: nowrap; justify-self: end; gap: 8px; }
+.assessment-report-upload input[type="file"] { max-width: 100%; font: inherit; }
+.assessment-report-upload input[type="file"]::file-selector-button { min-height: 44px; padding: 10px 18px; margin-right: 12px; border: 1px solid var(--line); border-radius: var(--radius-input); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
 .assessment-samples h3 { margin: 12px 0 8px; }
 .case-passed { color: var(--green); }
 .case-failed { color: var(--red); }

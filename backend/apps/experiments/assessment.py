@@ -382,7 +382,9 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
             task.publication.course_chapter.title
             if task.publication.course_chapter_id else ""
         ),
-        "all_submitted": all(s["status"] == "SUBMITTED" for s in sections),
+        "all_submitted": bool(session and session.submitted_at) if direct
+        else all(s["status"] == "SUBMITTED" for s in sections),
+        "submitted_at": session.submitted_at if session else None,
         "server_time": now, "choice_answers_visible": answer_visible,
         "workspace_available": available, "workspace_flow": bool(session),
         "review_only": review_only,
