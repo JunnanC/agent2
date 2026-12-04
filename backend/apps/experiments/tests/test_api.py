@@ -657,7 +657,9 @@ class ExperimentApiTests(TestCase):
 
     def test_template_saves_a_course_environment_snapshot(self) -> None:
         adapter = self.template_version.runtime_adapter
-        type(adapter).objects.filter(pk=adapter.pk).update(driver="DOCKER_LOCAL", config_ref="local")
+        type(adapter).objects.filter(pk=adapter.pk).update(
+            driver="DOCKER_LOCAL", config_ref="local"
+        )
         environment = TeachingEnvironment.objects.create(
             course=self.course, name="Python Lab", language="python", runtime_adapter=adapter,
             image=self.template_version.image, cpu_millicores=500, memory_mb=512,

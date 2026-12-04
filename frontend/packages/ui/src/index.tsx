@@ -5,6 +5,7 @@ export { Button, IconButton } from "./controls";
 export type { ButtonProps, IconButtonProps } from "./controls";
 export { Icon } from "./icons";
 export type { IconName, IconProps } from "./icons";
+export { NotificationBellIcon } from "./notification-bell";
 export { LoadingState, EmptyState, ErrorState, RequestStateView } from "./states";
 export type { AppError, RequestStateViewProps } from "./states";
 export { ToastProvider, useToast } from "./toast";

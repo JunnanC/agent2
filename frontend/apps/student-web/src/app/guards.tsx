@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { AppShell, EmptyState, Icon, LoadingState } from "@edu/ui";
+import { AppShell, EmptyState, Icon, LoadingState, NotificationBellIcon } from "@edu/ui";
 import { useSession } from "./session";
 import { usePortalEvents } from "./providers";
 
@@ -61,7 +61,7 @@ export function AuthGuard({ fullscreen }: { fullscreen?: boolean }) {
         onNavigate={navigate}
         actions={<>
           {location.pathname !== "/" && <Link className="icon-btn" to="/" aria-label="返回学习日程" title="返回学习日程"><Icon name="calendar" size={18} /></Link>}
-          <Link className="icon-btn" to="/notifications" aria-label="通知中心" title="通知中心"><Icon name="bell" size={18} /></Link>
+          <Link className="ui-notification-bell" to="/notifications" aria-label="通知中心" title="通知中心"><NotificationBellIcon /></Link>
         </>}
         avatar={{ name: displayName, role: "学生", badge: displayName.slice(0, 1) }}
         avatarItems={[

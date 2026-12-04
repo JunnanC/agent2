@@ -251,7 +251,9 @@ def assessment_snapshot(
                     "case_count": len(cases),
                     "visible_cases": record["question_spec"]["samples"][:2],
                 }
-            if environment and record["question_spec"]["allowed_languages"] != [environment["language"]]:
+            if environment and record["question_spec"]["allowed_languages"] != [
+                environment["language"]
+            ]:
                 invalid("allowed_languages", "must_match_course_environment")
             memory_mb = environment["memory_mb"] if environment else (
                 profile.memory_limit_mb or profile.memory_mb
