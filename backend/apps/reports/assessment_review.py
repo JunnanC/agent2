@@ -49,7 +49,8 @@ def request_reviews(publication: TaskPublication) -> dict[str, int]:
         })
     reports = list(
         ReportSubmission.objects.select_for_update()
-        .filter(task__publication=publication, status="SUBMITTED")
+        .filter(task__publication=publication, status="SUBMITTED",
+                task__assessmentsession__submitted_at__isnull=False)
         .order_by("pk"),
     )
     queued = 0

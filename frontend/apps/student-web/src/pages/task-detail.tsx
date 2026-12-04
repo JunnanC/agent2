@@ -13,6 +13,7 @@ export function TaskDetail() {
   const toast = useToast();
   const [extensionOpen, setExtensionOpen] = useState(false);
   const [extensionReason, setExtensionReason] = useState("");
+  const [extensionDeadline, setExtensionDeadline] = useState("");
   const task = useQuery({ queryKey: keys.task(taskId), queryFn: () => taskApi.detail(taskId) });
   const assessment = useQuery({
     queryKey: keys.assessment(taskId),
@@ -21,12 +22,14 @@ export function TaskDetail() {
       && (!task.data.window_start || Date.now() >= Date.parse(task.data.window_start))),
   });
   const extension = useMutation({
-    mutationFn: () => taskApi.requestExtension(taskId, { reason: extensionReason.trim() }, task.data?.row_version ?? ""),
+    mutationFn: () => taskApi.requestExtension(taskId, {
+      reason: extensionReason.trim(), requested_deadline: new Date(extensionDeadline).toISOString(),
+    }, task.data?.row_version ?? ""),
     onSuccess: () => {
       toast.notify("延期申请已提交，等待审核");
       setExtensionOpen(false); setExtensionReason(""); void task.refetch();
     },
-    onError: () => toast.notify("延期申请失败，请稍后重试", "error"),
+    onError: (error) => toast.notify(error instanceof Error ? error.message : "延期申请失败，请稍后重试", "error"),
   });
   if (task.isLoading) return <Panel><RequestStateView loading error={null} empty={false} emptyState={null} /></Panel>;
   if (task.error) return <Panel><ErrorState error={task.error} onRetry={() => void task.refetch()} title="无法读取任务" /></Panel>;
@@ -35,6 +38,8 @@ export function TaskDetail() {
   const review = assessment.data?.review_only ? assessment.data : undefined;
   const action = studentTaskAccess(current);
   const canExtend = !review && current.allowed_actions.some(action => ["extension", "request_extension"].includes(action));
+  const validDeadline = Boolean(extensionDeadline && Number.isFinite(Date.parse(extensionDeadline))
+    && Date.parse(extensionDeadline) > Math.max(Date.now(), Date.parse(current.effective_deadline ?? "") || 0));
   return <>
     <PageHeader title={current.title} actions={<>
       <Link className="btn" to="/experiments">返回实验列表</Link>
@@ -48,7 +53,7 @@ export function TaskDetail() {
       {!review && assessment.isError && action.label === "查看答卷" && <ErrorState error={assessment.error}
         onRetry={() => void assessment.refetch()} title="无法读取答卷" />}
       {!review && action.label !== "查看答卷" && (current.assessment_available
-        ? <p>{current.workspace_available ? "选择题、编程题和实验报告分别作答、计分。" : "进入答题页面查看作答与提交记录。"}</p>
+        ? <p>{current.workspace_available ? "选择题、编程题和实验报告分别保存、计分，完成后整体提交。" : "进入答题页面查看作答与提交记录。"}</p>
         : <p role="status">此任务使用已停用的工作区格式，请联系教师重新发布。</p>)}
       {current.blockers.map((blocker, index) => <p key={index}>{blocker.reason ?? blocker.detail ?? blocker.code}</p>)}
       {canExtend && <Button onClick={() => setExtensionOpen(true)}>申请延期</Button>}
@@ -56,7 +61,11 @@ export function TaskDetail() {
     {review && <AssessmentReview key={taskId} taskId={taskId} data={review} />}
     {!review && current.course_id && <CourseAgent key={taskId} courseId={current.course_id} taskId={taskId} />}
     <Modal open={extensionOpen} onClose={() => setExtensionOpen(false)} eyebrow="申请延期" title="申请任务延期"
-      actions={<><Button onClick={() => setExtensionOpen(false)}>取消</Button><Button variant="primary" disabled={!extensionReason.trim() || extension.isPending} onClick={() => extension.mutate()}>提交延期申请</Button></>}>
+      actions={<><Button onClick={() => setExtensionOpen(false)}>取消</Button><Button variant="primary" disabled={!extensionReason.trim() || !validDeadline || extension.isPending} onClick={() => extension.mutate()}>提交延期申请</Button></>}>
+      <label className="form-label" htmlFor="extension-deadline">申请延期至</label>
+      <input id="extension-deadline" className="field" type="datetime-local" value={extensionDeadline}
+        onChange={event => setExtensionDeadline(event.target.value)} />
+      <p className="subtle">请选择晚于当前截止时间的日期和时间。</p>
       <label className="form-label" htmlFor="extension-reason">申请原因</label>
       <textarea id="extension-reason" className="field" rows={3} value={extensionReason} onChange={event => setExtensionReason(event.target.value)} />
     </Modal>

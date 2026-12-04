@@ -23,6 +23,8 @@ vi.mock("@edu/api-client", () => ({ labAssessmentApi: { publishedGrade: vi.fn(as
   history: vi.fn(async () => []),
   saveChoice: vi.fn(async () => ({ selected_option_ids: ["b"], row_version: 2 })),
   submitChoices: vi.fn(async () => ({ version_no: 1 })),
+  submitOverall: vi.fn(async () => ({ submitted_at: new Date().toISOString(), missing: [] })),
+  attachmentReport: vi.fn(),
   codeDraft: vi.fn(async () => ({ files: {}, row_version: 1, language: "python" })),
   saveCode: vi.fn(async () => ({ files: {}, row_version: 1, language: "python" })),
   reportDraft: vi.fn(async () => ({ body_markdown: "", row_version: 1, attachments: [] })),
@@ -37,6 +39,43 @@ vi.mock("@edu/api-client", () => ({ labAssessmentApi: { publishedGrade: vi.fn(as
 } }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it("lists unfinished parts and submits the whole direct experiment only after confirmation", async () => {
+  const previousGet = vi.mocked(assessmentApi.get).getMockImplementation()!;
+  const deadline = "2099-01-01T00:00:00Z";
+  const data = {
+    task_id: "task", direct_assessment: true, workspace_available: true, workspace_flow: true,
+    questions: [{ id: "q", title: "栈", description: "", task_type: "SINGLE_CHOICE", options: [] }],
+    sections: [{ kind: "CHOICE", status: "NOT_SUBMITTED", editable: true, deadline }],
+    parts: [{ kind: "CHOICE", status: "NOT_SUBMITTED", deadline, editable: true, max_score: "30", score_cap: 30 }],
+    report_required: true, server_time: new Date().toISOString(),
+  };
+  vi.mocked(assessmentApi.get).mockResolvedValue(data as never);
+  vi.mocked(assessmentApi.enterWorkspace).mockResolvedValue({ status: "NOT_REQUIRED", expires_at: deadline });
+  vi.mocked(assessmentApi.attachmentReport).mockResolvedValue({ attachment: null, row_version: null } as never);
+  vi.mocked(assessmentApi.choiceDraft).mockResolvedValue({ selected_option_ids: [], row_version: 1 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const button = await screen.findByRole("button", { name: "提交整个实验" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(/选择题第 1 题未作答/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/实验报告尚未上传/)).toBeInTheDocument();
+  expect(assessmentApi.submitOverall).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "返回检查" }));
+  expect(assessmentApi.submitOverall).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  fireEvent.click(await screen.findByRole("button", { name: "确认交卷" }));
+  await waitFor(() => expect(assessmentApi.submitOverall).toHaveBeenCalledWith("task", {
+    choices: { q: 1 }, programs: {}, report_version: null, confirm_incomplete: true,
+  }, expect.any(String)));
+  expect(assessmentApi.submitChoices).not.toHaveBeenCalled();
+  client.clear();
+  vi.mocked(assessmentApi.get).mockImplementation(previousGet);
+});
 
 it("saves the current code before switching questions and restores each question's draft", async () => {
   vi.mocked(assessmentApi.get).mockResolvedValueOnce({
@@ -311,6 +350,7 @@ it("displays hidden case verdicts and advances after a passing final run", async
   fireEvent.click(screen.getByRole("button", { name: "收起面板" }));
   fireEvent.click(screen.getByRole("button", { name: "自测运行" }));
   expect(await screen.findByText("自测输出")).toBeInTheDocument();
+  expect(assessmentApi.attempt).toHaveBeenCalledWith("task", "first", "self-test", "python", expect.any(Number), "1 2", expect.any(String));
   expect(screen.getByRole("button", { name: "收起面板" })).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByRole("button", { name: "结果" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(finalRun);

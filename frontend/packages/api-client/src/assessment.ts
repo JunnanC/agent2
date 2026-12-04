@@ -87,6 +87,7 @@ export interface StudentWorkspace {
 }
 
 export interface Assessment {
+  submitted_at?: string | null;
   report_required?: boolean;
   report_template?: { asset_id: string; file_name: string } | null;
   task_id: string;
@@ -164,6 +165,13 @@ function fileBody(file: File) {
 }
 
 export const assessmentApi = {
+  submitOverall: (taskId: string, body: {
+    choices: Record<string, number>;
+    programs: Record<string, { language: AssessmentLanguage; row_version: number }>;
+    report_version: number | null; confirm_incomplete: boolean;
+  }, key: string) => request<{ submitted_at: string; missing: string[] }>(`${taskPath(taskId)}/assessment/submit`, {
+    method: "POST", body, idempotencyKey: key,
+  }).then(r => r.data),
   reviewCode: (taskId: string, questionId: string) => request<{
     language: string; files: Record<string, string> | null; verdict: string;
     score?: string; max_score?: string; passed_cases?: number; total_cases?: number;

@@ -3,6 +3,7 @@ from decimal import Decimal
 from io import BytesIO
 
 from django.core.files.uploadedfile import UploadedFile
+from django.db.models import Q
 from django.http import FileResponse, HttpRequest
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -143,6 +144,8 @@ class TeachingReportListView(APIView):
         )
         reports = (
             ReportSubmission.objects.filter(task__course=course)
+            .filter(Q(task__publication__template_version__isnull=False)
+                    | Q(task__assessmentsession__submitted_at__isnull=False))
             .select_related(
                 "task__student",
                 "task__publication",
@@ -218,6 +221,9 @@ class AssessmentPartsView(APIView):
     @extend_schema(responses=AssessmentResponseSerializer)
     def get(self, request: HttpRequest, course_id: str, task_id: str) -> Response:
         task = _teaching_task(request, course_id, task_id)
+        from apps.experiments.assessment_parts import require_teaching_submission
+
+        require_teaching_submission(task)
         return _response(
             request,
             {

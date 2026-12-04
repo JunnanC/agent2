@@ -252,7 +252,7 @@ export const taskApi = {
   extensions: (taskId: string) =>
     request<Array<Record<string, unknown>>>(`/tasks/${taskId}/extensions`).then(toList),
 
-  requestExtension: (taskId: string, payload: { reason: string }, ifMatch: string, reuseKey?: string) =>
+  requestExtension: (taskId: string, payload: { reason: string; requested_deadline: string }, ifMatch: string, reuseKey?: string) =>
     request(`/tasks/${taskId}/extension-requests`, {
       method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),

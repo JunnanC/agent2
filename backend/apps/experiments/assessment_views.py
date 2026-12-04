@@ -54,6 +54,37 @@ class ProgrammingSubmitSerializer(serializers.Serializer):
     report_version = serializers.IntegerField(min_value=1, required=False, allow_null=True)
 
 
+class OverallSubmitSerializer(serializers.Serializer):
+    choices = serializers.DictField(child=serializers.IntegerField(min_value=1))
+    programs = serializers.DictField(child=CodeVersionSerializer())
+    report_version = serializers.IntegerField(min_value=1, allow_null=True)
+    confirm_incomplete = serializers.BooleanField(default=False)
+
+
+class OverallSubmitView(APIView):
+    permission_classes = [IsUserPortal]
+
+    @extend_schema(
+        request=OverallSubmitSerializer, responses=AssessmentResponseSerializer,
+        parameters=[IDEMPOTENCY_KEY],
+    )
+    def post(self, request: HttpRequest, task_id: str) -> Response:
+        from .overall_submission import submit_overall
+
+        serializer = OverallSubmitSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        def operation() -> StoredResponse:
+            data = submit_overall(
+                actor=request.user, task_id=task_id,
+                trace_id=str(getattr(request, "trace_id", "")),
+                **serializer.validated_data,
+            )
+            return StoredResponse(200, _body(request, data), {})
+
+        return _idempotent(request, payload=serializer.validated_data, operation=operation)
+
+
 class AssessmentReportWriteSerializer(serializers.Serializer):
     body_markdown = serializers.CharField(allow_blank=True, trim_whitespace=False)
 

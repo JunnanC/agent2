@@ -34,11 +34,18 @@ def questions_for(task: ExperimentTask) -> Any:
 
 def part_deadline(task: ExperimentTask, part: str, redo: PartRedo | None = None) -> datetime:
     redo = redo or PartRedo.objects.filter(task=task, part=part).first()
-    return redo.redo_until if redo else task.publication.window_end
+    return redo.redo_until if redo else task.effective_deadline or task.publication.window_end
 
 
 def part_open(task: ExperimentTask, deadline: datetime) -> bool:
     publication = task.publication
+    session = session_for(task)
+    if publication.direct_assessment and session and session.submitted_at and not (
+        PartRedo.objects.filter(
+            task=task, redo_until=deadline, redo_until__gt=timezone.now(),
+        ).exists()
+    ):
+        return False
     return (
         task.status not in INACTIVE_TASKS
         and not publication.grades_published_at
@@ -53,6 +60,11 @@ def part_open(task: ExperimentTask, deadline: datetime) -> bool:
 
 
 def require_part_open(task: ExperimentTask, part: str) -> datetime:
+    session = session_for(task)
+    if task.publication.direct_assessment and session and session.submitted_at and not (
+        PartRedo.objects.filter(task=task, part=part, redo_until__gt=timezone.now()).exists()
+    ):
+        raise StateConflict(detail={"assessment": "already_submitted"})
     deadline = part_deadline(task, part)
     if not part_open(task, deadline):
         raise StateConflict(detail={"window": "closed"})
@@ -61,6 +73,12 @@ def require_part_open(task: ExperimentTask, part: str) -> datetime:
 
 def session_for(task: ExperimentTask) -> AssessmentSession | None:
     return AssessmentSession.objects.filter(task=task).first()
+
+
+def require_teaching_submission(task: ExperimentTask) -> None:
+    session = session_for(task)
+    if task.publication.direct_assessment and not (session and session.submitted_at):
+        raise ResourceNotFound()
 
 
 def can_start_session(task: ExperimentTask) -> bool:
@@ -95,7 +113,7 @@ def part_scores(task: ExperimentTask, *, student: bool = False) -> list[dict[str
         maximum = full_score
         if redo or task.publication.retake_of_id:
             maximum = (full_score * Decimal("0.60")).quantize(Decimal("0.01"))
-        deadline = redo.redo_until if redo else task.publication.window_end
+        deadline = part_deadline(task, part, redo)
         if score is None and timezone.now() >= deadline and status == "NOT_SUBMITTED":
             score = Decimal("0")
         parts.append({
@@ -169,6 +187,9 @@ def sync_workspace_progress(task: ExperimentTask) -> None:
     if progress_part is None:
         return
     complete = progress_part["status"] == "SUBMITTED"
+    if task.publication.direct_assessment:
+        session = session_for(task)
+        complete = bool(session and session.submitted_at)
     progress = 100 if complete else 0
     if progress_part["kind"] == "PROGRAMMING":
         progress = round(

@@ -1,4 +1,4 @@
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import HttpRequest
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -12,7 +12,7 @@ from apps.core.idempotency import StoredResponse
 from apps.reviews.selectors import teaching_course
 
 from .assessment import choice_review_data, report_review_status, review_programming, section_result
-from .assessment_parts import part_scores, session_for
+from .assessment_parts import part_scores, require_teaching_submission, session_for
 from .assessment_views import AssessmentResponseSerializer
 from .models import AssessmentSection, ExperimentTask, ProgrammingSubmission
 from .views import IDEMPOTENCY_KEY, IF_MATCH, _body, _idempotent, _response
@@ -113,6 +113,7 @@ class AssessmentTeachingView(APIView):
             task = ExperimentTask.objects.get(public_id=task_id, course=course)
         except ExperimentTask.DoesNotExist as exc:
             raise ResourceNotFound() from exc
+        require_teaching_submission(task)
         sections = list(
             AssessmentSection.objects.filter(task=task).select_related("current_submission")
         )
@@ -162,6 +163,28 @@ class AssessmentTeachingView(APIView):
                     "description": question.description, "instructions": question.instructions,
                     "language": submission.code_snapshot.language,
                     "samples": question.question_spec.get("samples", [])[:2],
+                    "passed": True, "case_results": submission.case_results,
+                })
+            session = session_for(task)
+            for source in session.submission_snapshot.get("sources", []) if session else []:
+                if any(row["id"] == source["question_id"] for row in program_questions):
+                    continue
+                question = task.publication.chapter_snapshots.filter(
+                    task_snapshots__public_id=source["question_id"],
+                ).first()
+                if question is None:
+                    continue
+                question = question.task_snapshots.get(public_id=source["question_id"])
+                sources.append(source)
+                latest = question.assessmentrun_set.filter(
+                    task=task, mode="FINAL", status="COMPLETED",
+                ).order_by("-created_at").first()
+                program_questions.append({
+                    "id": question.public_id, "title": question.title,
+                    "description": question.description, "instructions": question.instructions,
+                    "language": source["language"], "passed": False,
+                    "samples": question.question_spec.get("samples", []),
+                    "case_results": latest.case_results if latest else [],
                 })
             section_rows.append({
                 **program_part, "questions": program_questions,
@@ -242,6 +265,8 @@ class AssessmentReviewListView(APIView):
                 task__course=course,
                 current_submission__isnull=False,
             )
+            .filter(Q(task__publication__template_version__isnull=False)
+                    | Q(task__assessmentsession__submitted_at__isnull=False))
             .select_related(
                 "task__student",
                 "task__publication__rubric_version",
@@ -254,7 +279,10 @@ class AssessmentReviewListView(APIView):
             sections = sections.filter(
                 task__publication__public_id=request.query_params["publication_id"]
             )
-        programs = ProgrammingSubmission.objects.filter(task__course=course)
+        programs = ProgrammingSubmission.objects.filter(task__course=course).filter(
+            Q(task__publication__template_version__isnull=False)
+            | Q(task__assessmentsession__submitted_at__isnull=False)
+        )
         if publication_id := request.query_params.get("publication_id"):
             programs = programs.filter(task__publication__public_id=publication_id)
         programs = programs.values(
@@ -267,10 +295,25 @@ class AssessmentReviewListView(APIView):
             "kind": "PROGRAMMING", "status": "SUBMITTED", "review_status": "NOT_REQUIRED",
             "version_no": 1, "workspace_flow": True,
         } for item in programs[:500]]
+        from .models import AssessmentSession
+
+        submitted = AssessmentSession.objects.filter(
+            task__course=course, task__publication__template_version__isnull=True,
+            submitted_at__isnull=False,
+        ).select_related("task__student", "task__publication")
+        if publication_id := request.query_params.get("publication_id"):
+            submitted = submitted.filter(task__publication__public_id=publication_id)
+        overall_rows = [{
+            "task_id": row.task.public_id, "student_name": row.task.student.display_name,
+            "title": row.task.publication.title, "kind": "OVERALL", "status": "SUBMITTED",
+            "review_status": "NOT_REQUIRED", "version_no": 1, "workspace_flow": True,
+        } for row in submitted.order_by("-submitted_at")[:500]]
+        direct_ids = {row["task_id"] for row in overall_rows}
+        program_rows = [row for row in program_rows if row["task_id"] not in direct_ids]
         return _response(
             request,
             {
-                "rows": program_rows + [
+                "rows": overall_rows + program_rows + [
                     {
                         "task_id": section.task.public_id,
                         "student_name": section.task.student.display_name,
@@ -281,7 +324,7 @@ class AssessmentReviewListView(APIView):
                         "version_no": section.current_submission.version_no,
                         "workspace_flow": hasattr(section.task, "assessmentsession"),
                     }
-                    for section in sections[:500]
+                    for section in sections[:500] if section.task.public_id not in direct_ids
                 ]
             },
         )

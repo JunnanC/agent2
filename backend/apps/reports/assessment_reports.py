@@ -101,6 +101,10 @@ def file_data(asset: ObjectAsset | None) -> dict[str, str] | None:
 
 
 def report_data(task: ExperimentTask, *, teaching: bool = False) -> dict[str, Any]:
+    if teaching:
+        from apps.experiments.assessment_parts import require_teaching_submission
+
+        require_teaching_submission(task)
     part = next(
         (part for part in part_scores(task, student=not teaching) if part["kind"] == "REPORT"),
         None,
@@ -268,6 +272,9 @@ def authorize_assessment_download(asset: ObjectAsset, actor: User, portal: str) 
             if task.student_id != actor.pk or task.enrollment.status != "ACTIVE":
                 raise ResourceNotFound()
         elif portal == "TEACHING":
+            from apps.experiments.assessment_parts import require_teaching_submission
+
+            require_teaching_submission(task)
             require_course_capability(
                 course=course,
                 actor=actor,

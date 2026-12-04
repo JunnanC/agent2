@@ -112,12 +112,17 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
     }
   }
 
-  async function download(assetId: string) {
+  async function download(assetId: string, preview = false) {
+    const tab = preview ? window.open("about:blank", "_blank") : null;
+    if (tab) tab.opener = null;
     try {
+      if (preview && !tab) throw new Error("请允许弹出窗口后重试预览");
       const grant = await fileApi.createDownloadGrant(assetId);
       if (!/^\/files\/[A-Za-z0-9_-]+$/.test(grant.download_path)) throw new Error("文件地址无效");
-      window.location.assign(grant.download_path);
+      if (tab) tab.location.replace(`${grant.download_path}?preview=1`);
+      else window.location.assign(grant.download_path);
     } catch (error) {
+      tab?.close();
       toast.notify(error instanceof Error ? error.message : "下载失败", "error");
     }
   }
@@ -140,8 +145,13 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
     <div className="assessment-report-controls">
     {data?.attachment && <section className="section">
       <h3>当前报告附件</h3>
-      <p>{data.attachment.file_name} · {formatDateTime(data.submitted_at ?? "")}</p>
-      <button className="btn" type="button" onClick={() => void download(data.attachment!.asset_id)}>下载报告</button>
+      <div className="assessment-report-file">
+        <p>{data.attachment.file_name} · {formatDateTime(data.submitted_at ?? "")}</p>
+        <div className="asset-actions">
+          <button className="btn" type="button" onClick={() => void download(data.attachment!.asset_id, true)}>预览报告</button>
+          <button className="btn" type="button" onClick={() => void download(data.attachment!.asset_id)}>下载报告</button>
+        </div>
+      </div>
       {data.feedback && <p>已保存评语 · {data.feedback}</p>}
       {direct && data.review_status && <p role="status">{reviewLabel[data.review_status]}</p>}
       {data.released_at && <p>已发布 · {data.signer} · {formatDateTime(data.released_at)}</p>}
@@ -153,17 +163,17 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
         </label>
         <label>评语<textarea className="field" rows={3} maxLength={1000} value={displayedFeedback}
           onChange={(event) => setFeedback(event.target.value)} /></label>
-        {direct && <fieldset className="lab-cases">
+        {direct && <fieldset className="assessment-report-comments">
           <legend>正文批注</legend>
           {paragraphs.data?.paragraphs_unavailable && <p role="alert">无法读取报告段落，可下载原稿核对。</p>}
-          {displayedComments.map((comment, index) => <div key={index} className="lab-form">
+          {displayedComments.map((comment, index) => <div key={index} className="assessment-report-comment">
             <label>正文段落<input className="field" type="number" min="1" required value={comment.paragraph}
               onChange={(event) => setComments(displayedComments.map((item, position) => position === index
                 ? { ...item, paragraph: Number(event.target.value) } : item))} /></label>
             {paragraphs.data?.paragraphs?.find((row) => row.paragraph === comment.paragraph)?.text && <p className="subtle">
               {paragraphs.data.paragraphs.find((row) => row.paragraph === comment.paragraph)?.text}
             </p>}
-            <label>批注<textarea className="field" rows={2} required maxLength={1000} value={comment.text}
+            <label className="assessment-comment-text">批注<textarea className="field" rows={4} required maxLength={1000} value={comment.text}
               onChange={(event) => setComments(displayedComments.map((item, position) => position === index
                 ? { ...item, text: event.target.value } : item))} /></label>
             <button className="btn sm" type="button" onClick={() => setComments(displayedComments.filter((_, position) => position !== index))}>删除批注</button>

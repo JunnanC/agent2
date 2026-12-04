@@ -219,9 +219,10 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
 }) {
   const [pane, setPane] = useState<"statement" | "editor" | "result">("statement");
   const [resultsOpen, setResultsOpen] = useState(true);
+  const [statementCollapsed, setStatementCollapsed] = useState(false);
   const resultBody = useRef<HTMLDivElement>(null);
   const [path, setPath] = useState("");
-  const [stdin, setStdin] = useState("");
+  const [stdin, setStdin] = useState(() => question.samples[0]?.input ?? "");
   const [runId, setRunId] = useState<number | null>(null);
   const [mode, setMode] = useState<"self-test" | "final-run">("self-test");
   const [running, setRunning] = useState(false);
@@ -266,7 +267,7 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
       command.current ??= newIdempotencyKey();
       const result = workspaceFlow
         ? await assessmentApi.attempt(taskId, question.id, nextMode, language, saved.row_version, input, command.current)
-        : await assessmentApi.run(taskId, question.id, language, saved.row_version, stdin, command.current);
+        : await assessmentApi.run(taskId, question.id, language, saved.row_version, input, command.current);
       command.current = null; setMode(nextMode); setRunId(result.id);
       openResults();
     } catch (error) { toast.notify(error instanceof Error ? error.message : "运行请求失败", "error"); }
@@ -276,16 +277,24 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
   const runDisabled = disabled || pending || draft.value === null || (workspaceFlow && !workspaceReady);
   const caseResults = mode === "final-run" && run.data?.case_results?.length
     ? run.data.case_results : question.case_results ?? [];
-  return <article className="assessment-programming" data-pane={pane}>
+  return <article className="assessment-programming" data-pane={pane} data-statement-collapsed={statementCollapsed}>
     <nav className="assessment-pane-picker" aria-label="编程工作区">
       {([["statement", "题目"], ["editor", "代码"], ["result", "结果"]] as const).map(([value, label]) => (
         <button key={value} type="button" className="btn" aria-pressed={pane === value} onClick={() => setPane(value)}>{label}</button>
       ))}
     </nav>
     <section className="assessment-statement" aria-labelledby="assessment-question-title">
+      <header className="assessment-statement-header">
+        <span>题目与实验指导</span>
+        <button type="button" className="btn sm" aria-expanded={!statementCollapsed}
+          aria-controls="assessment-statement-content" onClick={() => setStatementCollapsed(value => !value)}>
+          {statementCollapsed ? "展开实验指导" : "收起实验指导"}
+        </button>
+      </header>
+      <div id="assessment-statement-content" hidden={statementCollapsed}>
       {navigation}
       <h2 className="assessment-question-title" id="assessment-question-title">{question.title}
-        {workspaceFlow ? (question.submitted && <small>已通过 · 已提交</small>) : <small>{question.max_score} 分</small>}
+        {workspaceFlow ? (question.submitted && <small>已通过 · 已保存</small>) : <small>{question.max_score} 分</small>}
       </h2>
       {question.description && <p className="assessment-question-text">{question.description}</p>}
       {question.instructions && <p className="assessment-question-text">{question.instructions}</p>}
@@ -305,6 +314,7 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
         <h3>题目解析</h3><p className="assessment-guidance-text">{question.explanation}</p>
       </div>}
       {question.ai_explanation_available && <AnswerExplanation taskId={taskId} questionId={question.id} />}
+      </div>
     </section>
 
     <section className="assessment-code-workspace" aria-label="代码与调试">
@@ -368,7 +378,7 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
           {workspaceFlow && mode === "final-run" && <CaseList question={question} results={caseResults} onUseInput={disabled ? undefined : setStdin} />}
           <label>自定义输入<textarea className="field" rows={3} value={stdin} disabled={disabled}
             onChange={(e) => { setStdin(e.target.value); command.current = null; }} /></label>
-          <p className="subtle">{workspaceFlow ? "最终运行使用教师的全部用例，通过后自动提交本题。" : "隐藏测试只在正式交卷后执行。"}</p>
+          <p className="subtle">{workspaceFlow ? "最终运行使用教师的全部用例，通过后保存并锁定本题。" : "隐藏测试只在正式交卷后执行。"}</p>
           {workspaceFlow && mode !== "final-run" && <CaseList question={question} results={caseResults} onUseInput={disabled ? undefined : setStdin} />}
         </div>
       </section>
@@ -572,7 +582,7 @@ function AssessmentPage({ taskId }: { taskId: string }) {
     programs.length > 0 && programmingState?.status !== "SUBMITTED" ? "编程与报告" : null,
   ].filter((label): label is string => Boolean(label));
   const serverNow = data ? new Date(data.server_time).getTime() + Date.now() - assessment.dataUpdatedAt : Date.now();
-  const disabled = Boolean(data?.grades_published_at) || (workspaceFlow && (!entered || !data?.workspace_flow)) || !!sectionState && (
+  const disabled = Boolean(data?.grades_published_at || data?.submitted_at && !data.parts?.some(part => part.editable)) || (workspaceFlow && (!entered || !data?.workspace_flow)) || !!sectionState && (
     sectionState.editable === false || serverNow >= new Date(sectionState.deadline).getTime()
   );
 
@@ -589,6 +599,33 @@ function AssessmentPage({ taskId }: { taskId: string }) {
     try {
       if (!await flushAll()) throw new Error("存在未保存内容，请先处理保存失败或冲突");
       submitKey.current ??= newIdempotencyKey();
+      if (data?.direct_assessment && workspaceFlow && !data.submitted_at) {
+        const choiceDrafts = await Promise.all(choices.map(async q => ({ id: q.id, ...await assessmentApi.choiceDraft(taskId, q.id) })));
+        const codeDrafts = await Promise.all(programs.map(async q => {
+          const language = selectedLanguages[q.id] ?? q.selected_language;
+          return { id: q.id, ...await assessmentApi.codeDraft(taskId, q.id, language) };
+        }));
+        const report = data.report_required ? await assessmentApi.attachmentReport(taskId) : null;
+        const missing = [
+          ...choiceDrafts.flatMap((draft, i) => draft.selected_option_ids.length ? [] : [`选择题第 ${i + 1} 题未作答`]),
+          ...programs.flatMap((q, i) => q.submitted ? [] : [`编程题第 ${i + 1} 题尚未通过最终运行`]),
+          ...(data.report_required && !report?.attachment ? ["实验报告尚未上传"] : []),
+        ];
+        const body = {
+          choices: Object.fromEntries(choiceDrafts.map(d => [d.id, d.row_version])),
+          programs: Object.fromEntries(codeDrafts.map(d => [d.id, { language: d.language, row_version: d.row_version }])),
+          report_version: report?.row_version ?? null, confirm_incomplete: missing.length > 0,
+        };
+        const payload = JSON.stringify(body);
+        if (submitPayload.current !== payload) submitKey.current = newIdempotencyKey();
+        submitPayload.current = payload;
+        const key = submitKey.current;
+        setConfirmation({
+          message: missing.length ? `以下内容尚未完成：\n${missing.join("\n")}\n仍要整体提交吗？未完成部分按当前内容计分。` : "选择题、编程题和实验报告将一起提交给教师。",
+          execute: () => assessmentApi.submitOverall(taskId, body, key),
+        });
+        return;
+      }
       if (selectedSection === "CHOICE") {
         const drafts = await Promise.all(choices.map(async (q) => ({ id: q.id, ...await assessmentApi.choiceDraft(taskId, q.id) })));
         const missing = drafts.filter((draft) => !draft.selected_option_ids.length).length;
@@ -626,7 +663,7 @@ function AssessmentPage({ taskId }: { taskId: string }) {
       await confirmation.execute(); submitKey.current = null; setConfirmation(null);
       if (workspaceFlow) {
         await Promise.all([assessment.refetch(), history.refetch()]);
-        toast.notify("选择题已提交");
+        toast.notify(data?.direct_assessment ? "实验已整体提交" : "选择题已提交");
         return;
       }
       const kind = selectedSection === "CHOICE" ? "CHOICE" : "PROGRAMMING";
@@ -700,7 +737,7 @@ function AssessmentPage({ taskId }: { taskId: string }) {
   return <main className={`assessment-workbench${programming ? " assessment-workbench--programming" : ""}${choosing ? " assessment-workbench--choice" : ""}`}>
     <Modal open={confirmation !== null} onClose={() => { if (!busy) setConfirmation(null); }} title="确认交卷"
       actions={<><button className="btn" disabled={busy} onClick={() => setConfirmation(null)}>返回检查</button><button className="btn primary" disabled={busy} onClick={() => void confirmSubmit()}>{busy ? "提交中…" : "确认交卷"}</button></>}>
-      <p>{confirmation?.message}</p><p>{workspaceFlow ? "提交后锁定本次答案。" : "提交后本次内容不能再修改，已提交的版本会保留在交卷历史里。"}</p>
+      <p className="assessment-confirmation-message">{confirmation?.message}</p><p>{workspaceFlow ? "提交后锁定本次答案。" : "提交后本次内容不能再修改，已提交的版本会保留在交卷历史里。"}</p>
     </Modal>
     <header className="assessment-header">
       <div>
@@ -734,7 +771,9 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         {(workspaceFlow ? (data.parts ?? []).map((part) => {
           const name = { CHOICE: "选择题", PROGRAMMING: "编程题", REPORT: "报告" }[part.kind];
           const value = part.score != null ? `${part.score} / ${part.max_score}`
-            : part.status === "SUBMITTED" ? "待评分" : STATUS_LABEL[part.status] ?? "待评分";
+            : data.direct_assessment && !data.submitted_at && part.status === "SUBMITTED"
+              ? part.kind === "PROGRAMMING" ? "全部通过" : "已保存"
+              : part.status === "SUBMITTED" ? "待评分" : STATUS_LABEL[part.status] ?? "待评分";
           const progress = part.total_questions ? `（通过 ${part.passed_questions} / ${part.total_questions} 题）` : "";
           return `${name} ${value}${progress}${part.score_cap < Number(part.max_score) ? `（补做上限 ${part.score_cap}）` : ""}`;
         }) : partLabels).map((label, index) => <span key={label}>
@@ -760,7 +799,7 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         programming && "assessment-program-content", separateGuidance && "assessment-guided-answer", choosing && "assessment-choice-answers",
       ].filter(Boolean).join(" ")}>
     {selectedSection === "REPORT" && workspaceFlow
-      ? data.workspace_flow ? <AttachmentReport taskId={taskId} requirements={data.report_requirements} onChange={() => void assessment.refetch()} />
+      ? data.workspace_flow ? <AttachmentReport taskId={taskId} requirements={data.report_requirements} readOnly={Boolean(data.submitted_at && !data.parts?.find(part => part.kind === "REPORT")?.editable)} onChange={() => void assessment.refetch()} />
         : data.direct_assessment && entered ? <p>报告未提交。</p> : <LoadingState label="正在准备实验报告" />
       : selectedSection === "CHOICE" ? choices.map((question, index) => <ChoiceAnswer key={question.id} taskId={taskId} question={question} register={register} disabled={disabled}
       direct={data.direct_assessment} current={question.id === currentChoice} number={index + 1} onAnswered={updateAnsweredChoice}
@@ -772,7 +811,7 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         && <p role="status">正在准备实验环境…</p>}
       {workspaceFlow && workspace.status === "FAILED" && <p role="alert">实验环境准备失败。
         <button className="btn sm" onClick={() => void workspace.entry.refetch()}>重试准备</button></p>}
-      {workspaceFlow && programmingState?.status === "SUBMITTED" && <p role="status">全部编程题已通过，实验已完成。</p>}
+      {workspaceFlow && programmingState?.status === "SUBMITTED" && <p role="status">全部编程题已通过。{data.submitted_at ? "实验已整体提交。" : "请检查其他部分并整体提交实验。"}</p>}
       {selectedQuestion && <CodeAnswer key={`${selectedQuestion.id}:${language}`} taskId={taskId} question={selectedQuestion}
         language={language} register={register} disabled={disabled || Boolean(selectedQuestion.submitted)}
         navigation={programNavigation} guidance={data.direct_assessment && data.guidance ? <details className="assessment-program-guide">
@@ -806,7 +845,15 @@ function AssessmentPage({ taskId }: { taskId: string }) {
       {data.report_template && <p className="assessment-report-template">教师报告附件：{data.report_template.file_name}<AssetActions assetId={data.report_template.asset_id} title={data.report_template.file_name} /></p>}
       <ReportAnswer taskId={taskId} register={register} disabled={disabled} />
     </>}
-    {workspaceFlow && selectedSection === "CHOICE" && <footer className="panel assessment-submission">
+    {workspaceFlow && data.direct_assessment && <footer className="panel assessment-submission">
+      <div className="assessment-submit-row">
+        <p>{data.submitted_at ? `已整体提交 · ${formatDateTime(data.submitted_at)}` : "作答和报告先保存在本实验中，整体提交后教师才能查看。"}</p>
+        <button type="button" className="btn primary" disabled={busy || !entered || Boolean(data.grades_published_at || data.submitted_at)
+          || !(data.parts ?? []).some(part => serverNow < Date.parse(part.deadline))}
+          onClick={() => void submit()}>{data.submitted_at ? "实验已提交" : busy ? "正在检查…" : "提交整个实验"}</button>
+      </div>
+    </footer>}
+    {workspaceFlow && (!data.direct_assessment || Boolean(data.submitted_at) && choiceState?.status === "RETURNED") && selectedSection === "CHOICE" && <footer className="panel assessment-submission">
       <div className="assessment-submit-row">
         <p>{choiceState?.score != null ? `选择题成绩 ${choiceState.score} / ${choiceState.max_score}`
           : data.grades_published_at ? "本部分已锁定。" : "完成作答后提交选择题。"}</p>

@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -13,7 +14,7 @@ from apps.core.errors import StateConflict
 from apps.courses.models import Enrollment
 from apps.reports.models import ReportSubmission
 
-from .assessment_parts import part_scores
+from .assessment_parts import part_scores, session_for
 from .models import (
     AssessmentRun,
     ExperimentTask,
@@ -25,6 +26,9 @@ from .models import (
 
 def _snapshot(task: ExperimentTask) -> dict[str, Any]:
     parts = part_scores(task)
+    session = session_for(task)
+    if task.publication.direct_assessment and not (session and session.submitted_at):
+        parts = [{**part, "score": "0", "status": "NOT_SUBMITTED"} for part in parts]
     rows = []
     for part in parts:
         status = part["status"]
@@ -50,13 +54,17 @@ def _snapshot(task: ExperimentTask) -> dict[str, Any]:
 
 def release_status(publication: TaskPublication) -> dict[str, Any]:
     tasks = ExperimentTask.objects.filter(publication=publication)
+    effective = tasks.filter(
+        assessmentsession__submitted_at__isnull=True,
+    ).aggregate(latest=Max("effective_deadline"))["latest"]
     return {
         "publication_id": publication.public_id,
-        "deadline": publication.window_end,
+        "deadline": max(publication.window_end, effective or publication.window_end),
         "grades_published_at": publication.grades_published_at,
         "pending_reports": ReportSubmission.objects.filter(
             task__in=tasks,
             status="SUBMITTED",
+            task__assessmentsession__submitted_at__isnull=False,
         )
         .exclude(review_status="READY")
         .count(),
@@ -82,9 +90,11 @@ def release_grades(
     if publication.grades_published_at:
         return release_status(publication)
     now = timezone.now()
-    if publication.status not in {"PUBLISHED", "CLOSED"} or now < publication.window_end:
+    if publication.status not in {"PUBLISHED", "CLOSED"}:
         raise StateConflict(detail={"publication": "deadline_not_reached_or_unpublished"})
     status = release_status(publication)
+    if now < status["deadline"]:
+        raise StateConflict(detail={"publication": "deadline_not_reached_or_unpublished"})
     blockers = {name: status[name] for name in ("pending_reports", "pending_runs", "open_redos")}
     if any(blockers.values()):
         raise StateConflict(detail=blockers)
@@ -96,7 +106,10 @@ def release_grades(
     )
     task_ids = [task.pk for task in tasks]
     signer = publication.course.owner
-    for report in ReportSubmission.objects.filter(task_id__in=task_ids, status="SUBMITTED"):
+    for report in ReportSubmission.objects.filter(
+        task_id__in=task_ids, status="SUBMITTED",
+        task__assessmentsession__submitted_at__isnull=False,
+    ):
         suggestion = report.ai_review
         compare_and_swap(
             ReportSubmission,

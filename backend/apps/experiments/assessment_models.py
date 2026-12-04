@@ -197,6 +197,8 @@ class ReportGrade(VersionedModel):
 
 class AssessmentSession(VersionedModel):
     task = models.OneToOneField("experiments.ExperimentTask", on_delete=models.PROTECT)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    submission_snapshot = models.JSONField(default=dict)
     current_question = models.ForeignKey(
         "experiments.PublicationTask", on_delete=models.PROTECT, null=True, blank=True,
     )
