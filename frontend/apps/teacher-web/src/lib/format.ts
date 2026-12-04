@@ -88,9 +88,18 @@ export function apiErrorMessage(error: unknown): string {
   const fallback = "请求失败，请稍后重试。";
   if (error && typeof error === "object" && "payload" in error) {
     const payload = (error as {
-      payload?: { message?: string; detail?: { hint?: unknown } | null };
+      payload?: { message?: string; detail?: { hint?: unknown; environment?: unknown } | null };
     }).payload;
     const message = payload?.message ?? "";
+    const environment = payload?.detail?.environment;
+    const environmentMessages: Record<string, string> = {
+      runtime_not_enabled: "该实验环境的运行时已停用，请在实验环境中重新选择已启用的运行时。",
+      image_not_approved: "该实验环境的镜像尚未审批通过或扫描未通过，请重新选择已审批镜像。",
+      runtime_capacity_exceeded: "该实验环境的 CPU 或内存超过运行节点容量，请降低资源配置或更换运行时。",
+      approved_runtime_and_image_required: "所选运行时或镜像已不可用，请刷新实验环境并重新选择。",
+      publication_has_no_runtime: "该实验发布时未配置编程环境，请先检查实验配置。",
+    };
+    if (typeof environment === "string" && environmentMessages[environment]) return environmentMessages[environment];
     const hint = typeof payload?.detail?.hint === "string" ? payload.detail.hint : "";
     if (hint && !message.includes(hint)) {
       return message ? `${message}：${hint}` : hint;

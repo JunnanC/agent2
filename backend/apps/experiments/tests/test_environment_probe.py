@@ -9,6 +9,17 @@ from apps.provisioning.stdio import resolve_stdio_image
 
 
 class EnvironmentProbeTests(SimpleTestCase):
+    def test_uncached_approved_registry_image_is_pulled_by_digest(self):
+        client = Mock()
+        reference = "registry.example/stdio@sha256:approved"
+        client.images.get.side_effect = [
+            ImageNotFound("missing repository digest"),
+            ImageNotFound("missing local image ID"),
+            SimpleNamespace(id="sha256:config"),
+        ]
+        assert resolve_stdio_image(client, reference, "sha256:approved") == reference
+        client.images.pull.assert_called_once_with(reference)
+
     def test_local_build_uses_only_matching_approved_image_id(self):
         client = Mock()
         client.images.get.side_effect = [

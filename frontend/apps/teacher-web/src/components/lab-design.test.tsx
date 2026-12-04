@@ -8,7 +8,7 @@ import { LabDesignDialog } from "./lab-design";
 vi.mock("@edu/api-client", () => ({ labAssessmentApi: {
   environments: vi.fn(async () => ({ rows: [] })), suggest: vi.fn(),
   design: vi.fn(), saveDesign: vi.fn(),
-}, teachingApi: { courseResource: vi.fn(async () => ({ rows: [{ public_id: "chapter", title: "排序算法" }] })) }, assessmentPartsApi: { uploadTemplate: vi.fn() } }));
+}, teachingApi: { courseResource: vi.fn(async () => ({ rows: [{ public_id: "chapter", title: "排序算法" }], total: 1 })) }, assessmentPartsApi: { uploadTemplate: vi.fn() } }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 function show() {
@@ -54,7 +54,7 @@ it("normalizes leading zeroes while allowing an empty quantity", async () => {
   client.clear();
 });
 
-it("removes a saved report template without changing the legacy chapter reference", async () => {
+it("restores the chapter and removes a saved report template", async () => {
   vi.mocked(labAssessmentApi.design).mockResolvedValue({
     public_id: "draft", row_version: 3, title: "排序实验", environment_id: null, course_chapter_id: "chapter",
     window_start: "2026-12-01T00:00:00Z", window_end: "2026-12-20T00:00:00Z",
@@ -65,11 +65,12 @@ it("removes a saved report template without changing the legacy chapter referenc
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><LabDesignDialog courseId="course" publicationId="draft" onClose={() => {}} onSaved={() => {}} /></ToastProvider></QueryClientProvider>);
   expect(await screen.findByText("已保存：实验报告.docx")).toBeInTheDocument();
-  expect(screen.queryByLabelText("所属课程章节")).not.toBeInTheDocument();
+  expect(await screen.findByRole("option", { name: "排序算法" })).toBeInTheDocument();
+  expect(screen.getByLabelText("所属课程章节")).toHaveValue("chapter");
   fireEvent.click(screen.getByRole("button", { name: "删除报告模板" }));
   fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
   await waitFor(() => expect(labAssessmentApi.saveDesign).toHaveBeenCalledWith("course", expect.objectContaining({ remove_report_template: true }), { id: "draft", version: 3 }));
-  expect(vi.mocked(labAssessmentApi.saveDesign).mock.calls[0]?.[1]).not.toHaveProperty("course_chapter_id");
+  expect(vi.mocked(labAssessmentApi.saveDesign).mock.calls[0]?.[1]).toHaveProperty("course_chapter_id", "chapter");
   expect(assessmentPartsApi.uploadTemplate).not.toHaveBeenCalled();
   client.clear();
 });
@@ -84,5 +85,43 @@ it("allows cancelling a selected file and choosing the same file again", async (
   expect(screen.queryByText("待保存：test.docx")).not.toBeInTheDocument();
   fireEvent.change(input, { target: { files: [file] } });
   expect(screen.getByText("待保存：test.docx")).toBeInTheDocument();
+  client.clear();
+});
+
+it("keeps the selected chapter and file when upload fails, then retries the same draft", async () => {
+  vi.mocked(labAssessmentApi.saveDesign)
+    .mockResolvedValueOnce({ public_id: "new-draft", row_version: 1 })
+    .mockResolvedValueOnce({ public_id: "new-draft", row_version: 2 });
+  vi.mocked(assessmentPartsApi.uploadTemplate)
+    .mockRejectedValueOnce(new Error("上传失败"))
+    .mockResolvedValueOnce({ row_version: 3 } as never);
+  const client = show();
+  await screen.findByRole("option", { name: "排序算法" });
+  fireEvent.change(screen.getByLabelText("所属课程章节"), { target: { value: "chapter" } });
+  fireEvent.change(screen.getByLabelText("实验名称"), { target: { value: "排序实验" } });
+  fireEvent.change(screen.getByLabelText("截止时间"), { target: { value: "2027-01-01T12:00" } });
+  const file = new File(["word"], "报告模板.docx");
+  fireEvent.change(screen.getByLabelText("上传报告模板（Word）"), { target: { files: [file] } });
+  fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
+  await waitFor(() => expect(assessmentPartsApi.uploadTemplate).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByRole("button", { name: "保存实验草稿" })).toBeEnabled());
+  expect(screen.getByText("待保存：报告模板.docx")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
+  await waitFor(() => expect(assessmentPartsApi.uploadTemplate).toHaveBeenCalledTimes(2));
+  expect(labAssessmentApi.saveDesign).toHaveBeenLastCalledWith("course", expect.objectContaining({ course_chapter_id: "chapter" }), { id: "new-draft", version: 1 });
+  expect(await screen.findByText("已保存：报告模板.docx")).toBeInTheDocument();
+  client.clear();
+});
+
+it("does not silently discard an attachment when report points are zero", async () => {
+  const client = show();
+  const input = await screen.findByLabelText("上传报告模板（Word）");
+  fireEvent.change(screen.getByLabelText("实验名称"), { target: { value: "排序实验" } });
+  fireEvent.change(screen.getByLabelText("截止时间"), { target: { value: "2027-01-01T12:00" } });
+  fireEvent.change(input, { target: { files: [new File(["word"], "报告.docx")] } });
+  fireEvent.change(screen.getByLabelText("报告满分"), { target: { value: "0" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
+  expect(await screen.findByText("已选择报告模板，请先设置报告满分")).toBeInTheDocument();
+  expect(labAssessmentApi.saveDesign).not.toHaveBeenCalled();
   client.clear();
 });

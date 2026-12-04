@@ -11,6 +11,7 @@ import { LabEnvironments, TestLabEnvironment } from "@/components/lab-environmen
 import { PRECHECK_STATUS_LABEL, apiErrorMessage, formatDateTime } from "@/lib/format";
 import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { precheckFailureMessage } from "@/lib/precheck-errors";
+import { allPages } from "@/lib/all-pages";
 
 interface PrecheckStage {
   status: string;
@@ -38,6 +39,10 @@ function PublicationList({ courseId }: { courseId: string }) {
   });
 
   const rows = useMemo(() => publications.data?.rows ?? [], [publications.data]);
+  const chapters = useQuery({
+    queryKey: ["lab-design-chapters", courseId],
+    queryFn: () => allPages(page => teachingApi.courseResource<{ public_id: string; title: string }>(courseId, "chapters", { page })),
+  });
 
   /** 预检面板：取第一门待处理发布（DRAFT/PRECHECK/READY）的最新预检运行 */
   const pendingPublication = rows.find((row) => row.template_version_id
@@ -133,7 +138,7 @@ function PublicationList({ courseId }: { courseId: string }) {
             />
           )}
         >
-          <ul className="publication-list" role="list" aria-label="实验发布列表">
+          <ul className="publication-list" aria-label="实验发布列表">
             {rows.map((row) => {
               const allowed = row.allowed_actions ?? [];
               const status = publicationStatus(row, now);
@@ -144,6 +149,10 @@ function PublicationList({ courseId }: { courseId: string }) {
                 <li className="publication-row" key={row.public_id}>
                   <div className="publication-title">
                     <strong>{row.title}</strong>
+                    <small>{row.course_chapter_id
+                      ? chapters.data?.find(chapter => chapter.public_id === row.course_chapter_id)?.title
+                        ?? (chapters.isPending ? "所属章节读取中" : chapters.isError ? "所属章节读取失败" : "原所属章节已不可用")
+                      : "未分配章节"}</small>
                     {row.template_name && <small>{row.template_name}{row.version_no ? ` · v${row.version_no}` : ""}</small>}
                   </div>
                   <div className="publication-window" aria-label="时间窗口">

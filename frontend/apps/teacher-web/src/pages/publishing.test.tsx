@@ -7,7 +7,7 @@ import { teachingApi } from "@edu/api-client";
 import { Publishing } from "./publishing";
 
 vi.mock("@edu/api-client", () => ({ teachingApi: {
-  courseResource: vi.fn(async () => ({ rows: [{ public_id: "chapter-1", title: "第一章" }] })),
+  courseResource: vi.fn(async () => ({ rows: [{ public_id: "chapter-1", title: "第一章" }], total: 1 })),
   templates: vi.fn(async () => ({ rows: [] })),
   rubrics: vi.fn(async () => ({ rows: [] })),
   publications: vi.fn(async () => ({ rows: [{ public_id: "p1", status: "DRAFT", title: "实验", template_version_id: "v1" }] })),
