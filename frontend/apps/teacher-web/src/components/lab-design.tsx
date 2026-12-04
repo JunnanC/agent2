@@ -1,6 +1,7 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { assessmentPartsApi, labAssessmentApi, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
+import { assessmentPartsApi, labAssessmentApi, teachingApi, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
+import { allPages } from "@/lib/all-pages";
 import { useToast } from "@edu/ui";
 import { apiErrorMessage } from "@/lib/format";
 import "./lab-workbench.css";
@@ -18,7 +19,7 @@ function localDate(value: string) {
 
 function blankDesign(): LabDesignInput {
   return {
-    title: "", guidance: "", report_requirements: "", environment_id: "",
+    course_chapter_id: "", title: "", guidance: "", report_requirements: "", environment_id: "",
     window_start: localDate(new Date().toISOString()), window_end: "",
     questions: [], part_maxima: { CHOICE: "0", PROGRAMMING: "0", REPORT: "0" },
   };
@@ -52,7 +53,7 @@ export function LabDesignDialog({ courseId, publicationId, onClose, onSaved }: {
   if (saved.data) {
     const { design, title, window_start, window_end, environment_id } = saved.data;
     initial = {
-      ...design, title, environment_id: environment_id ?? "",
+      ...design, title, course_chapter_id: saved.data.course_chapter_id ?? "", environment_id: environment_id ?? "",
       window_start: localDate(window_start), window_end: localDate(window_end),
       questions: design.questions.map((item) => {
         const language = item.question_spec.allowed_languages?.[0];
@@ -98,6 +99,11 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const chapters = useQuery({
+    queryKey: ["lab-design-chapters", courseId],
+    queryFn: () => allPages(page => teachingApi.courseResource<{ public_id: string; title: string }>(courseId, "chapters", { page })),
+  });
+  const [savedTemplateName, setSavedTemplateName] = useState(reportTemplateName);
   const [form, setForm] = useState(initial);
   const [purpose, setPurpose] = useState("");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
@@ -145,10 +151,12 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
         window_end: new Date(form.window_end).toISOString(),
       }, savedTarget);
       setSavedTarget({ id: result.public_id, version: result.row_version });
+      if (removeTemplate) setSavedTemplateName(undefined);
       setRemoveTemplate(false);
       if (reportFile && Number(form.part_maxima.REPORT) > 0) {
         const uploaded = await assessmentPartsApi.uploadTemplate(courseId, result.public_id, reportFile, result.row_version);
         setSavedTarget({ id: result.public_id, version: uploaded.row_version });
+        setSavedTemplateName(reportFile.name);
         setReportFile(null);
       }
       return result;
@@ -161,7 +169,8 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (Number(form.part_maxima.REPORT) > 0 && !reportFile && !savedTarget) { toast.notify("请上传教师报告模板", "error"); return; }
+    if (reportFile && Number(form.part_maxima.REPORT) <= 0) { toast.notify("已选择报告模板，请先设置报告满分", "error"); return; }
+    if (Number(form.part_maxima.REPORT) > 0 && !reportFile && !savedTemplateName && !removeTemplate) { toast.notify("请上传教师报告模板", "error"); return; }
     if (!save.isPending && !suggest.isPending) save.mutate();
   }
 
@@ -174,6 +183,12 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
         <option value="">请选择环境（编程题必选）</option>
         {environments.map((item) => <option key={item.public_id} value={item.public_id}>{item.display_name}</option>)}
       </select></label>
+      <label className="lab-chapter-field">所属课程章节<select className="field" value={form.course_chapter_id ?? ""}
+        disabled={chapters.isPending || chapters.isError}
+        onChange={event => update("course_chapter_id", event.target.value)}>
+        <option value="">未分配章节</option>
+        {chapters.data?.map(item => <option key={item.public_id} value={item.public_id}>{item.title}</option>)}
+      </select>{chapters.isError && <span role="alert">章节读取失败。<button type="button" className="btn sm" onClick={() => void chapters.refetch()}>重试</button></span>}</label>
       <label>开放时间<input className="field" type="datetime-local" value={form.window_start} required
         onChange={(event) => update("window_start", event.target.value)} /></label>
       <label>截止时间<input className="field" type="datetime-local" value={form.window_end} required
@@ -190,7 +205,7 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
     <label>实验指导<textarea className="field" rows={4} maxLength={30000} value={form.guidance}
       onChange={(event) => update("guidance", event.target.value)} /></label>
     <FileSelection label="上传报告模板（Word）" accept=".docx" file={reportFile}
-      savedName={removeTemplate ? undefined : reportTemplateName}
+      savedName={removeTemplate ? undefined : savedTemplateName}
       onChange={file => { setReportFile(file); if (file && Number(form.part_maxima.REPORT) === 0) update("part_maxima", { ...form.part_maxima, REPORT: "100" }); }}
       onRemoveSaved={() => setRemoveTemplate(true)} />
     <p className="subtle">学生下载教师附件，在本地填写后上传报告。</p>
@@ -309,13 +324,18 @@ function FileSelection({ label, accept, file, savedName, onChange, onRemoveSaved
   onChange: (file: File | null) => void; onRemoveSaved?: () => void;
 }) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   return <div className="lab-file-selection">
     <label htmlFor={id}>{label}</label>
-    <input id={id} type="file" accept={accept} onChange={event => {
+    <input id={id} ref={input} className="lab-file-input" type="file" accept={accept} onChange={event => {
       const selected = event.currentTarget.files?.[0];
       if (selected) onChange(selected);
       event.currentTarget.value = "";
     }} />
+    <div className="lab-file-controls">
+      <button className="btn sm" type="button" onClick={() => input.current?.click()}>{file || savedName ? "替换文件" : "选择文件"}</button>
+      {!file && !savedName && <span className="subtle">尚未上传文件</span>}
+    </div>
     {(file || savedName) && <div className="lab-file-row">
       <span className="lab-file-name">{file ? "待保存：" : "已保存："}{file?.name ?? savedName}</span>
       <button type="button" className="btn sm" onClick={() => file ? onChange(null) : onRemoveSaved?.()}>

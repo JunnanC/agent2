@@ -39,6 +39,10 @@
 .lab-design-page .field { width: 100%; min-width: 0; }
 @media(max-width: 800px) { .lab-design-page { padding: 16px; } .lab-design-page .lab-question-workspace, .lab-design-page .lab-fields, .lab-design-page .lab-maxima { grid-template-columns: 1fr; } .lab-design-page .lab-question-tabs { position: static; max-height: 220px; } .lab-inline-action { flex-wrap: wrap; } }
 .lab-file-selection { display: grid; gap: 8px; min-width: 0; }
+.lab-file-controls { display: flex; align-items: center; gap: 12px; }
+.lab-file-input { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lab-file-selection:has(.lab-file-input:focus-visible) .lab-file-controls .btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lab-design-page .lab-chapter-field { grid-column: 1 / -1; }
 .lab-file-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 6px; }
 .lab-file-name { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
 .teacher-b .publication-list { list-style: none; padding: 0; }
@@ -54,7 +58,11 @@
 .publication-title small, .publication-state small, .publication-window span { display: block; color: var(--muted); }
 .publication-window, .publication-state { font-size: 12px; }
 .publication-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.teacher-b .publication-actions .btn { min-height: 32px; padding-inline: 8px; font-size: 13px; white-space: normal; }
+.teacher-b .publication-actions .btn { min-height: 32px; padding-inline: 8px; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+@media (760px < width <= 1100px) {
+  .publication-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; }
+  .publication-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
 @media (width <= 760px) {
   .publication-row { grid-template-columns: minmax(0, 1fr) auto; }
   .publication-title { grid-column: 1 / -1; }

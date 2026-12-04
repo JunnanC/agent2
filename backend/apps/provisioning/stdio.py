@@ -85,7 +85,14 @@ def resolve_stdio_image(client: Any, reference: str, digest: str) -> str:
         client.images.get(reference)
         return reference
     except ImageNotFound:
-        local = client.images.get(digest)
+        try:
+            local = client.images.get(digest)
+        except ImageNotFound:
+            # Other nodes may not have cached this approved registry image yet.
+            # Fetch the immutable digest, never a mutable repository tag.
+            client.images.pull(reference)
+            client.images.get(reference)
+            return reference
         if local.id != digest:
             raise RuntimeError("Local image does not match approved digest") from None
         return str(local.id)
