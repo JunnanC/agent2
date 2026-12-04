@@ -8,6 +8,7 @@ import type { CalendarItem } from "@edu/ui";
 import { isTaskActionable, studentTaskHref, studentTaskStatus, taskStatusTone, formatDate } from "@/lib/task-format";
 import { StudentJournal } from "@/components/student-journal";
 import { ExperimentReviewDialog } from "@/components/experiment-review-dialog";
+import { StudentAgent } from "@/components/course-agent";
 import { listStudentTasks } from "@/lib/student-tasks";
 import { useStudentTimetable } from "@/lib/use-student-timetable";
 
@@ -120,6 +121,7 @@ export function Home() {
       </StudentJournal>
       {showExperiments && <ExperimentReviewDialog tasks={tasks} loading={tasksQuery.isLoading}
         error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} onClose={() => setShowExperiments(false)} />}
+      <StudentAgent />
     </>
   );
 }
