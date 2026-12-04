@@ -332,6 +332,9 @@ export const authFlow = {
   register: async (values: { email: string; username: string; display_name: string; password: string }): Promise<void> => {
     await request("/auth/register", { method: "POST", body: values });
   },
+  activateStudent: async (values: { student_number: string; code: string; password: string }): Promise<void> => {
+    await request("/auth/activate-student", { method: "POST", body: values });
+  },
   verifyEmail: async (token: string): Promise<void> => {
     await request("/auth/verify-email", { method: "POST", body: { token } });
   },

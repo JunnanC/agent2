@@ -223,15 +223,13 @@ def _content_snapshot(template: TemplateVersion) -> dict[str, Any]:
                 "digest": "",
             }
         )
-        profile = (
-            _resource_snapshot(
+        profile = {}
+        if has_programming:
+            profile = template.environment_snapshot or _resource_snapshot(
                 template.resource_profile,
                 runtime_type=template.runtime_type,
                 source_id=template.public_id,
             )
-            if has_programming
-            else {}
-        )
         return {
             "chapters": [
                 {

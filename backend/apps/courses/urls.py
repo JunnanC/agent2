@@ -324,8 +324,13 @@ urlpatterns = [
         name="teaching-invitations",
     ),
     path(
+        "teaching/courses/<str:course_id>/enrollment-imports",
+        TeachingImportView.as_view(http_method_names=["get", "head", "options"]),
+        name="teaching-enrollment-import-list",
+    ),
+    path(
         "teaching/courses/<str:course_id>/enrollment-imports/precheck",
-        TeachingImportView.as_view(),
+        TeachingImportView.as_view(http_method_names=["post", "options"]),
         name="teaching-enrollment-import-precheck",
     ),
     path(

@@ -11,6 +11,7 @@ import {
 import type { ChartSeries } from "@edu/ui";
 
 const PERIOD_DAYS: Record<string, number> = { term: 56, month: 30 };
+const sections = [["grades", "已发布成绩"], ["history", "历史成绩与补做"], ["completion", "完成情况"]] as const;
 
 type DailyMetricRow = { period_start: string; metrics: Record<string, unknown> };
 
@@ -24,6 +25,7 @@ function completionRateOf(row: DailyMetricRow): number | null {
 
 export function Analytics() {
   const { courseId = "" } = useParams();
+  const [section, setSection] = useState<typeof sections[number][0]>("grades");
   const [period, setPeriod] = useState<"term" | "month">("term");
   const days = PERIOD_DAYS[period] ?? 28;
 
@@ -92,8 +94,15 @@ export function Analytics() {
 
   return (
     <>
+      <div className="course-actions" role="group" aria-label="成绩分析视图">
+        {sections.map(([id, label]) => <button key={id} className="btn sm" type="button" aria-pressed={section === id}
+          onClick={() => setSection(id)}>{label}</button>)}
+      </div>
+      {section === "grades" && <ReleasedGradeBoard key={courseId} courseId={courseId} />}
+      {section === "history" && <GradeAnalysis key={courseId} courseId={courseId} />}
+      {section === "completion" && <>
       <div className="tab-head">
-        <h2>教学分析</h2>
+        <h2>完成情况</h2>
         <div className="page-actions">
           <select className="field" style={{ width: 130 }} aria-label="统计周期" value={period}
             onChange={(event) => setPeriod(event.target.value === "month" ? "month" : "term")}>
@@ -102,11 +111,6 @@ export function Analytics() {
           </select>
         </div>
       </div>
-      <ReleasedGradeBoard key={courseId} courseId={courseId} />
-      <details className="section"><summary>历史任务成绩与补做</summary>
-        <GradeAnalysis key={courseId} courseId={courseId} />
-      </details>
-
       <Panel className="section">
         <RequestStateView loading={progress.isLoading && !rows.length}
           error={progress.error ?? publications.error}
@@ -169,6 +173,7 @@ export function Analytics() {
           </RequestStateView>
         </Panel>
       </div>
+      </>}
     </>
   );
 }

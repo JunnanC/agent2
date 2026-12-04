@@ -1,16 +1,15 @@
-import { request, newIdempotencyKey } from "@edu/auth-client";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { assessmentPartsApi, teachingApi } from "@edu/api-client";
-import type { Chapter, Publication, Template } from "@edu/api-client";
+import type { Publication } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import {
-  ConfirmDialog, EmptyState, Modal, Panel, RequestStateView, StatusBadge, useToast,
+  ConfirmDialog, EmptyState, Panel, RequestStateView, StatusBadge, useToast,
 } from "@edu/ui";
-import { RubricCreate } from "@/components/rubric-create";
 import { LabEnvironments, TestLabEnvironment } from "@/components/lab-environments";
-import { PRECHECK_STATUS_LABEL, PUBLICATION_STATUS_LABEL, apiErrorMessage, formatDateTime } from "@/lib/format";
+import { PRECHECK_STATUS_LABEL, apiErrorMessage, formatDateTime } from "@/lib/format";
+import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { precheckFailureMessage } from "@/lib/precheck-errors";
 
 interface PrecheckStage {
@@ -18,64 +17,25 @@ interface PrecheckStage {
   message?: string;
 }
 
-function toIso(value: string): string {
-  // datetime-local 值转 UTC ISO;浏览器时区解释,后端保存为 aware datetime
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
-}
-
-const initialCreateForm = {
-  chapterId: "",
-  templateId: "",
-  rubricId: "",
-  title: "",
-  description: "",
-  window_start: "",
-  window_end: "",
-  score_release_at: "",
-  assignment_deadline: "",
-  report_required: true,
-  review_mode: "MANUAL",
-};
-
 export function Publishing() {
   const { courseId = "" } = useParams();
+  const [params] = useSearchParams();
+  const templateId = params.get("template");
+  if (templateId) return <Navigate replace to={`/courses/${courseId}/templates/${encodeURIComponent(templateId)}/edit`} />;
+  return <PublicationList courseId={courseId} />;
+}
+
+function PublicationList({ courseId }: { courseId: string }) {
   const toast = useToast();
-  const [searchParams] = useSearchParams();
   const [withdrawTarget, setWithdrawTarget] = useState<Publication | null>(null);
   const [closeTarget, setCloseTarget] = useState<Publication | null>(null);
-  const [createOpen, setCreateOpen] = useState(Boolean(searchParams.get("template")));
   const navigate = useNavigate();
   const [environmentsOpen, setEnvironmentsOpen] = useState(false);
-  const [createForm, setCreateForm] = useState({ ...initialCreateForm, templateId: searchParams.get("template") ?? "" });
 
   const publications = useQuery({
     queryKey: keys.publications(courseId, {}),
     queryFn: () => teachingApi.publications(courseId, {}),
   });
-
-  const courseChapters = useQuery({ queryKey: keys.courseResource(courseId, "chapters"), queryFn: () => teachingApi.courseResource<Chapter>(courseId, "chapters") });
-  const templates = useQuery({
-    queryKey: keys.templates(courseId),
-    queryFn: () => teachingApi.templates(courseId),
-    enabled: createOpen,
-  });
-  const rubrics = useQuery({
-    queryKey: keys.rubrics(courseId),
-    queryFn: () => teachingApi.rubrics(courseId),
-    enabled: createOpen,
-  });
-
-  const selectedTemplate: Template | undefined = (templates.data?.rows ?? [])
-    .find((row) => row.public_id === createForm.templateId);
-  const selectedRubric = (rubrics.data?.rows ?? []).find((row) => row.public_id === createForm.rubricId);
-  const selectedVersion = useQuery({
-    queryKey: keys.templateVersion(courseId, selectedTemplate?.current_version_id ?? ""),
-    queryFn: () => teachingApi.templateVersion(courseId, selectedTemplate!.current_version_id!),
-    enabled: Boolean(selectedTemplate?.current_version_id && createOpen),
-  });
-  const hasProgramming = selectedVersion.data?.chapters?.some((chapter) =>
-    chapter.tasks.some((task) => task.task_type === "PROGRAMMING" || !["SINGLE_CHOICE", "MULTIPLE_CHOICE"].includes(task.task_type))) ?? true;
 
   const rows = useMemo(() => publications.data?.rows ?? [], [publications.data]);
 
@@ -98,9 +58,12 @@ export function Publishing() {
   const precheckPassed = precheckStages.filter((stage) => stage.status === "SUCCEEDED").length;
   const precheckTotal = precheckStages.length;
 
-  const taskTotal = rows
-    .filter((row) => row.status === "PUBLISHED")
-    .reduce((sum, row) => sum + (row.audience_count ?? 0), 0);
+  const now = usePublicationClock(rows);
+  const counts = new Map<string, number>([["待开放", 0], ["进行中", 0], ["已截止", 0], ["已关闭", 0], ["已撤回", 0]]);
+  for (const row of rows) {
+    const { label } = publicationStatus(row, now);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
 
   const invalidate = () => void publications.refetch();
   const templateUpload = useMutation({
@@ -142,49 +105,6 @@ export function Publishing() {
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
 
-  const assignChapter = useMutation({
-    mutationFn: ({publication, chapterId}: {publication: Publication; chapterId: string}) => request(`/teaching/courses/${courseId}/experiments/${publication.public_id}/course-chapter`, {method:"PATCH", body:{chapter_id:chapterId}, ifMatch:publication.row_version, idempotencyKey:newIdempotencyKey()}),
-    onSuccess: () => { void publications.refetch(); toast.notify("实验所属章节已更新"); },
-    onError: (error: Error) => toast.notify(apiErrorMessage(error), "error"),
-  });
-  const createPublication = useMutation({
-    mutationFn: () => {
-      const versionId = selectedTemplate?.current_version_id ?? "";
-      const rubricVersionId = selectedRubric?.current_version_id ?? "";
-      if (!versionId) {
-        return Promise.reject(new Error("请选择已发布实验模板"));
-      }
-      return teachingApi.createPublication(courseId, {
-        template_version_id: versionId,
-        rubric_version_id: hasProgramming && createForm.report_required ? rubricVersionId || null : null,
-        title: createForm.title.trim(),
-        course_chapter_id: createForm.chapterId,
-        description: createForm.description.trim(),
-        audience_mode: "ALL_ACTIVE",
-        late_enrollment_policy: "DO_NOT_ASSIGN",
-        window_start: toIso(createForm.window_start),
-        window_end: toIso(createForm.window_end),
-        score_release_at: createForm.score_release_at ? toIso(createForm.score_release_at) : null,
-        assignment_deadline: createForm.assignment_deadline ? toIso(createForm.assignment_deadline) : undefined,
-        report_required: hasProgramming && createForm.report_required,
-        review_mode: createForm.review_mode,
-        prerequisites: [],
-      });
-    },
-    onSuccess: () => {
-      toast.notify("发布草稿已创建，运行预检通过后发布");
-      setCreateOpen(false);
-      setCreateForm({ ...initialCreateForm });
-      invalidate();
-    },
-    onError: (error) => toast.notify(error instanceof Error ? error.message : apiErrorMessage(error), "error"),
-  });
-
-  const createReady = Boolean(
-    createForm.chapterId && createForm.templateId && createForm.title.trim()
-    && createForm.window_start && createForm.window_end,
-  );
-
   return (
     <>
       <div className="tab-head">
@@ -196,6 +116,10 @@ export function Publishing() {
       </div>
 
       <Panel>
+        {rows.length > 0 && <p className="subtle" role="status" aria-label="实验状态统计">
+          {[...counts].filter(([label, count]) => count > 0 || label === "进行中" || label === "已截止")
+            .map(([label, count]) => `${label} ${count}`).join(" · ")}
+        </p>}
         <RequestStateView
           loading={publications.isLoading}
           error={publications.error}
@@ -209,95 +133,81 @@ export function Publishing() {
             />
           )}
         >
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr><th>实验发布</th><th>版本</th><th>对象</th><th>时间窗口</th><th>任务数</th><th>状态</th><th className="table-actions">操作</th></tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const allowed = row.allowed_actions ?? [];
-                  const direct = !row.template_version_id;
-                  const environmentId = "environment_id" in row && typeof row.environment_id === "string"
-                    ? row.environment_id : "";
-                  return (
-                    <tr key={row.public_id}>
-                      <td><strong>{row.title}</strong><small style={{ display: "block" }}>{row.template_name ?? row.template_version_id}</small>
-                        <select className="field" aria-label={`${row.title} 所属课程章节`} value={row.course_chapter_id ?? ""} disabled={assignChapter.isPending} onChange={event => assignChapter.mutate({publication:row,chapterId:event.target.value})}><option value="" disabled>尚未归入章节</option>{courseChapters.data?.rows.map(chapter => <option key={chapter.public_id} value={chapter.public_id}>{chapter.title}</option>)}</select>
-                      </td>
-                      <td>{row.version_no ? `v${row.version_no}` : "—"}</td>
-                      <td>
-                        {row.audience_count
-                          ? <span>{row.audience_count} 名学生</span>
-                          : <span className="subtle">—</span>}
-                      </td>
-                      <td data-wrap>
-                        {row.status === "PUBLISHED"
-                          ? `${formatDateTime(row.window_start)} — ${formatDateTime(row.window_end)}`
-                          : row.window_start ? `${formatDateTime(row.window_start)} — ${formatDateTime(row.window_end)}`
-                            : "待设置"}
-                      </td>
-                      <td>{row.audience_count ?? "—"}</td>
-                      <td>
-                        <StatusBadge tone={row.status === "PUBLISHED" ? "good"
-                          : row.status === "FAILED" ? "bad"
-                            : row.status === "DRAFT" || row.status === "PRECHECK" || row.status === "READY" ? "warn"
-                              : "neutral"}>
-                          {PUBLICATION_STATUS_LABEL[row.status] ?? row.status}
-                        </StatusBadge>
-                        {row.status === "FAILED" && row.publication_error ? (
-                          <small style={{ display: "block", color: "var(--red)" }}>
-                            {row.publication_error.message ?? row.publication_error.code}
-                          </small>
-                        ) : null}
-                      </td>
-                      <td className="table-actions"><div className="publication-actions">
-                        {(!direct || row.status !== "DRAFT") && <Link className="btn sm"
-                          to={`/courses/${courseId}/publishing/${row.public_id}/reviews${direct ? "?tab=reports&direct=1" : ""}`}>报告与评审</Link>}
-                        {direct && row.status === "DRAFT" && <button type="button" className="btn sm"
-                          onClick={() => navigate(`/courses/${courseId}/experiments/${row.public_id}/edit`)}>编辑草稿</button>}
-                        {direct && environmentId && <TestLabEnvironment courseId={courseId}
-                          environmentId={environmentId} publicationId={row.public_id} />}
-                        {["DRAFT", "PUBLISH_FAILED"].includes(row.status) && (!direct || row.report_required) && <label className="btn sm" aria-label={`${row.title}的报告模板`}>
-                          <span>{row.report_template ? "替换报告模板" : "上传报告模板"}</span>
-                          <input type="file" accept={direct ? ".docx" : ".docx,.pdf,.md,.txt"} className="report-template-file-input"
-                            aria-label={`上传 ${row.title} 的报告模板`} disabled={templateUpload.isPending}
-                            onChange={(event) => {
-                              const file = event.currentTarget.files?.[0];
-                              event.currentTarget.value = "";
-                              if (file) templateUpload.mutate({ publication: row, file });
-                            }} />
-                        </label>}
-                        {row.report_template && <span className="subtle publication-file" title={row.report_template.file_name}>{row.report_template.file_name}</span>}
-                        {!direct && row.status === "DRAFT" ? (
-                          <button type="button" className="btn sm" disabled={runPrecheck.isPending}
-                            onClick={() => row.template_version_id && runPrecheck.mutate(row.template_version_id)}>
-                            {runPrecheck.isPending ? "提交中…" : "检查预检状态"}
-                          </button>
-                        ) : null}
-                        {allowed.includes("publish") ? (
-                          <button type="button" className="btn sm primary" disabled={publish.isPending || templateUpload.isPending}
-                            onClick={() => publish.mutate(row)}>
-                            {publish.isPending && publish.variables === row ? "提交中…" : "发布"}
-                          </button>
-                        ) : null}
-                        {allowed.includes("withdraw") ? (
-                          <button type="button" className="btn sm" onClick={() => setWithdrawTarget(row)}>撤回</button>
-                        ) : null}
-                        {allowed.includes("close") ? (
-                          <button type="button" className="btn sm" onClick={() => setCloseTarget(row)}>关闭</button>
-                        ) : null}
-                      </div></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="publication-list" role="list" aria-label="实验发布列表">
+            {rows.map((row) => {
+              const allowed = row.allowed_actions ?? [];
+              const status = publicationStatus(row, now);
+              const direct = !row.template_version_id;
+              const environmentId = "environment_id" in row && typeof row.environment_id === "string"
+                ? row.environment_id : "";
+              return (
+                <li className="publication-row" key={row.public_id}>
+                  <div className="publication-title">
+                    <strong>{row.title}</strong>
+                    {row.template_name && <small>{row.template_name}{row.version_no ? ` · v${row.version_no}` : ""}</small>}
+                  </div>
+                  <div className="publication-window" aria-label="时间窗口">
+                    {row.window_start ? <>
+                      <span>开放 {formatDateTime(row.window_start)}</span>
+                      <span>截止 {formatDateTime(row.window_end)}</span>
+                      {row.assignment_deadline && row.assignment_deadline !== row.window_end && <span>分配截止 {formatDateTime(row.assignment_deadline)}</span>}
+                    </> : <span>时间待设置</span>}
+                  </div>
+                  <div className="publication-state">
+                    <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                    {row.grades_published_at && <small>成绩已发布</small>}
+                    {row.status === "FAILED" && row.publication_error ? (
+                      <small style={{ display: "block", color: "var(--red)" }}>
+                        {row.publication_error.message ?? row.publication_error.code}
+                      </small>
+                    ) : null}
+                    {row.audience_count != null && <small>{row.audience_count} 名学生</small>}
+                  </div>
+                  <div className="publication-actions">
+                    {(!direct || row.status !== "DRAFT") && <Link className="btn sm"
+                      to={`/courses/${courseId}/publishing/${row.public_id}/reviews${direct ? "?tab=reports&direct=1" : ""}`}>报告与评审</Link>}
+                    {direct && row.status === "DRAFT" && <button type="button" className="btn sm"
+                      onClick={() => navigate(`/courses/${courseId}/experiments/${row.public_id}/edit`)}>编辑草稿</button>}
+                    {direct && environmentId && <TestLabEnvironment courseId={courseId}
+                      environmentId={environmentId} publicationId={row.public_id} />}
+                    {["DRAFT", "PUBLISH_FAILED"].includes(row.status) && (!direct || row.report_required) && <label className="btn sm" aria-label={`${row.title}的报告模板`}>
+                      <span>{row.report_template ? "替换报告模板" : "上传报告模板"}</span>
+                      <input type="file" accept={direct ? ".docx" : ".docx,.pdf,.md,.txt"} className="report-template-file-input"
+                        aria-label={`上传 ${row.title} 的报告模板`} disabled={templateUpload.isPending}
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0];
+                          event.currentTarget.value = "";
+                          if (file) templateUpload.mutate({ publication: row, file });
+                        }} />
+                    </label>}
+                    {row.report_template && <span className="subtle publication-file" title={row.report_template.file_name}>{row.report_template.file_name}</span>}
+                    {!direct && row.status === "DRAFT" ? (
+                      <button type="button" className="btn sm" disabled={runPrecheck.isPending}
+                        onClick={() => row.template_version_id && runPrecheck.mutate(row.template_version_id)}>
+                        {runPrecheck.isPending ? "提交中…" : "检查预检状态"}
+                      </button>
+                    ) : null}
+                    {allowed.includes("publish") ? (
+                      <button type="button" className="btn sm primary" disabled={publish.isPending || templateUpload.isPending}
+                        onClick={() => publish.mutate(row)}>
+                        {publish.isPending && publish.variables === row ? "提交中…" : "发布"}
+                      </button>
+                    ) : null}
+                    {allowed.includes("withdraw") ? (
+                      <button type="button" className="btn sm" onClick={() => setWithdrawTarget(row)}>撤回</button>
+                    ) : null}
+                    {allowed.includes("close") ? (
+                      <button type="button" className="btn sm" onClick={() => setCloseTarget(row)}>关闭</button>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </RequestStateView>
       </Panel>
 
-      <div className="grid three section">
+      {pendingPublication && <div className="section">
         <Panel title={<><h2>预检状态</h2>
           {latestPrecheck ? (
             <StatusBadge tone={latestPrecheck.status === "PASSED" ? "good"
@@ -326,106 +236,13 @@ export function Publishing() {
           ) : !latestPrecheck ? (
             <div className="state-block">
               <strong>{pendingPublication ? "尚未运行预检" : "暂无待预检发布"}</strong>
-              <p>预检运行后这里将展示镜像治理、运行时健康与章节任务校验结果。</p>
+              <p>预检运行后这里将展示镜像治理、运行时健康与实验任务校验结果。</p>
             </div>
           ) : null}
         </Panel>
-        <Panel title={<><h2>任务对账</h2>{taskTotal > 0 ? <span className="status blue">{`${taskTotal} 个任务`}</span> : null}</>}>
-          <div className="section">
-            <p className="subtle" style={{ margin: 0 }}>按已发布实验的受众统计任务数。</p>
-          </div>
-        </Panel>
-        <Panel title={<><h2>发布窗口</h2><span className="status blue">{`${rows.filter((row) => row.status === "PUBLISHED").length} 个进行中`}</span></>}>
-          {rows.filter((row) => row.status === "PUBLISHED").length ? (
-            rows.filter((row) => row.status === "PUBLISHED").map((row) => (
-              <div className="status-line" key={row.public_id} style={{ marginBottom: 4 }}>
-                <strong style={{ marginRight: 6 }}>{row.title}</strong>
-                {formatDateTime(row.window_start)} — {formatDateTime(row.window_end)}
-                {row.assignment_deadline ? ` · 分配截止 ${formatDateTime(row.assignment_deadline)}` : ""}
-              </div>
-            ))
-          ) : (
-            <p className="subtle" style={{ margin: 0 }}>暂无进行中的发布窗口。</p>
-          )}
-        </Panel>
-      </div>
+      </div>}
 
       {environmentsOpen && <LabEnvironments courseId={courseId} onClose={() => setEnvironmentsOpen(false)} />}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} eyebrow="实验发布"
-        title="创建发布草稿"
-        wide
-        actions={(
-          <>
-            <button type="button" className="btn" onClick={() => setCreateOpen(false)}>取消</button>
-            <button type="button" className="btn primary" disabled={!createReady || createPublication.isPending}
-              onClick={() => createPublication.mutate()}>
-              {createPublication.isPending ? "创建中…" : "创建草稿"}
-            </button>
-          </>
-        )}>
-        <div style={{ display: "grid", gap: 10 }}>
-          {createOpen && <RubricCreate key={courseId} courseId={courseId} onCreated={() => void rubrics.refetch()} />}
-          <label className="form-label" htmlFor="pub-template">实验模板 <span>必选</span></label>
-          <select id="pub-template" className="field" value={createForm.templateId}
-            onChange={(event) => setCreateForm((prev) => ({ ...prev, templateId: event.target.value }))}>
-            <option value="">选择模板</option>
-            {(templates.data?.rows ?? []).map((template) => (
-              <option key={template.public_id} value={template.public_id}>
-                {template.name}{template.current_version_id ? "" : "（暂无版本）"}
-              </option>
-            ))}
-          </select>
-          <label className="form-label" htmlFor="pub-rubric">报告评分表 <span>可选</span></label>
-          <select id="pub-rubric" className="field" value={createForm.rubricId}
-            onChange={(event) => setCreateForm((prev) => ({ ...prev, rubricId: event.target.value }))}>
-            <option value="">选择评分表</option>
-            {(rubrics.data?.rows ?? []).map((rubric) => (
-              <option key={rubric.public_id} value={rubric.public_id}>
-                {rubric.name}{rubric.current_version_id ? "" : "（暂无可用版本）"}
-              </option>
-            ))}
-          </select>
-          <label className="form-label" htmlFor="pub-chapter">所属课程章节</label>
-          <select id="pub-chapter" className="field" value={createForm.chapterId} onChange={event => setCreateForm(prev => ({ ...prev, chapterId: event.target.value }))}><option value="">请选择课程章节</option>{courseChapters.data?.rows.map(chapter => <option key={chapter.public_id} value={chapter.public_id}>{chapter.title}</option>)}</select>
-          {courseChapters.error ? <p role="alert">章节加载失败，请重新打开表单重试。</p> : courseChapters.isSuccess && !courseChapters.data.rows.length ? <p>请先创建课程章节。</p> : null}
-          <label className="form-label" htmlFor="pub-title">发布标题 <span>必填</span></label>
-          <input id="pub-title" className="field" value={createForm.title}
-            onChange={(event) => setCreateForm((prev) => ({ ...prev, title: event.target.value }))}
-            placeholder="例如 Python 容器实验" />
-          <label className="form-label" htmlFor="pub-desc">说明</label>
-          <textarea id="pub-desc" className="field" rows={2} value={createForm.description}
-            onChange={(event) => setCreateForm((prev) => ({ ...prev, description: event.target.value }))} />
-          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr" }}>
-            <div>
-              <label className="form-label" htmlFor="pub-start">开放时间 <span>必填</span></label>
-              <input id="pub-start" className="field" type="datetime-local" value={createForm.window_start}
-                onChange={(event) => setCreateForm((prev) => ({ ...prev, window_start: event.target.value }))} />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="pub-end">截止时间 <span>必填</span></label>
-              <input id="pub-end" className="field" type="datetime-local" value={createForm.window_end}
-                onChange={(event) => setCreateForm((prev) => ({ ...prev, window_end: event.target.value }))} />
-            </div>
-          </div>
-          <div>
-            <label className="form-label" htmlFor="pub-release">编程成绩公布时间（留空为截止后）</label>
-            <input id="pub-release" className="field" type="datetime-local" value={createForm.score_release_at}
-              onChange={(event) => setCreateForm((prev) => ({ ...prev, score_release_at: event.target.value }))} />
-          </div>
-          <div>
-            <label className="form-label" htmlFor="pub-assign">分配截止</label>
-            <input id="pub-assign" className="field" type="datetime-local" value={createForm.assignment_deadline}
-              onChange={(event) => setCreateForm((prev) => ({ ...prev, assignment_deadline: event.target.value }))} />
-          </div>
-          <label className="form-label" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <input type="checkbox" checked={hasProgramming && createForm.report_required} disabled={!hasProgramming}
-              onChange={(event) => setCreateForm((prev) => ({ ...prev, report_required: event.target.checked }))} />
-            需要提交实验报告
-          </label>
-          <p className="subtle" style={{ margin: 0 }}>创建后运行预检；需要实验报告时，先在发布草稿中上传报告模板，再发布给学生。</p>
-        </div>
-      </Modal>
-
       <ConfirmDialog open={withdrawTarget != null} onClose={() => setWithdrawTarget(null)}
         onConfirm={() => { if (withdrawTarget) withdraw.mutate(withdrawTarget); }}
         title="撤回实验？" eyebrow="实验发布" tone="danger" busy={withdraw.isPending}

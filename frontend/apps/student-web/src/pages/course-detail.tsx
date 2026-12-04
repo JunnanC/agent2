@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { studentApi, timetableApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { EmptyState, Markdown, Modal, Panel, RequestStateView, StatusBadge, ScheduleSlots } from "@edu/ui";
+import { EmptyState, Icon, Markdown, Modal, Panel, RequestStateView, StatusBadge, ScheduleSlots } from "@edu/ui";
 import { formatDate, formatDateTime, studentTaskAccess, studentTaskHref, studentTaskStatus, taskStatusTone } from "@/lib/task-format";
 import { CourseDiscussion } from "@/components/course-discussion";
 import { CourseAgent } from "@/components/course-agent";
@@ -98,19 +98,19 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
       onRetry={() => void detail.refetch()} emptyState={<EmptyState title="无法进入课程" hint="请先等待教师审核通过，课程才会加入我的课程。" />} />;
   }
 
-  const backToCourse = <Link className="btn sm" to={`/courses/${courseId}`}>返回课程介绍</Link>;
+  const backToCourse = <Link className="btn sm" to={`/courses/${courseId}`}>返回课程信息</Link>;
 
   return (
     <>
       <header className="course-overview-heading">
+        {!chapterId && !discussionPage && <Link className="course-overview-back" to="/courses"><Icon name="chevron-left" size={14} />我的课程</Link>}
         <h1>{discussionPage ? `${detail.data.title} · 课程问答` : detail.data.title}</h1>
-        {!chapterId && !discussionPage && <Link to="/courses">我的课程</Link>}
       </header>
       <div className="course-learning-shell">
         <aside className="panel course-chapter-nav">
           <nav className="student-course-nav" aria-label="教学班模块">
             {[
-              ["course-info", "课程介绍"], ["course-tasks", "实验任务"],
+              ["course-info", "课程信息"], ["course-tasks", "实验任务"],
               ...(termId ? [["course-schedule", "班级课表"]] : []),
               ["course-updates", "公告与日历"],
             ].map(([id, label]) => <Link key={id} to={`/courses/${courseId}#${id}`}
@@ -160,16 +160,13 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
             </RequestStateView>
             {selectedChapter && <ChapterResources key={chapterId} courseId={courseId} chapterId={chapterId} />}
           </> : discussionPage ? <CourseDiscussion key={courseId} courseId={courseId} /> : <>
-          <Panel id="course-info" title={<h2>课程介绍</h2>} actions={enrollment ? <EnrollmentExit enrollment={enrollment} onExited={() => navigate("/courses", { replace: true })} /> : undefined}>
-            {detail.data.summary && <p className="course-chapter-description">{detail.data.summary}</p>}
+          <Panel id="course-info" title={<h2>课程信息</h2>} actions={enrollment ? <EnrollmentExit enrollment={enrollment} onExited={() => navigate("/courses", { replace: true })} /> : undefined}>
             <dl className="course-overview-facts">
               <div><dt>任课教师</dt><dd>{detail.data.owner_name || "—"}</dd></div>
               <div><dt>课程代码</dt><dd>{detail.data.timetable_code || detail.data.code || "—"}</dd></div>
               {detail.data.term_name && <div><dt>学期</dt><dd>{detail.data.term_name === "Legacy Current Term" ? "当前学期" : detail.data.term_name}</dd></div>}
               {detail.data.teaching_end && <div><dt>课程截止</dt><dd>{formatDate(detail.data.teaching_end)}</dd></div>}
             </dl>
-            {detail.data.description && detail.data.description !== detail.data.summary &&
-              <details className="course-overview-description"><summary>完整课程说明</summary><Markdown source={detail.data.description} /></details>}
           </Panel>
 
           <Panel id="course-tasks" title={<><h2>本课程实验任务</h2><span className="subtle">按截止时间处理</span></>}>

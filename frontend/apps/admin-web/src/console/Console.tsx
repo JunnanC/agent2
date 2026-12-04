@@ -1051,19 +1051,16 @@ function PageContent({
             ))}
           </div>
           {courseTab === "info" ? (
-            <>
-              <Fields
-                values={[
-                  ["课程 ID", <span className="mono">{c.public_id}</span>],
-                  ["课程状态", <Status value={c.status} />],
-                  ["任课教师", c.owner_name],
-                  ["学生人数", `${c.active_enrollment_count} 人`],
-                  ["教学开始", date(c.teaching_start)],
-                  ["教学结束", date(c.teaching_end)],
-                ]}
-              />
-              <p>{c.summary || "暂无课程介绍"}</p>
-            </>
+            <Fields
+              values={[
+                ["课程 ID", <span className="mono">{c.public_id}</span>],
+                ["课程状态", <Status value={c.status} />],
+                ["任课教师", c.owner_name],
+                ["学生人数", `${c.active_enrollment_count} 人`],
+                ["教学开始", date(c.teaching_start)],
+                ["教学结束", date(c.teaching_end)],
+              ]}
+            />
           ) : (
             <div className="empty">
               {courseTab === "members" ? "课程学生名单" : "课程实验安排"}

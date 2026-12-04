@@ -7,6 +7,7 @@ it.each([[1, "第一章"], [4, "第四章"], [10, "第十章"], [11, "第十一�
 it("keeps the editable name free of legacy prefixes and avoids duplicate numbering", () => {
   expect(chapterName("第三章 云教学实验")).toBe("云教学实验");
   expect(chapterName("第3章：云教学实验")).toBe("云教学实验");
+  expect(chapterName("第三章 第 3 章 云教学实验")).toBe("云教学实验");
   expect(chapterName("云教学实验")).toBe("云教学实验");
   expect(chapterTitle(4, "云教学实验")).toBe("第四章 云教学实验");
   expect(chapterTitle(4, "第三章 云教学实验")).toBe("第四章 云教学实验");

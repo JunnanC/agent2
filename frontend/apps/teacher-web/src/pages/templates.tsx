@@ -51,7 +51,7 @@ export function Templates() {
   const create = useMutation({
     mutationFn: () => teachingApi.createTemplate(courseId, { name: name.trim(), category, description: description.trim() || undefined }),
     onSuccess: (created) => {
-      toast.notify(`模板「${created.name}」已创建，可继续配置版本`);
+      toast.notify(`模板「${created.name}」已创建`);
       setCreateOpen(false);
       setName("");
       void templates.refetch();
@@ -84,7 +84,7 @@ export function Templates() {
         <Button variant="primary" onClick={() => setCreateOpen(true)}>新建实验模板</Button>
       </div>
 
-      <Panel title={<><h2>{course.data?.title ?? "实验模板"}</h2><span className="subtle">模板与版本分离管理，已发布版本不会被草稿修改覆盖</span></>}
+      <Panel title={<><h2>{course.data?.title ?? "实验模板"}</h2><span className="subtle">选择环境、编辑题目，配置完成后可发布实验。</span></>}
         actions={(
           <>
             <select className="field" style={{ width: "auto", minWidth: 120 }} aria-label="模板状态"
@@ -113,30 +113,25 @@ export function Templates() {
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>模板名称</th><th>当前版本</th><th>发布状态</th><th>分类</th><th /></tr>
+                <tr><th>模板名称</th><th>模板状态</th><th>操作</th></tr>
               </thead>
               <tbody>
                 {rows.map((row: TemplateRow) => {
-                  const actionLabel = row.status === "PUBLISHED" ? "配置模板"
-                    : row.status === "DRAFT" ? "继续编辑" : "查看版本";
                   const isDraft = row.status === "DRAFT";
                   return (
                     <tr key={row.public_id}>
                       <td><strong>{row.name}</strong></td>
-                      <td>{row.current_version_no ? `v${row.current_version_no}` : "—"}</td>
                       <td>
                         <StatusBadge tone={STATUS_TONE[row.status] ?? "blue"}>
                           {STATUS_LABEL[row.status] ?? row.status}
                         </StatusBadge>
                       </td>
-                      <td>{row.category ?? "—"}</td>
                       <td>
                         <div className="table-actions">
                           <Link className={`btn sm${row.status === "PUBLISHED" ? " primary" : ""}`}
                             to={`/courses/${courseId}/templates/${row.public_id}/edit`}>
-                            {actionLabel}
+                            配置与发布
                           </Link>
-                          <Link className="btn sm" to={`/courses/${courseId}/publishing?template=${row.public_id}`}>配置发布</Link>
                           {isDraft ? (
                             <Button size="sm" variant="danger"
                               disabled={remove.isPending}

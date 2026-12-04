@@ -368,6 +368,8 @@ export interface TemplateVersion {
   image_digest?: string | null;
   resource_profile_id?: string | null;
   report_template?: string | null;
+  report_template_asset_id?: string | null;
+  environment_snapshot?: { environment_id?: string; name?: string; language?: "python" | "c" | "cpp" | "java" | "go"; memory_mb?: number };
   report_policy?: Record<string, unknown>;
   review_policy?: Record<string, unknown>;
   spec_digest?: string;
@@ -449,10 +451,11 @@ export interface Invitation {
 
 export interface ImportJob {
   public_id?: string;
-  summary?: { total?: number; valid?: number; errors?: number };
-  items?: Array<{ row_no: number; error_code?: string; status: string }>;
+  summary?: { total?: number; valid?: number; create?: number; existing?: number; errors?: number; succeeded?: number; created?: number; failed?: number };
+  items?: Array<{ row_no: number; error_code?: string; status: string; student_name?: string; student_number?: string;
+    activation_code?: string | null; activation_expires_at?: string; activation_can_renew?: boolean }>;
   job_id: string;
-  status: "PENDING" | "READY" | "SUBMITTED" | "PRECHECK_FAILED" | "RUNNING" | "COMPLETED" | "FAILED";
+  status: "PENDING" | "PRECHECKING" | "READY" | "SUBMITTED" | "PRECHECK_FAILED" | "RUNNING" | "COMPLETED" | "FAILED";
   stages?: Array<{ name: string; status: string }>;
   stats?: Record<string, number>;
   row_version?: string;

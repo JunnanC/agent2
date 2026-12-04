@@ -79,6 +79,6 @@ it("filters all progress rows by student, experiment, or score", async () => {
   expect(screen.getByText("32.00 / 40.00")).toBeInTheDocument();
   expect(screen.queryByText("待评分")).toBeNull();
   expect(screen.queryByRole("button", { name: "查看答卷" })).toBeNull();
-  expect(screen.getByRole("button", { name: "进入评审中心" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "选择实验评审" })).toBeTruthy();
   client.clear();
 });

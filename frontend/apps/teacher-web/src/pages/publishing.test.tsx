@@ -43,31 +43,31 @@ it("reuses an already published template's precheck without sending a conflictin
   client.clear();
 });
 
-it("creates a programming publication without requiring a report or rubric", async () => {
-  vi.mocked(teachingApi.templates).mockResolvedValue({ rows: [{
-    public_id: "template-1", name: "模板", current_version_id: "version-1",
-  }] } as never);
-  vi.mocked(teachingApi.templateVersion).mockResolvedValue({
-    public_id: "version-1", status: "PUBLISHED", row_version: "9",
-    chapters: [{ tasks: [{ task_type: "PROGRAMMING" }] }],
-  } as never);
-
+it("redirects legacy template publication links to the unified editor", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/courses/c1/publishing?template=template-1"]}><Routes>
     <Route path="/courses/:courseId/publishing" element={<Publishing />} />
+    <Route path="/courses/c1/templates/template-1/edit" element={<h1>模板配置</h1>} />
   </Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
-  const reportRequired = await screen.findByRole("checkbox", { name: "需要提交实验报告" });
-  fireEvent.click(reportRequired);
-  expect(reportRequired).not.toBeChecked();
-  fireEvent.change(screen.getByLabelText("所属课程章节"), { target: { value: "chapter-1" } });
-  fireEvent.change(screen.getByLabelText(/发布标题/), { target: { value: "不要求报告的编程实验" } });
-  fireEvent.change(screen.getByLabelText(/开放时间/), { target: { value: "2026-12-01T09:00" } });
-  fireEvent.change(screen.getByLabelText(/截止时间/), { target: { value: "2026-12-02T09:00" } });
-  fireEvent.click(screen.getByRole("button", { name: "创建草稿" }));
+  expect(await screen.findByRole("heading", { name: "模板配置" })).toBeInTheDocument();
+  expect(screen.queryByText("创建发布草稿")).not.toBeInTheDocument();
+  client.clear();
+});
 
-  await waitFor(() => expect(teachingApi.createPublication).toHaveBeenCalledWith("c1", expect.objectContaining({
-    report_required: false,
-    rubric_version_id: null,
-  })));
+it("counts expired, future, active and manually closed experiments separately", async () => {
+  const now = Date.now();
+  const timing = (start: number, end: number) => ({ window_start: new Date(now + start).toISOString(), window_end: new Date(now + end).toISOString() });
+  vi.mocked(teachingApi.publications).mockResolvedValueOnce({ rows: [
+    { public_id: "past", title: "过期实验", status: "PUBLISHED", ...timing(-60_000, -30_000) },
+    { public_id: "future", title: "未来实验", status: "PUBLISHED", ...timing(60_000, 120_000) },
+    { public_id: "active", title: "开放实验", status: "PUBLISHED", ...timing(-60_000, 120_000) },
+    { public_id: "closed", title: "关闭实验", status: "CLOSED", ...timing(-60_000, -30_000) },
+  ] } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/courses/c1/publishing"]}><Routes>
+    <Route path="/courses/:courseId/publishing" element={<Publishing />} />
+  </Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+  expect(await screen.findByRole("status", { name: "实验状态统计" })).toHaveTextContent("待开放 1 · 进行中 1 · 已截止 1 · 已关闭 1");
+  expect((await screen.findByText("过期实验")).closest("li")).toHaveTextContent("已截止");
   client.clear();
 });

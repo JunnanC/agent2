@@ -48,7 +48,6 @@ async function show() {
   clients.push(client);
   render(<QueryClientProvider client={client}><ToastProvider><CourseMaterials courseId="c1" /></ToastProvider></QueryClientProvider>);
   await screen.findByRole("button", { name: "第一章 环境准备" });
-  await waitFor(() => expect(screen.getByLabelText("章节名称")).toHaveValue("环境准备"));
 }
 
 it("renders independent chapter/material modules and only two material inputs", async () => {
@@ -59,6 +58,17 @@ it("renders independent chapter/material modules and only two material inputs", 
   expect(chapters.parentElement).toBe(materials.parentElement);
   expect(within(screen.getByRole("form", { name: "添加学习材料" })).getAllByRole("textbox")).toHaveLength(1);
   expect(screen.getByRole("form", { name: "添加学习材料" }).querySelectorAll("input")).toHaveLength(2);
+});
+
+it("opens published chapter content for reading and returns to the cards", async () => {
+  await show();
+  expect(screen.queryByLabelText("章节名称")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "第二章 命令练习" }));
+  expect(screen.getByRole("heading", { name: "第二章 命令练习" })).toBeVisible();
+  expect(screen.getByText("第二章说明")).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "课程章节列表" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "返回章节列表" }));
+  expect(screen.getByRole("button", { name: "第二章 命令练习" })).toBeVisible();
 });
 
 it("automatically creates chapter four while the teacher enters only its name", async () => {
@@ -78,6 +88,7 @@ it("uses the maximum existing position and keeps original ordinals when editing"
   await show();
   fireEvent.click(screen.getByRole("button", { name: "新建章节" }));
   expect(screen.getByTestId("chapter-prefix")).toHaveTextContent("第四章");
+  fireEvent.click(screen.getByRole("button", { name: "返回章节列表" }));
   fireEvent.click(screen.getByRole("button", { name: "第三章 课程实验" }));
   expect(screen.getByLabelText("章节名称")).toHaveValue("课程实验");
   expect(screen.getByTestId("chapter-prefix")).toHaveTextContent("第三章");
@@ -88,6 +99,7 @@ it("uses the maximum existing position and keeps original ordinals when editing"
 
 it("switches the material scope independently and uploads to the selected chapter", async () => {
   await show();
+  fireEvent.click(screen.getByRole("button", { name: "第一章 环境准备" }));
   fireEvent.change(screen.getByLabelText("学习材料所在章节"), { target: { value: "ch2" } });
   expect(screen.getByLabelText("章节名称")).toHaveValue("环境准备");
   fireEvent.change(screen.getByLabelText("材料名称"), { target: { value: "课程说明" } });
@@ -101,6 +113,7 @@ it("switches the material scope independently and uploads to the selected chapte
 
 it("publishes chapter content separately and material publishing uses its version", async () => {
   await show();
+  fireEvent.click(screen.getByRole("button", { name: "第一章 环境准备" }));
   expect(screen.getByRole("button", { name: "发布材料 实验指导" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText(/章节说明/), { target: { value: "修改后的说明" } });
   fireEvent.click(screen.getByRole("button", { name: "发布章节" }));
@@ -113,6 +126,7 @@ it("publishes chapter content separately and material publishing uses its versio
 
 it("keeps teacher text until an AI draft is explicitly adopted", async () => {
   await show();
+  fireEvent.click(screen.getByRole("button", { name: "第一章 环境准备" }));
   fireEvent.click(screen.getByRole("button", { name: "AI 生成草稿" }));
   const draft = await screen.findByLabelText("AI 章节草稿");
   expect(screen.getByLabelText(/章节说明/)).toHaveValue("第一章说明");

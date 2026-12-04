@@ -5,23 +5,41 @@ import { teachingApi } from "@edu/api-client";
 import type { Enrollment } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import {
-  AsyncJobProgress, Button, ConfirmDialog, DataTable, Metric, Modal, Panel,
+  Button, ConfirmDialog, DataTable, Metric, Modal, Panel,
   RequestStateView, StatusBadge, useToast,
 } from "@edu/ui";
 import { DirectInvite } from "@/components/direct-invite";
 import { ENROLLMENT_STATUS_LABEL, apiErrorMessage, formatDateTime } from "@/lib/format";
 import { allPages } from "@/lib/all-pages";
+import { copyText } from "@/lib/clipboard";
 
-export function Enrollments() {
+const sections = [
+  ["roster", "已入班"], ["requests", "入班申请"], ["add", "添加学生"], ["stats", "入班统计"],
+] as const;
+
+const importErrors: Record<string, string> = {
+  USER_NOT_FOUND: "未找到对应学生账号",
+  STUDENT_UNAVAILABLE: "账号不可用或不是学生账号",
+  IDENTITY_REQUIRED: "缺少学号、邮箱或用户名",
+  IDENTITY_MISMATCH: "学号、邮箱或用户名不一致",
+  INVALID_STUDENT_NUMBER: "学号格式不正确",
+  DUPLICATE_STUDENT_NUMBER: "名单中学号重复",
+  STUDENT_NAME_REQUIRED: "创建学生账号需要有效姓名",
+  ENROLLMENT_CAPACITY_FULL: "课程名额已满",
+};
+
+export function Enrollments({ initialSection = "roster" }: { initialSection?: "roster" | "requests" }) {
   const { courseId = "" } = useParams();
   const toast = useToast();
   const client = useQueryClient();
+  const [section, setSection] = useState<typeof sections[number][0]>(initialSection);
   const [status, setStatus] = useState("PENDING");
   const [search, setSearch] = useState("");
   const [reviewTarget, setReviewTarget] = useState<Enrollment | null>(null);
   const [note, setNote] = useState("");
   const [removeTarget, setRemoveTarget] = useState<Enrollment | null>(null);
   const [importJobId, setImportJobId] = useState<string | null>(null);
+  const [submittedJobId, setSubmittedJobId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const enrollments = useQuery({
@@ -33,13 +51,15 @@ export function Enrollments() {
     queryFn: () => allPages((page) => teachingApi.enrollments(courseId, { status: "ACTIVE", page })),
   });
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
+  const importHistory = useQuery({ queryKey: keys.importJob(courseId, "history"), queryFn: () => teachingApi.imports.list(courseId), enabled: section === "add" });
   const importJob = useQuery({
     queryKey: [keys.importJob(courseId, importJobId ?? ""), "poll"],
     queryFn: () => teachingApi.imports.get(courseId, importJobId ?? ""),
     enabled: Boolean(importJobId),
     refetchInterval: (query) => {
-      const data = query.state.data as { status?: string } | null;
-      return ["SUBMITTED", "PENDING", "RUNNING"].includes(String(data?.status ?? "")) ? 4000 : false;
+      const status = query.state.data?.status;
+      return status && (["SUBMITTED", "PENDING", "PRECHECKING", "RUNNING"].includes(status)
+        || (status === "READY" && submittedJobId === importJobId)) ? 2000 : false;
     },
   });
   useEffect(() => {
@@ -106,27 +126,33 @@ export function Enrollments() {
     },
     onSuccess: (job) => {
       setImportJobId(job.public_id ?? job.job_id);
+      void importHistory.refetch();
       toast.notify("导入预检已提交，正在处理");
     },
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
 
   const executeImport = useMutation({ mutationFn: () => teachingApi.imports.execute(courseId, importJobId!),
-    onSuccess: () => { void importJob.refetch(); refreshMembers(); }, onError: (error) => toast.notify(apiErrorMessage(error), "error") });
-  const jobStages = (importJob.data?.stages ?? []).map((stage, index) => ({
-    key: String(index),
-    label: stage.name,
-    state: stage.status === "COMPLETED" ? "done" as const
-      : stage.status === "FAILED" ? "failed" as const
-        : stage.status === "RUNNING" ? "running" as const
-          : "pending" as const,
-  }));
-  const jobStatus = importJob.data?.status;
-  const jobRunning = ["SUBMITTED", "RUNNING", "PRECHECK_FAILED"].includes(String(jobStatus));
+    onSuccess: () => { setSubmittedJobId(importJobId); void importJob.refetch(); },
+    onError: (error) => toast.notify(apiErrorMessage(error), "error") });
+  const renewCode = useMutation({ mutationFn: (rowNo: number) => teachingApi.imports.renewActivation(courseId, importJobId!, rowNo),
+    onSuccess: () => { void importJob.refetch(); toast.notify("新激活码已生成"); },
+    onError: (error) => toast.notify(apiErrorMessage(error), "error") });
+  const job = importJob.data;
+  const jobStatus = job?.status;
+  const prechecking = runImportPrecheck.isPending || importJob.isLoading ||
+    jobStatus === "PRECHECKING" || jobStatus === "PENDING" || jobStatus === "SUBMITTED";
+  const importing = executeImport.isPending || jobStatus === "RUNNING" ||
+    (jobStatus === "READY" && submittedJobId === importJobId);
+  const importRows = job?.items?.filter(item => item.error_code) ?? [];
 
   return (
     <div className="rail">
-      <Panel title={<><h2>入班申请</h2><span className="small">{course.data?.pending_enrollments ?? pendingCount} 人待审</span></>}
+      <div className="course-actions" role="group" aria-label="名单视图">
+        {sections.map(([id, label]) => <button key={id} className="btn sm" type="button" aria-pressed={section === id}
+          onClick={() => { setSection(id); setSearch(""); }}>{label}</button>)}
+      </div>
+      {section === "requests" && <Panel title={<><h2>入班申请</h2><span className="small">{course.data?.pending_enrollments ?? pendingCount} 人待审</span></>}
         actions={(
           <>
             <button type="button" className={`btn sm${status === "PENDING" ? " primary" : ""}`} onClick={() => setStatus("PENDING")}>待审核</button>
@@ -187,16 +213,10 @@ export function Enrollments() {
             ]}
           />}
         </RequestStateView>
-      </Panel>
+      </Panel>}
 
-      <section className="panel agenda-panel">
-        <div className="panel-head"><div><h2>学生名单</h2><p className="small">{course.data?.active_enrollment_count ?? "—"} 名学生</p></div>
-          <Button disabled={runImportPrecheck.isPending} onClick={() => fileInputRef.current?.click()}>导入名单</Button>
-          <input ref={fileInputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) runImportPrecheck.mutate(file);
-            event.target.value = "";
-          }} />
+      {section === "roster" && <section className="panel agenda-panel">
+        <div className="panel-head"><div><h2>已入班学生</h2><p className="small">{course.data?.active_enrollment_count ?? "—"} 名学生</p></div>
         </div>
         <RequestStateView loading={roster.isPending} error={roster.error} onRetry={() => void roster.refetch()}
           empty={!roster.data?.length} emptyState={<p className="empty">本班还没有学生。</p>}>
@@ -210,41 +230,60 @@ export function Enrollments() {
               <button type="button" className="text-button" onClick={() => setRemoveTarget(row)}>移除</button> },
           ]} />
         </RequestStateView>
-      </section>
+      </section>}
+      {section === "add" && <>
+      <input ref={fileInputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (file) runImportPrecheck.mutate(file);
+        event.target.value = "";
+      }} />
       <DirectInvite courseId={courseId} onAdded={refreshMembers} />
-      <Panel title={<><h2>学生导入</h2>
-        <span className={`status ${jobRunning ? "blue" : "neutral"}`}>{jobRunning ? "进行中" : "无进行中作业"}</span>
-      </>}>
-        {!importJobId || !importJob.data ? (
-          <>
-            <p className="subtle" style={{ margin: "4px 0 10px" }}>支持 Excel（.xlsx）或 UTF-8 CSV，需包含学号（student_number）列，系统匹配已注册学生账号。课表文件不包含学号，不能作为学生名单。</p>
-            <Button size="sm" onClick={() => fileInputRef.current?.click()}>选择文件</Button>
-            {runImportPrecheck.isPending ? <small style={{ display: "block", marginTop: 8 }}>正在提交预检…</small> : null}
-          </>
-        ) : (
-          <AsyncJobProgress
-            status={jobStatus === "COMPLETED" ? "succeeded"
-              : jobStatus === "FAILED" || jobStatus === "PRECHECK_FAILED" ? "failed"
-                : "processing"}
-            stages={jobStages}
-            failureReason="预检失败时请修正 CSV 后重新选择文件提交。"
-            onRetry={() => void importJob.refetch()}
-          />
-        )}
+      <Panel title={<h2>学生导入</h2>} actions={<Button size="sm" disabled={prechecking || importing}
+        onClick={() => fileInputRef.current?.click()}>选择文件</Button>}>
+        <p className="subtle">支持 .xlsx 或 UTF-8 CSV。提供姓名和学号可为未注册的学生建号并入班。</p>
+        {Boolean(importHistory.data?.length) && <label className="form-label">最近的名单导入
+          <select className="field" value={importJobId ?? ""} disabled={prechecking || importing}
+            onChange={event => setImportJobId(event.target.value || null)}>
+            <option value="">选择导入记录</option>
+            {importHistory.data?.map(item => <option key={item.public_id} value={item.public_id}>{item.filename || "学生名单"}</option>)}
+          </select>
+        </label>}
+        {prechecking && <p role="status">正在预检名单…</p>}
+        {importing && <p role="status">正在导入学生…</p>}
+        {importJob.isError && <p role="alert">无法读取导入结果。 <Button size="sm" onClick={() => void importJob.refetch()}>重试</Button></p>}
+        {(jobStatus === "FAILED" || jobStatus === "PRECHECK_FAILED") && <p role="alert">名单处理失败，请重新选择文件。</p>}
+        {jobStatus === "READY" && !importing && <>
+          <p>共 {job?.summary?.total ?? 0} 人，可导入 {job?.summary?.valid ?? 0} 人。</p>
+          {job?.summary?.create != null && <p>已有账号 {job.summary.existing ?? 0} 人，待创建账号 {job.summary.create} 人。</p>}
+          <Button disabled={!job?.summary?.valid} onClick={() => executeImport.mutate()}>确认导入有效学生</Button>
+        </>}
+        {jobStatus === "COMPLETED" && <p role="status">导入结束：成功 {job?.summary?.succeeded ?? 0} 人，失败 {job?.summary?.failed ?? 0} 人。 <Button size="sm" onClick={() => { setSection("roster"); setSearch(""); }}>查看已入班</Button></p>}
+        {jobStatus === "COMPLETED" && Boolean(job?.summary?.created) && <details>
+          <summary>新建 {job?.summary?.created} 个账号 · 查看激活码</summary>
+          <p className="subtle">请单独发给对应学生，不要转发整份名单。激活码有效期为 7 天。</p>
+          <ul>{job?.items?.filter(item => item.activation_expires_at).map(item => <li key={item.row_no}>
+            {item.student_name} · {item.student_number}{" "}
+            {item.activation_code ? <Button size="sm" aria-label={`复制 ${item.student_name} 的激活码`} onClick={async () => {
+              const copied = await copyText(item.activation_code!);
+              toast.notify(copied ? "激活码已复制" : "复制失败，请手动选中激活码复制", copied ? "default" : "error");
+            }}>复制激活码</Button> : item.activation_can_renew ? <Button size="sm" disabled={renewCode.isPending}
+              onClick={() => renewCode.mutate(item.row_no)}>重新生成激活码</Button> : <small>已使用或已失效</small>}
+            {item.activation_code && <div><code style={{ overflowWrap: "anywhere" }}>{item.activation_code}</code>
+              <small> · {formatDateTime(item.activation_expires_at)} 到期</small></div>}
+          </li>)}</ul>
+        </details>}
+        {importRows.some(item => item.error_code === "USER_NOT_FOUND") && <p>未匹配到账号的学生，请检查学号和姓名后重新上传。</p>}
+        {importRows.length > 0 && <details><summary>查看 {importRows.length} 条未通过记录</summary>
+          <ul>{importRows.map(item => <li key={item.row_no}>第 {item.row_no} 行：{importErrors[item.error_code ?? ""] ?? item.error_code}</li>)}</ul>
+        </details>}
       </Panel>
-      {importJob.data?.status === "READY" && <Panel title={<h2>名单预检结果</h2>}>
-        <p>共 {importJob.data.summary?.total ?? 0} 人，可导入 {importJob.data.summary?.valid ?? 0} 人。</p>
-        {importJob.data.items?.filter(item => item.error_code).map(item => <p key={item.row_no}>第 {item.row_no} 行：{item.error_code}</p>)}
-        <Button disabled={executeImport.isPending || !importJob.data.summary?.valid} onClick={() => executeImport.mutate()}>确认导入有效学生</Button>
-      </Panel>}
-      <details className="course-tools"><summary>入班统计</summary>
-        <Panel><div className="metric-strip">
+      </>}
+      {section === "stats" && <Panel><div className="metric-strip">
           <Metric label="待审核" value={String(course.data?.pending_enrollments ?? pendingCount)} icon="user" />
           <Metric label="已通过" value={String(approvedCount)} icon="users" />
           <Metric label="本月申请" value={String(monthApplications)} icon="trending-up" sub="按当前申请列表统计" />
           <Metric label="课程容量" value={capacity ? `${Math.min(used, capacity)} / ${capacity}` : `${used} 人已加入`} icon="gauge" />
-        </div></Panel>
-      </details>
+      </div></Panel>}
 
       <Modal open={reviewTarget != null} onClose={() => setReviewTarget(null)} eyebrow="选课审核"
         title={reviewTarget ? `审核 ${reviewTarget.student_name} 的申请` : "审核"}

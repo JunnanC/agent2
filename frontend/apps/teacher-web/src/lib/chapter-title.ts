@@ -18,7 +18,7 @@ export function chapterLabel(position: number): string {
 }
 
 export function chapterName(title: string): string {
-  return title.replace(/^第[零〇一二三四五六七八九十百千万两\d]+章[\s　、.．:：—-]*/, "").trim();
+  return title.replace(/^(?:第\s*[零〇一二三四五六七八九十百千万两\d]+\s*章[\s　、.．:：—-]*)+/, "").trim();
 }
 
 export function chapterTitle(position: number, name: string): string {

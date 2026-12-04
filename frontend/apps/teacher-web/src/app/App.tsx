@@ -13,13 +13,10 @@ import { Register } from "@/pages/register";
 import { Home } from "@/pages/home";
 import { ExperimentDesign } from "@/pages/experiment-design";
 import { Courses } from "@/pages/courses";
-import { Enrollments } from "@/pages/enrollments";
-import { Templates } from "@/pages/templates";
 import { TemplateEditor } from "@/pages/template-editor";
 import { Publishing } from "@/pages/publishing";
 import { Students } from "@/pages/students";
-import { Reviews } from "@/pages/reviews";
-import { Analytics } from "@/pages/analytics";
+import { LegacyReviewLink, Reviews } from "@/pages/reviews";
 import { Notifications } from "@/pages/notifications";
 
 export function App(): JSX.Element {
@@ -40,13 +37,13 @@ export function App(): JSX.Element {
             <Route path="/courses/:courseId/students/:studentId" element={<StudentDetail />} />
             <Route path="/courses/:courseId/publishing/:publicationId/reviews" element={<Reviews />} />
             <Route path="/notifications" element={<Notifications />} />
-            <Route path="/courses/:courseId/enrollments" element={<Enrollments />} />
-            <Route path="/courses/:courseId/templates" element={<Templates />} />
+            <Route path="/courses/:courseId/enrollments" element={<CourseOverview />} />
+            <Route path="/courses/:courseId/templates" element={<CourseOverview />} />
             <Route path="/courses/:courseId/templates/:templateId/edit" element={<TemplateEditor />} />
             <Route path="/courses/:courseId/publishing" element={<Publishing />} />
             <Route path="/courses/:courseId/students" element={<Students />} />
-            <Route path="/courses/:courseId/reviews" element={<Reviews />} />
-            <Route path="/courses/:courseId/analytics" element={<Analytics />} />
+            <Route path="/courses/:courseId/reviews" element={<LegacyReviewLink />} />
+            <Route path="/courses/:courseId/analytics" element={<CourseOverview />} />
             {/*
               顶层入口别名：导航栏中的扁平入口不再依赖具体课程 ID，
               由 CourseGate 跳转到第一门课程的对应工作页

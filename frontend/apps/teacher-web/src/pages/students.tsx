@@ -118,8 +118,8 @@ export function Students() {
       <div className="tab-head">
         <h2>实验进度</h2>
         <div className="page-actions">
-          <button type="button" className="btn primary" onClick={() => navigate(`/courses/${courseId}/reviews`)} aria-label="进入评审中心">
-            进入评审
+          <button type="button" className="btn primary" onClick={() => navigate(`/courses/${courseId}`)}>
+            选择实验评审
           </button>
         </div>
       </div>

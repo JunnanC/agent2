@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { assessmentPartsApi, labAssessmentApi, teachingApi, type Chapter, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
+import { assessmentPartsApi, labAssessmentApi, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
 import { useToast } from "@edu/ui";
 import { apiErrorMessage } from "@/lib/format";
 import "./lab-workbench.css";
@@ -50,9 +50,9 @@ export function LabDesignDialog({ courseId, publicationId, onClose, onSaved }: {
   });
   let initial: LabDesignInput | undefined;
   if (saved.data) {
-    const { design, title, window_start, window_end, environment_id, course_chapter_id } = saved.data;
+    const { design, title, window_start, window_end, environment_id } = saved.data;
     initial = {
-      ...design, title, course_chapter_id: course_chapter_id ?? "", environment_id: environment_id ?? "",
+      ...design, title, environment_id: environment_id ?? "",
       window_start: localDate(window_start), window_end: localDate(window_end),
       questions: design.questions.map((item) => {
         const language = item.question_spec.allowed_languages?.[0];
@@ -102,7 +102,6 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   const [purpose, setPurpose] = useState("");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [removeTemplate, setRemoveTemplate] = useState(false);
-  const chapters = useQuery({ queryKey: ["lab-design-chapters", courseId], queryFn: () => teachingApi.courseResource<Chapter>(courseId, "chapters") });
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [choiceCount, setChoiceCount] = useState("5");
   const [programCount, setProgramCount] = useState("0");
@@ -180,13 +179,6 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
       <label>截止时间<input className="field" type="datetime-local" value={form.window_end} required
         onChange={(event) => update("window_end", event.target.value)} /></label>
     </div>
-    <label>所属课程章节<select className="field" value={form.course_chapter_id ?? ""}
-      disabled={chapters.isPending || chapters.isError}
-      onChange={event => update("course_chapter_id", event.target.value)}>
-      <option value="">尚未归入章节</option>
-      {chapters.data?.rows.map(chapter => <option key={chapter.public_id} value={chapter.public_id}>{chapter.title}</option>)}
-    </select></label>
-    {chapters.isError && <p role="alert">章节加载失败。<button type="button" className="btn sm" onClick={() => void chapters.refetch()}>重试</button></p>}
     <div className="lab-fields lab-maxima">
       {Object.entries(fieldLabels).map(([key, label]) => {
         const kind = key as keyof LabDesignInput["part_maxima"];

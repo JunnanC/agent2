@@ -6,6 +6,7 @@ from django.http import HttpRequest
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -247,6 +248,45 @@ class VerifyEmailView(APIView):
             context=_context(request),
         )
         return _response(request, {"status": "verified"})
+
+
+class StudentActivationInput(serializers.Serializer):
+    student_number = serializers.RegexField(r"^[A-Za-z0-9._-]{3,32}$", max_length=32)
+    code = serializers.CharField(max_length=128, write_only=True)
+    password = serializers.CharField(max_length=256, trim_whitespace=False, write_only=True)
+
+
+class StudentActivationView(APIView):
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    @extend_schema(
+        request=StudentActivationInput,
+        responses={200: RegistrationResponseSerializer},
+        tags=["auth"],
+        extensions={"x-portals": ["USER"]},
+    )
+    def post(self, request: HttpRequest) -> Response:
+        from apps.courses.student_activation import activate_student
+
+        enforce_csrf(request)
+        if request.portal != "USER":
+            raise PortalAccessDenied()
+        serializer = StudentActivationInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+        number = values["student_number"].casefold()
+        rate_key = check_login_rate_limit(
+            identifier=number, ip_address=client_ip(request), portal="ACTIVATION"
+        )
+        activate_student(
+            student_number=number,
+            code=values["code"],
+            password=values["password"],
+            context=_context(request),
+        )
+        clear_login_rate_limit(rate_key)
+        return _response(request, {"status": "activated"})
 
 
 class LoginView(APIView):

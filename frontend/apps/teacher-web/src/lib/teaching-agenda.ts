@@ -19,7 +19,12 @@ export const releaseQuery = (courseId: string, publicationId: string) => ({
   queryKey: ["lab-grade-release", courseId, publicationId],
   queryFn: () => labAssessmentApi.releaseStatus(courseId, publicationId),
 });
-export const reviewLink = (courseId: string, publicationId: string) => `/courses/${courseId}/publishing/${publicationId}/reviews?tab=reports`;
+export function reviewLink(courseId: string, publicationId: string, { taskId, reports = true }: { taskId?: string; reports?: boolean } = {}) {
+  const params = new URLSearchParams();
+  if (taskId) params.set("task", taskId);
+  if (reports) params.set("tab", "reports");
+  return `/courses/${courseId}/publishing/${publicationId}/reviews${params.size ? `?${params}` : ""}`;
+}
 
 export function useAgendaPublications(courseId: string) {
   return useQuery(publicationQuery(courseId));

@@ -99,7 +99,9 @@ export function Home() {
         todoRequests.find((query) => query.isError)?.error, "部分教学待办",
         () => { for (const query of todoRequests) if (query.isError) void query.refetch(); })}
     />
-    {modal === "import" && data && <TeacherDialog title="导入课表" onClose={() => setModal(null)}><TimetableImport termId={data.term.public_id} /></TeacherDialog>}
+    {modal === "import" && data && <TeacherDialog title="导入课表" onClose={() => setModal(null)}>
+      <TimetableImport termId={data.term.public_id} onViewTerm={(id) => { selectTerm(id); setModal(null); }} />
+    </TeacherDialog>}
     {modal === "environments" && !selectedEnvironment && <TeacherDialog title="实验环境" onClose={() => setModal(null)}>
       {classes.length ? <label className="fields">请选择教学班<select value="" onChange={(event) => setEnvironmentCourse(event.target.value)}>
         <option value="">选择教学班</option>{classes.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}

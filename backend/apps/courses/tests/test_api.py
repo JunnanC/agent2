@@ -247,6 +247,36 @@ class CourseApiTests(TestCase):
         self.assertEqual(replay["X-Idempotent-Replayed"], "true")
         self.assertEqual(Enrollment.objects.count(), 1)
 
+    def test_teacher_cannot_list_or_manage_another_teachers_course(self) -> None:
+        from apps.courses.tests.helpers import create_draft_course, create_teacher
+
+        own = create_draft_course(self.teacher, code="OWN-TEACHING-CLASS")
+        other = create_draft_course(create_teacher(suffix="other-owner"), code="OTHER-CLASS")
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        headers = {**PROXY_HEADERS, "HTTP_X_PORTAL": "TEACHING"}
+        endpoint = "/api/v2/teaching/courses"
+        response = client.get(endpoint, **headers)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([row["public_id"] for row in response.json()["data"]], [own.public_id])
+        self.assertEqual(client.get(f"{endpoint}/{own.public_id}", **headers).status_code, 200)
+        foreign = f"{endpoint}/{other.public_id}"
+        for suffix in ("", "/chapters", "/experiments", "/enrollments"):
+            with self.subTest(suffix=suffix):
+                response = client.get(f"{foreign}{suffix}", **headers)
+                self.assertEqual(response.status_code, 404, response.content)
+        response = client.patch(
+            foreign,
+            {"title": "Unauthorized change"},
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+            HTTP_IF_MATCH=f'"{other.row_version}"',
+            **headers,
+        )
+        self.assertIn(response.status_code, (403, 404), response.content)
+        other.refresh_from_db()
+        self.assertNotEqual(other.title, "Unauthorized change")
+
     def test_term_timetables_and_platform_drill_down(self) -> None:
         from apps.courses.tests.helpers import create_draft_course, create_teacher
 

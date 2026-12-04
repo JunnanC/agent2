@@ -336,6 +336,8 @@ export const teachingApi = {
     }).then((r) => r.data),
 
   imports: {
+    list: (courseId: string) => request<Array<{ public_id: string; filename: string; status: ImportJob["status"] }>>(
+      `/teaching/courses/${courseId}/enrollment-imports`).then(r => r.data),
     precheck: (courseId: string, payload: FormData | { csv?: string; rows?: string[]; file_name?: string }, reuseKey?: string) =>
       request<ImportJob>(`/teaching/courses/${courseId}/enrollment-imports/precheck`, {
         method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(),
@@ -343,6 +345,8 @@ export const teachingApi = {
     execute: (courseId: string, jobId: string) => request<ImportJob>(`/teaching/courses/${courseId}/enrollment-imports/${jobId}`, { method: "POST", body: {}, idempotencyKey: newIdempotencyKey() }).then(r => r.data),
     get: (courseId: string, jobId: string) =>
       request<ImportJob>(`/teaching/courses/${courseId}/enrollment-imports/${jobId}`).then((r) => r.data),
+    renewActivation: (courseId: string, jobId: string, rowNo: number) =>
+      request<ImportJob>(`/teaching/courses/${courseId}/enrollment-imports/${jobId}`, { method: "PATCH", body: { row_no: rowNo } }).then(r => r.data),
   },
 
   // 模板
@@ -359,12 +363,20 @@ export const teachingApi = {
       method: "DELETE", idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
+  template: (courseId: string, templateId: string) =>
+    request<Template>(`/teaching/courses/${courseId}/templates/${templateId}`).then((r) => r.data),
+
   templateVersions: (courseId: string, templateId: string) =>
     request<TemplateVersion[]>(`/teaching/courses/${courseId}/templates/${templateId}/versions`).then(toList),
 
   createTemplateVersion: (courseId: string, templateId: string, payload: Record<string, unknown>, reuseKey?: string) =>
     request<TemplateVersion>(`/teaching/courses/${courseId}/templates/${templateId}/versions`, {
       method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(),
+    }).then((r) => r.data),
+
+  cloneTemplateVersion: (courseId: string, versionId: string, ifMatch: string | number) =>
+    request<TemplateVersion>(`/teaching/courses/${courseId}/template-versions/${versionId}/clone`, {
+      method: "POST", body: {}, ifMatch, idempotencyKey: newIdempotencyKey(),
     }).then((r) => r.data),
 
   templateVersion: (courseId: string, versionId: string) =>
@@ -543,7 +555,7 @@ export const teachingApi = {
   },
 
   // 学生过程
-  progress: (courseId: string, query?: { page?: number; page_size?: number; section?: string }) =>
+  progress: (courseId: string, query?: { page?: number; page_size?: number; section?: string; q?: string }) =>
     request<Partial<Task>[]>(`/teaching/courses/${courseId}/tasks`, { query }).then(taskListEnvelope),
 
 

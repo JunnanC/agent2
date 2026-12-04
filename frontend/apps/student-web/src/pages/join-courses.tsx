@@ -150,7 +150,7 @@ export function JoinCourses() {
                       </div>
                       <span className="join-course-subject-icon" aria-hidden="true">书</span>
                     </div>
-                    <p className="join-course-summary">{course.summary || "课程简介由教师后续补充。"}</p>
+                    {tab === "enrollments" && course.summary && <p className="join-course-summary">{course.summary}</p>}
                     <div className="join-course-meta">
                       <span>{course.owner_name ?? "—"}</span>
                       <span>{course.active_enrollment_count}{course.capacity ? ` / ${course.capacity} 人` : " 人已加入"}</span>

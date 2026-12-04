@@ -38,6 +38,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); });
 
 describe("课程加入策略", () => {
+  it("发现课程不展示课程简介，我的申请仍展示审核备注", async () => {
+    const summary = "用于测试的课程简介";
+    vi.mocked(studentApi.courses).mockResolvedValue({ rows: [{ ...course, summary }], total: 1, page: 1, pageSize: 100 });
+    vi.mocked(studentApi.myEnrollments).mockResolvedValue({ rows: [{ ...enrollment("PENDING"), course_id: "course-2", decision_note: "教师已收到申请" }], total: 1, page: 1, pageSize: 100 });
+    show();
+    expect(await screen.findByRole("heading", { name: course.title })).toBeInTheDocument();
+    expect(screen.queryByText(summary)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /我的申请/ }));
+    expect(await screen.findByText("教师已收到申请")).toBeInTheDocument();
+  });
+
   it("无邀请码不能提交申请", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", {name: "申请加入"}));

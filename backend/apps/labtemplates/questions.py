@@ -221,10 +221,12 @@ def assessment_snapshot(
             "sort_order": question.sort_order, "question_spec": public,
             "marking_spec": private, "max_score": str(points),
         })
+    environment = version.environment_snapshot
+    profile = version.resource_profile
     if programming:
         from apps.provisioning.adapters import ASSESSMENT_RUNTIME_DRIVERS
 
-        if not all((version.runtime_adapter_id, version.image_id, version.resource_profile_id)):
+        if not (version.runtime_adapter_id and version.image_id and (profile or environment)):
             invalid("runtime", "programming_runtime_required")
         if version.runtime_adapter.driver not in ASSESSMENT_RUNTIME_DRIVERS:
             invalid("runtime", "stdio_requires_docker_local")
@@ -249,9 +251,13 @@ def assessment_snapshot(
                     "case_count": len(cases),
                     "visible_cases": record["question_spec"]["samples"][:2],
                 }
-            profile = version.resource_profile
+            if environment and record["question_spec"]["allowed_languages"] != [environment["language"]]:
+                invalid("allowed_languages", "must_match_course_environment")
+            memory_mb = environment["memory_mb"] if environment else (
+                profile.memory_limit_mb or profile.memory_mb
+            )
             for limit in record["question_spec"]["limits"].values():
-                if limit["memory_mb"] > (profile.memory_limit_mb or profile.memory_mb):
+                if limit["memory_mb"] > memory_mb:
                     invalid("limits", "exceeds_resource_profile")
             if run_reference:
                 _precheck_references(version, record, groups)
@@ -267,7 +273,7 @@ def assessment_snapshot(
         "report_policy": version.report_policy if programming else {},
         "review_policy": version.review_policy if programming else {},
         "runtime_type": version.runtime_type if programming else "",
-        "runtime": {
+        "runtime": (environment or {
             "driver": version.runtime_adapter.driver,
             "config_ref": version.runtime_adapter.config_ref,
             "registry": version.image.registry, "repository": version.image.repository,
@@ -280,7 +286,7 @@ def assessment_snapshot(
                 "disk_gb": version.resource_profile.disk_gb,
                 "network_mode": version.resource_profile.network_mode,
             },
-        } if programming else {},
+        }) if programming else {},
         "retention_days": version.retention_days,
     }
 

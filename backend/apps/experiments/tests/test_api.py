@@ -13,7 +13,7 @@ from apps.courses.models import Enrollment
 from apps.courses.ports import register_enrollment_blocker
 from apps.courses.services import enrollment_exit_check
 from apps.courses.tests.helpers import create_draft_course, create_teacher
-from apps.labtemplates.models import ExperimentImage
+from apps.labtemplates.models import ExperimentImage, TemplateVersion
 from apps.notifications.models import Notification
 from apps.notifications.services import consume_notification_event
 
@@ -24,6 +24,7 @@ from ..models import (
     PublicationChapter,
     PublicationTask,
     TaskPublication,
+    TeachingEnvironment,
 )
 from ..selectors import publication_for_course
 from ..serializers import publication_data
@@ -614,6 +615,70 @@ class ExperimentApiTests(TestCase):
             ExperimentTask.objects.get(publication=publication).enrollment,
             self.enrollment,
         )
+
+    def test_template_prechecked_version_publishes_and_assigns_in_one_request(self) -> None:
+        TemplateVersion.objects.filter(pk=self.template_version.pk).update(
+            status=TemplateVersion.Status.PRECHECK_PASSED
+        )
+        client, csrf = self._client(portal="TEACHING", identifier=self.owner.email)
+        endpoint = f"/api/v2/teaching/courses/{self.course.public_id}/experiments"
+        now = timezone.now()
+        body = {
+            "template_version_id": self.template_version.public_id,
+            "template_row_version": self.template_version.row_version,
+            "publish_now": True,
+            "title": "Publish from template",
+            "audience_mode": "ALL_ACTIVE",
+            "window_start": now.isoformat(),
+            "window_end": (now + timezone.timedelta(days=1)).isoformat(),
+            "report_required": False,
+            "review_mode": "MANUAL",
+        }
+        headers = {
+            **PROXY_HEADERS,
+            "HTTP_X_PORTAL": "TEACHING",
+            "HTTP_X_CSRFTOKEN": csrf,
+            "HTTP_IDEMPOTENCY_KEY": "template-publish-once",
+        }
+        invalid = client.post(endpoint, {**body, "report_required": True},
+                              content_type="application/json", **headers)
+        self.assertEqual(invalid.status_code, 422, invalid.content)
+        self.template_version.refresh_from_db()
+        self.assertEqual(self.template_version.status, TemplateVersion.Status.PRECHECK_PASSED)
+        self.assertFalse(TaskPublication.objects.filter(title=body["title"]).exists())
+        response = client.post(endpoint, body, content_type="application/json", **headers)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["data"]["status"], "PUBLISHED")
+        replay = client.post(endpoint, body, content_type="application/json", **headers)
+        self.assertEqual(replay.status_code, 201, replay.content)
+        self.assertEqual(replay["X-Idempotent-Replayed"], "true")
+        publication = TaskPublication.objects.get(title=body["title"])
+        self.assertEqual(ExperimentTask.objects.filter(publication=publication).count(), 1)
+
+    def test_template_saves_a_course_environment_snapshot(self) -> None:
+        adapter = self.template_version.runtime_adapter
+        type(adapter).objects.filter(pk=adapter.pk).update(driver="DOCKER_LOCAL", config_ref="local")
+        environment = TeachingEnvironment.objects.create(
+            course=self.course, name="Python Lab", language="python", runtime_adapter=adapter,
+            image=self.template_version.image, cpu_millicores=500, memory_mb=512,
+        )
+        TemplateVersion.objects.filter(pk=self.template_version.pk).update(status="DRAFT")
+        client, csrf = self._client(portal="TEACHING", identifier=self.owner.email)
+        endpoint = (
+            f"/api/v2/teaching/courses/{self.course.public_id}/template-versions/"
+            f"{self.template_version.public_id}"
+        )
+        response = client.patch(
+            endpoint, {"environment_id": environment.public_id}, content_type="application/json",
+            HTTP_IF_MATCH=f'"{self.template_version.row_version}"',
+            HTTP_X_PORTAL="TEACHING", HTTP_X_CSRFTOKEN=csrf, **PROXY_HEADERS,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["data"]["environment_snapshot"]["memory_mb"], 512)
+        TeachingEnvironment.objects.filter(pk=environment.pk).update(memory_mb=1024)
+        self.template_version.refresh_from_db()
+        self.assertEqual(self.template_version.environment_snapshot["memory_mb"], 512)
+        self.assertIsNone(self.template_version.resource_profile_id)
 
     def test_publish_api_returns_201_and_replays_without_duplicate_tasks(self) -> None:
         client, csrf = self._client(portal="TEACHING", identifier=self.owner.email)

@@ -33,6 +33,8 @@ class PrerequisiteWriteSerializer(serializers.Serializer):
 
 
 class PublicationWriteSerializer(serializers.Serializer):
+    publish_now = serializers.BooleanField(required=False)
+    template_row_version = serializers.IntegerField(min_value=0, required=False)
     course_chapter_id = serializers.CharField(max_length=26, required=False, allow_null=True)
     template_version_id = serializers.CharField(max_length=26)
     rubric_version_id = serializers.CharField(max_length=26, required=False, allow_null=True)
@@ -51,6 +53,8 @@ class PublicationWriteSerializer(serializers.Serializer):
     prerequisites = PrerequisiteWriteSerializer(many=True, required=False)
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        if attrs.get("publish_now") and "template_row_version" not in attrs:
+            raise serializers.ValidationError({"template_row_version": "发布实验需要模板版本号"})
         window_start = cast(datetime, attrs["window_start"])
         window_end = cast(datetime, attrs["window_end"])
         if window_end <= window_start:

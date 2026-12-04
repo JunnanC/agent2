@@ -27,6 +27,7 @@ class TemplatePatchSerializer(serializers.Serializer):
 
 
 class TemplateVersionWriteSerializer(serializers.Serializer):
+    environment_id = serializers.CharField(max_length=26, required=False)
     runtime_type = serializers.ChoiceField(choices=("CONTAINER", "VM"), required=False)
     runtime_adapter_id = serializers.CharField(max_length=26, required=False, allow_null=True)
     image_id = serializers.CharField(max_length=26, required=False, allow_null=True)
@@ -266,6 +267,7 @@ class TemplateVersionDataSerializer(serializers.Serializer):
     template_id = serializers.CharField()
     version_no = serializers.IntegerField()
     status = serializers.ChoiceField(choices=TemplateVersion.Status.choices)
+    environment_snapshot = serializers.DictField()
     runtime_type = serializers.CharField()
     runtime_adapter_id = serializers.CharField(allow_null=True)
     image_id = serializers.CharField(allow_null=True)
@@ -451,6 +453,7 @@ def version_data(item: TemplateVersion) -> dict[str, object]:
         "template_id": item.template.public_id,
         "version_no": item.version_no,
         "status": item.status,
+        "environment_snapshot": item.environment_snapshot,
         "runtime_type": item.runtime_type,
         "runtime_adapter_id": item.runtime_adapter.public_id if item.runtime_adapter else None,
         "image_id": item.image.public_id if item.image else None,

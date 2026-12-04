@@ -13,10 +13,14 @@ from apps.accounts.permissions import IsPlatformPortal, IsTeachingPortal, IsUser
 from apps.accounts.security import client_ip
 from apps.archives.models import ArchiveJob
 from apps.core.concurrency import etag_for_version, parse_if_match
+from apps.core.errors import ResourceNotFound, StateConflict
 from apps.core.idempotency import PrincipalScope, StoredResponse, execute_idempotent
 from apps.core.models import CompensationTask
 from apps.core.pagination import PageSpec
+from apps.courses.models import Course, CourseStaffGrant
 from apps.courses.services import ActorContext
+from apps.labtemplates.models import TemplateVersion
+from apps.labtemplates.services import publish_version
 
 from .grades import task_grades
 from .models import ExperimentTask, TaskPublication
@@ -29,6 +33,7 @@ from .selectors import (
     publication_response_prefetches,
     publications_for_course,
     task_for_user,
+    teaching_course,
     visible_extension_requests_for_user,
 )
 from .serializers import (
@@ -170,7 +175,7 @@ class TeachingPublicationListView(APIView):
     @extend_schema(
         operation_id="teaching_experiments_create",
         request=PublicationWriteSerializer,
-        responses={201: PublicationDataSerializer},
+        responses={201: PublicationDataSerializer, 202: PublicationDataSerializer},
         parameters=[IDEMPOTENCY_KEY],
         extensions={"x-portals": ["TEACHING"]},
     )
@@ -178,16 +183,40 @@ class TeachingPublicationListView(APIView):
         serializer = PublicationWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        data = serializer.validated_data
+
         def operation() -> StoredResponse:
+            context = _context(request)
+            if data.get("publish_now"):
+                course = teaching_course(
+                    actor=request.user, course_id=course_id,
+                    capability=CourseStaffGrant.Capability.PUBLISH_EXPERIMENT,
+                )
+                course = Course.objects.select_for_update().get(pk=course.pk)
+                version = TemplateVersion.objects.select_for_update().filter(
+                    template__course=course, public_id=data["template_version_id"],
+                ).first()
+                if version is None:
+                    raise ResourceNotFound()
+                if version.row_version != data["template_row_version"]:
+                    raise StateConflict(detail={"template_row_version": "changed"})
+                if version.status != TemplateVersion.Status.PUBLISHED:
+                    publish_version(
+                        course_id=course_id, version_id=version.public_id, actor=request.user,
+                        expected_version=version.row_version, context=context,
+                    )
             item = create_publication(
-                course_id=course_id,
-                actor=request.user,
-                data=serializer.validated_data,
-                context=_context(request),
+                course_id=course_id, actor=request.user, data=data, context=context,
             )
+            status = 201
+            if data.get("publish_now"):
+                item, status = publish_publication(
+                    course_id=course_id, publication_id=item.public_id, actor=request.user,
+                    expected_version=item.row_version, selected_ids=[], context=context,
+                )
             item = _refresh_publication(item.public_id)
             return StoredResponse(
-                201,
+                status,
                 _body(request, publication_data(item)),
                 {"ETag": etag_for_version(item.row_version)},
             )

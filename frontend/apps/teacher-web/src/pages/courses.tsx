@@ -1,16 +1,18 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { teachingApi } from "@edu/api-client";
+import { teachingApi, timetableApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Button, Modal, PageHeader, Panel, RequestStateView, useToast } from "@edu/ui";
 import { CourseInvitation } from "@/components/course-invitation";
 import { COURSE_STATUS_LABEL, apiErrorMessage } from "@/lib/format";
+import { allPages } from "@/lib/all-pages";
 
 export function Courses() {
   const toast = useToast();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [selectedYear, setSelectedYear] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -18,7 +20,52 @@ export function Courses() {
   const [slot, setSlot] = useState({ weekday: 1, start_period: 1, end_period: 2, week_start: 1, week_end: 16, classroom: "" });
   const [visibility, setVisibility] = useState<"PUBLIC" | "UNLISTED">("UNLISTED");
 
-  const courses = useQuery({ queryKey: keys.teachingCourses({}), queryFn: () => teachingApi.courses({ page_size: 100 }) });
+  const courses = useQuery({
+    queryKey: keys.teachingCourses({ scope: "management" }),
+    queryFn: () => allPages((page) => teachingApi.courses({ page, page_size: 100 })),
+  });
+  const timetable = useQuery({
+    queryKey: keys.teachingTimetable(), queryFn: () => timetableApi.teaching(),
+    enabled: Boolean(courses.data?.length),
+  });
+  const terms = new Map(timetable.data?.terms?.map((term) => [term.public_id, term]));
+  const rows = (courses.data ?? []).map((course) => {
+    const term = terms.get(course.term_id ?? "");
+    const name = term?.name ?? course.term_name ?? "";
+    const namedYear = name.match(/^(\d{4})\s*[-–—]\s*\d{4}/);
+    const startsOn = term?.calendar?.starts_on ?? course.teaching_start ?? "";
+    const date = startsOn.match(/^(\d{4})-(\d{2})/);
+    // The school year starts in August, as in the student learning history.
+    let year = 0;
+    if (namedYear) year = Number(namedYear[1]);
+    else if (date) year = Number(date[1]) - (Number(date[2]) < 8 ? 1 : 0);
+    const label = name === "Legacy Current Term" ? "当前学期" : name.replace(/^\d{4}\s*[-–—]\s*\d{4}\s*学年\s*/, "") || "学期未标注";
+    return { course, year, label, startsOn };
+  });
+  const yearsByTerm = new Map<string, number>();
+  for (const { course, year } of rows) {
+    if (!course.term_id || !year) continue;
+    const previous = yearsByTerm.get(course.term_id);
+    yearsByTerm.set(course.term_id, previous === undefined || previous === year ? year : 0);
+  }
+  for (const row of rows) {
+    if (!row.year && row.course.term_id) row.year = yearsByTerm.get(row.course.term_id) ?? 0;
+  }
+  const years = [...new Set(rows.map(({ year }) => year))].sort((a, b) => b - a);
+  const currentYear = rows.find(({ course, year }) => year > 0 && course.term_id === timetable.data?.term.public_id)?.year;
+  const activeYear = selectedYear === "" ? (currentYear ?? years[0]) : Number(selectedYear);
+  const semesters = new Map<string, typeof rows>();
+  const query = search.trim().toLowerCase();
+  for (const row of rows) {
+    const { course, year, label } = row;
+    if (year !== activeYear || !`${course.title} ${course.code}`.toLowerCase().includes(query)) continue;
+    const key = course.term_id ?? label;
+    const group = semesters.get(key);
+    if (group) group.push(row);
+    else semesters.set(key, [row]);
+  }
+  const semesterRows = [...semesters.values()].sort(([left], [right]) =>
+    (left?.startsOn ?? "").localeCompare(right?.startsOn ?? ""));
 
   const create = useMutation({
     mutationFn: () => teachingApi.createCourse({ title: title.trim(), summary: summary.trim(), visibility, enrollment_mode: "APPROVAL", schedules: scheduled ? [slot] : [] }),
@@ -40,7 +87,7 @@ export function Courses() {
           loading={courses.isLoading}
           error={courses.error}
           onRetry={() => void courses.refetch()}
-          empty={!courses.data?.rows.length}
+          empty={!courses.data?.length}
           emptyState={(
             <div className="state-block">
               <strong>还没有课程</strong>
@@ -49,8 +96,23 @@ export function Courses() {
             </div>
           )}
         >
-          <div className="page-actions"><input className="field" style={{ maxWidth: 320 }} aria-label="搜索课程" placeholder="搜索课程" value={search} onChange={e => setSearch(e.target.value)} /></div>
-          <div className="teacher-courses">{(courses.data?.rows ?? []).filter(course => `${course.title} ${course.code}`.includes(search.trim())).map(course => <article className="teacher-course" key={course.public_id}><small>{course.code} · {COURSE_STATUS_LABEL[course.status] ?? course.status}</small><h2>{course.title}</h2><p className="subtle">{course.summary || "暂无课程简介"}</p><p>{course.active_enrollment_count} 名学生</p><CourseInvitation courseId={course.public_id} /><footer><Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link><Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link></footer></article>)}</div>
+          <div className="page-actions course-year-filters">
+            <label>学年<select className="field" value={activeYear ?? ""} onChange={(event) => setSelectedYear(event.target.value)}>
+              {years.map((year) => <option key={year} value={year}>{year ? `${year}–${year + 1} 学年` : "学年未标注"}</option>)}
+            </select></label>
+            <input className="field" aria-label="搜索课程" placeholder="搜索课程" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </div>
+          {semesterRows.length === 0 && <p className="subtle">该学年没有匹配的课程。</p>}
+          {semesterRows.map((semester) => <section className="course-year-semester" key={semester[0]?.course.term_id ?? semester[0]?.label}>
+            <h2>{semester[0]?.label} <span className="subtle">{semester.length} 个教学班</span></h2>
+            <div className="teacher-courses">{semester.map(({ course }) => <article className="teacher-course" key={course.public_id}>
+              <small>{course.code} · {COURSE_STATUS_LABEL[course.status] ?? course.status}</small>
+              <h3>{course.title}</h3>
+              <p>{course.active_enrollment_count} 名学生</p>
+              <CourseInvitation courseId={course.public_id} />
+              <footer><Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link><Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link></footer>
+            </article>)}</div>
+          </section>)}
         </RequestStateView>
       </Panel>
 

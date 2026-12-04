@@ -1,46 +1,86 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "@edu/ui";
 import { teachingApi } from "@edu/api-client";
-import type { Invitation } from "@edu/api-client";
+import type { ImportJob, Invitation } from "@edu/api-client";
 import { CourseLayout } from "@/app/course-layout";
-import { Enrollments } from "./enrollments";
 
 const writeText = vi.fn(async () => {});
 vi.mock("@edu/api-client", () => ({ teachingApi: {
-  enrollments: vi.fn(async () => ({ rows: [] })), course: vi.fn(async () => ({ title: "课程", summary: "课程详细说明" })),
+  enrollments: vi.fn(async () => ({ rows: [], total: 0 })), course: vi.fn(async () => ({ title: "课程", summary: "课程详细说明", term_name: "Legacy Current Term", active_enrollment_count: 1 })),
   publications: vi.fn(async () => ({ rows: [], total: 0 })),
+  templates: vi.fn(async () => ({ rows: [], total: 0 })),
+  courses: vi.fn(async () => ({ rows: [], total: 0 })),
   invitations: vi.fn(async () => ({ rows: [{ public_id: "old", code: "abc***", status: "ACTIVE" }] })),
   createInvitation: vi.fn(async () => ({ public_id: "new", code: "plain-code-123" })),
+  imports: { list: vi.fn(async () => []), precheck: vi.fn(), get: vi.fn(), execute: vi.fn() },
 } }));
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-function renderEnrollments() {
+function CoursePage() {
+  const { pathname } = useLocation();
+  return <CourseLayout><p>实验列表</p><output aria-label="当前地址">{pathname}</output></CourseLayout>;
+}
+
+function renderEnrollments(path = "/courses/c") {
   vi.stubGlobal("navigator", { clipboard: { writeText } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/courses/c/enrollments"]}>
-    <Routes><Route path="/courses/:courseId/enrollments" element={<CourseLayout><Enrollments /></CourseLayout>} /></Routes>
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={[path]}>
+    <Routes><Route path="/courses/:courseId/*" element={<CoursePage />} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   return client;
 }
 
-it("keeps the course description collapsed until requested", async () => {
+it("shows semester and counts as separate items without the course description", async () => {
   const client = renderEnrollments();
-  const summary = await screen.findByText("课程简介", { selector: "summary" });
-  const description = screen.getByText("课程详细说明");
-  expect(description).not.toBeVisible();
-  fireEvent.click(summary);
-  expect(description).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "课程", level: 1 })).toBeVisible();
+  const facts = within(await screen.findByRole("list", { name: "课程概况" }));
+  await waitFor(() => expect(facts.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["当前学期", "1 名学生", "0 个实验"]));
+  expect(screen.queryByText("课程简介")).not.toBeInTheDocument();
+  expect(screen.queryByText("课程详细说明")).not.toBeInTheDocument();
+  client.clear();
+});
+
+it("keeps the course experiment list behind the templates and course management dialogs", async () => {
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "教学班管理" }));
+  fireEvent.click(screen.getByRole("button", { name: /实验模板/ }));
+  const templates = screen.getByRole("dialog", { name: "实验模板" });
+  expect(within(templates).getByRole("searchbox", { name: "搜索模板" })).toBeVisible();
+  expect(screen.getByText("实验列表")).toBeInTheDocument();
+  expect(screen.getByLabelText("当前地址")).toHaveTextContent(/^\/courses\/c$/);
+  fireEvent.click(within(templates).getByRole("button", { name: "返回教学班管理" }));
+  fireEvent.click(screen.getByRole("button", { name: /管理教学班/ }));
+  const courses = screen.getByRole("dialog", { name: "管理教学班" });
+  expect(within(courses).getByRole("heading", { name: "我的课程" })).toBeVisible();
+  fireEvent.click(within(courses).getByRole("button", { name: "关闭" }));
+  expect(screen.getByText("实验列表")).toBeVisible();
+  expect(screen.getByLabelText("当前地址")).toHaveTextContent(/^\/courses\/c$/);
+  client.clear();
+});
+
+it("opens the templates dialog from its saved address and closes it back to the experiment list", async () => {
+  const client = renderEnrollments("/courses/c/templates");
+  const templates = await screen.findByRole("dialog", { name: "实验模板" });
+  expect(screen.getByText("实验列表")).toBeInTheDocument();
+  fireEvent.click(within(templates).getByRole("button", { name: "关闭" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("当前地址")).toHaveTextContent(/^\/courses\/c$/);
   client.clear();
 });
 
 it("opens invitation management and copies a new code when the old code is masked", async () => {
   const client = renderEnrollments();
-  expect(await screen.findByRole("link", { name: "管理邀请码" })).toHaveAttribute("href", "/courses/c/enrollments#course-invitation");
-  fireEvent.click(screen.getByText("管理课程邀请码", { selector: "summary" }));
-  const actions = screen.getByRole("group", { name: "课程邀请码" });
+  expect(screen.queryByRole("group", { name: "课程邀请码" })).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "课程邀请码" }));
+  const dialog = within(screen.getByRole("dialog", { name: "课程邀请码" }));
+  const actions = dialog.getByRole("group", { name: "课程邀请码" });
   const invitation = within(actions);
   await invitation.findByText("旧邀请码已脱敏，可生成新码");
   expect(invitation.getByRole("button", { name: "复制邀请码" })).toBeDisabled();
@@ -49,6 +89,7 @@ it("opens invitation management and copies a new code when the old code is maske
   expect(await invitation.findByText("plain-code-123")).toBeInTheDocument();
   fireEvent.click(invitation.getByRole("button", { name: "复制邀请码" }));
   await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+  expect(await dialog.findByText("邀请码已复制")).toBeVisible();
   expect(writeText).not.toHaveBeenCalledWith("abc***");
   expect(teachingApi.createInvitation).toHaveBeenCalledExactlyOnceWith("c", { valid_days: 30 });
   client.clear();
@@ -59,7 +100,7 @@ it("copies the existing readable invitation without generating a new one", async
   vi.mocked(teachingApi.invitations).mockResolvedValueOnce({ rows: [active], total: 1, page: 1, pageSize: 20 });
   const client = renderEnrollments();
   await screen.findByRole("heading", { name: "课程" });
-  fireEvent.click(await screen.findByText("管理课程邀请码", { selector: "summary" }));
+  fireEvent.click(await screen.findByRole("button", { name: "课程邀请码" }));
   const invitation = within(screen.getByRole("group", { name: "课程邀请码" }));
   expect(await invitation.findByText("existing-code")).toBeInTheDocument();
   expect(invitation.getByRole("button", { name: "重新生成邀请码" })).toBeEnabled();
@@ -68,3 +109,62 @@ it("copies the existing readable invitation without generating a new one", async
   expect(teachingApi.createInvitation).not.toHaveBeenCalled();
   client.clear();
 });
+
+it("opens the roster on the course page and shows stats only when selected", async () => {
+  const client = renderEnrollments();
+  const trigger = await screen.findByRole("button", { name: "学生名单" });
+  trigger.focus();
+  fireEvent.click(trigger);
+  const dialog = within(screen.getByRole("dialog", { name: "学生名单" }));
+  expect(dialog.getByRole("heading", { name: "已入班学生" })).toBeVisible();
+  expect(dialog.queryByText("课程容量")).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole("button", { name: "入班统计" }));
+  expect(dialog.getByText("课程容量")).toBeVisible();
+  expect(dialog.queryByRole("heading", { name: "已入班学生" })).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole("button", { name: "关闭" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  expect(screen.getByLabelText("当前地址")).toHaveTextContent("/courses/c");
+  client.clear();
+});
+
+it("preserves old invitation deep links and returns to the experiment list on close", async () => {
+  const client = renderEnrollments("/courses/c/enrollments#course-invitation");
+  const dialog = within(await screen.findByRole("dialog", { name: "课程邀请码" }));
+  fireEvent.click(dialog.getByRole("button", { name: "关闭" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("当前地址").textContent).toBe("/courses/c");
+  client.clear();
+});
+
+it("polls roster precheck and execution, then refreshes the roster and shows failures", async () => {
+  const checking: ImportJob = { job_id: "import-1", status: "PRECHECKING" };
+  const ready: ImportJob = { ...checking, status: "READY", summary: { total: 2, valid: 1, errors: 1 },
+    items: [{ row_no: 3, status: "ERROR", error_code: "USER_NOT_FOUND" }] };
+  const done: ImportJob = { ...ready, status: "COMPLETED", summary: { total: 2, succeeded: 1, failed: 1 } };
+  vi.mocked(teachingApi.imports.precheck).mockResolvedValue(checking);
+  vi.mocked(teachingApi.imports.execute).mockResolvedValue(ready);
+  vi.mocked(teachingApi.imports.get).mockResolvedValueOnce(checking).mockResolvedValue(ready);
+  const client = renderEnrollments();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  fireEvent.click(await screen.findByRole("button", { name: "学生名单" }));
+  const modal = screen.getByRole("dialog", { name: "学生名单" });
+  const dialog = within(modal);
+  fireEvent.click(dialog.getByRole("button", { name: "添加学生" }));
+  fireEvent.change(modal.querySelector('input[type="file"]')!, { target: { files: [new File(["workbook"], "roster.xlsx")] } });
+  expect(await dialog.findByText("正在预检名单…")).toBeVisible();
+  expect(await dialog.findByText("共 2 人，可导入 1 人。", {}, { timeout: 4000 })).toBeVisible();
+  fireEvent.click(dialog.getByText("查看 1 条未通过记录"));
+  expect(dialog.getByText("第 3 行：未找到对应学生账号")).toBeVisible();
+
+  vi.mocked(teachingApi.imports.get).mockResolvedValueOnce(ready);
+  fireEvent.click(dialog.getByRole("button", { name: "确认导入有效学生" }));
+  expect(await dialog.findByText("正在导入学生…")).toBeVisible();
+  await waitFor(() => expect(teachingApi.imports.get).toHaveBeenCalledTimes(3));
+  vi.mocked(teachingApi.imports.get).mockResolvedValue(done);
+  expect(await dialog.findByText(/导入结束：成功 1 人，失败 1 人/, {}, { timeout: 4000 })).toBeVisible();
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["teaching-courses", "c", "enrollments"] });
+  fireEvent.click(dialog.getByRole("button", { name: "查看已入班" }));
+  expect(dialog.getByRole("heading", { name: "已入班学生" })).toBeVisible();
+  client.clear();
+}, 10000);

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { labAssessmentApi, type LabEnvironment, type LabEnvironmentInput } from "@edu/api-client";
+import { labAssessmentApi, teachingApi, type LabEnvironment, type LabEnvironmentInput } from "@edu/api-client";
+import { keys } from "@edu/query-keys";
 import { Modal, Panel, useToast } from "@edu/ui";
 import { apiErrorMessage, formatDateTime } from "@/lib/format";
 import "./lab-workbench.css";
@@ -52,6 +53,7 @@ export function TestLabEnvironment({ courseId, environmentId, publicationId }: {
 
 export function LabEnvironments({ courseId, onClose }: { courseId: string; onClose: () => void }) {
   const toast = useToast();
+  const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
   const [target, setTarget] = useState<LabEnvironment | undefined>();
   const [form, setForm] = useState<LabEnvironmentInput | null>(null);
   const environments = useQuery({
@@ -83,7 +85,7 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
   const field = <K extends keyof LabEnvironmentInput>(key: K, value: LabEnvironmentInput[K]) =>
     setForm((current) => current ? { ...current, [key]: value } : current);
 
-  return <Modal open wide title="实验环境" onClose={onClose}
+  return <Modal open wide title={course.data?.title ? `${course.data.title} · 实验环境` : "实验环境"} onClose={onClose}
     actions={<button className="btn" type="button" onClick={onClose}>关闭</button>}>
     <div className="lab-form">
       {!form && <div className="page-actions"><button className="btn primary" type="button" onClick={() => open()}>新建环境</button></div>}

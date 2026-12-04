@@ -34,7 +34,7 @@ type ExamReview = Omit<TeacherAssessmentReview, "sections" | "choice_answers"> &
   }>;
 };
 
-export function AssessmentReviews({ courseId, publicationId = "", initialTaskId = "" }: { courseId: string; publicationId?: string; initialTaskId?: string }) {
+export function AssessmentReviews({ courseId, publicationId, initialTaskId = "" }: { courseId: string; publicationId: string; initialTaskId?: string }) {
   const [taskId, setTaskId] = useState(initialTaskId);
   const [scores, setScores] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("");

@@ -32,8 +32,8 @@ function createInitialOptions(): Option[] {
   return [createEmptyOption(), createEmptyOption()];
 }
 
-export function AssessmentQuestions({ courseId, templateId, version, refresh }: {
-  courseId: string; templateId: string; version?: TemplateVersion; refresh: () => Promise<unknown>;
+export function AssessmentQuestions({ courseId, templateId, version, refresh, disabled = false }: {
+  courseId: string; templateId: string; version?: TemplateVersion; refresh: () => Promise<unknown>; disabled?: boolean;
 }) {
   const toast = useToast();
   const [chapterId, setChapterId] = useState("");
@@ -67,7 +67,9 @@ export function AssessmentQuestions({ courseId, templateId, version, refresh }: 
     created => !serverChapters.some(chapter => chapter.public_id === created.public_id),
   )];
   const selectedChapter = chapters.some(chapter => chapter.public_id === chapterId) ? chapterId : chapters[0]?.public_id || "";
-  const locked = version?.status === "PUBLISHED" || version?.status === "PRECHECKING" || busy;
+  const environmentLanguage = version?.environment_snapshot?.language;
+  const environmentMemory = version?.environment_snapshot?.memory_mb;
+  const locked = version?.status === "PUBLISHED" || version?.status === "WITHDRAWN" || version?.status === "PRECHECKING" || busy || disabled;
 
   async function act(operation: () => Promise<unknown>): Promise<unknown | null> {
     setBusy(true);
@@ -111,10 +113,10 @@ export function AssessmentQuestions({ courseId, templateId, version, refresh }: 
     setOptions(createInitialOptions());
     setCorrect([]);
     setExplanation("");
-    setAllowed(["python"]);
+    setAllowed([environmentLanguage ?? "python"]);
     setSamples([{ input: "", output: "" }]);
     setGroups([{ id: "group1", score: "5", cases: [{ input: "", output: "" }] }]);
-    setReferenceLanguage("python");
+    setReferenceLanguage(environmentLanguage ?? "python");
     setReference("");
     setStarters({});
     setLimits({});
@@ -139,7 +141,7 @@ export function AssessmentQuestions({ courseId, templateId, version, refresh }: 
         starter_files: Object.fromEntries(allowed.map((language) => [language, starters[language] ?? { [entrypoints[language]]: "" }])),
         limits: Object.fromEntries(allowed.map((language) => [language, {
           timeout_seconds: ["c", "cpp"].includes(language) ? 2 : 3,
-          memory_mb: language === "java" ? 512 : 256,
+          memory_mb: environmentMemory ?? (language === "java" ? 512 : 256),
           ...limits[language],
         }])),
       };
@@ -267,8 +269,8 @@ export function AssessmentQuestions({ courseId, templateId, version, refresh }: 
         <button className="btn" disabled={options.length >= 6} onClick={() => setOptions([...options, createEmptyOption()])}>添加选项</button>
         <label>解析<textarea className="field" value={explanation} onChange={(e) => setExplanation(e.target.value)} /></label>
       </> : <>
-        <p>允许语言</p>{languages.map((language) => <label key={language} style={{ marginRight: 16 }}>
-          <input type="checkbox" checked={allowed.includes(language)} onChange={(e) => {
+        <p>允许语言{environmentLanguage ? ` · 课程环境使用 ${environmentLanguage}` : ""}</p>{languages.map((language) => <label key={language} style={{ marginRight: 16 }}>
+          <input type="checkbox" checked={allowed.includes(language)} disabled={Boolean(environmentLanguage) && language !== environmentLanguage && !allowed.includes(language)} onChange={(e) => {
             const nextAllowed = e.target.checked ? [...allowed, language] : allowed.filter((value) => value !== language);
             setAllowed(nextAllowed);
             if (!referenceLanguage || !nextAllowed.includes(referenceLanguage)) {
@@ -277,8 +279,8 @@ export function AssessmentQuestions({ courseId, templateId, version, refresh }: 
           }} />{language}
         </label>)}
         {allowed.map((language) => <details key={language}><summary>{language} 初始文件与运行限制</summary>
-          <label>单用例超时（秒）<input className="field" type="number" min="1" value={limits[language]?.timeout_seconds ?? (["c", "cpp"].includes(language) ? 2 : 3)} onChange={(e) => setLimits({ ...limits, [language]: { memory_mb: limits[language]?.memory_mb ?? (language === "java" ? 512 : 256), timeout_seconds: Number(e.target.value) } })} /></label>
-          <label>内存（MiB）<input className="field" type="number" min="1" value={limits[language]?.memory_mb ?? (language === "java" ? 512 : 256)} onChange={(e) => setLimits({ ...limits, [language]: { timeout_seconds: limits[language]?.timeout_seconds ?? 3, memory_mb: Number(e.target.value) } })} /></label>
+          <label>单用例超时（秒）<input className="field" type="number" min="1" value={limits[language]?.timeout_seconds ?? (["c", "cpp"].includes(language) ? 2 : 3)} onChange={(e) => setLimits({ ...limits, [language]: { memory_mb: limits[language]?.memory_mb ?? (environmentMemory ?? (language === "java" ? 512 : 256)), timeout_seconds: Number(e.target.value) } })} /></label>
+          <label>内存（MiB）<input className="field" type="number" min="1" value={limits[language]?.memory_mb ?? (environmentMemory ?? (language === "java" ? 512 : 256))} onChange={(e) => setLimits({ ...limits, [language]: { timeout_seconds: limits[language]?.timeout_seconds ?? 3, memory_mb: Number(e.target.value) } })} /></label>
           <p>入口：{entrypoints[language]}</p>
           {Object.entries(starters[language] ?? { [entrypoints[language]]: "" }).map(([path, content]) => <label key={path}>{path}<textarea className="field" rows={5} value={content} onChange={(e) => setStarters({ ...starters, [language]: { ...(starters[language] ?? {}), [path]: e.target.value } })} /></label>)}
           <label>上传初始源文件<input type="file" multiple onChange={(e) => {

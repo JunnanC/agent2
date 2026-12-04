@@ -81,6 +81,7 @@ class TemplateVersion(VersionedModel):
         ResourceProfile, on_delete=models.PROTECT, related_name="template_versions",
         null=True, blank=True,
     )
+    environment_snapshot = models.JSONField(default=dict, blank=True)
     dependencies = models.JSONField(default=list)
     network_policy = models.JSONField(default=dict)
     material_refs = models.JSONField(default=list)

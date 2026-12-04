@@ -16,7 +16,7 @@ vi.mock("@edu/api-client", () => ({ teachingApi: {
 
 afterEach(cleanup);
 
-it("keeps template actions grouped for rows with different action counts", async () => {
+it("gives each template one configure-and-publish entry", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/courses/course/templates"]}>
     <Routes><Route path="/courses/:courseId/templates" element={<Templates />} /></Routes>
@@ -25,12 +25,14 @@ it("keeps template actions grouped for rows with different action counts", async
   const published = await screen.findByText("已发布模板");
   const publishedActions = published.closest("tr")?.querySelector(".table-actions");
   expect(publishedActions).not.toBeNull();
-  expect(within(publishedActions as HTMLElement).getAllByRole("link")).toHaveLength(2);
+  expect(within(publishedActions as HTMLElement).getAllByRole("link")).toHaveLength(1);
+
+  expect(within(publishedActions as HTMLElement).getByRole("link", { name: "配置与发布" })).toHaveAttribute("href", "/courses/course/templates/published/edit");
 
   const draft = screen.getByText("草稿模板");
   const draftActions = draft.closest("tr")?.querySelector(".table-actions");
   expect(draftActions).not.toBeNull();
-  expect(within(draftActions as HTMLElement).getAllByRole("link")).toHaveLength(2);
+  expect(within(draftActions as HTMLElement).getAllByRole("link")).toHaveLength(1);
   expect(within(draftActions as HTMLElement).getByRole("button", { name: "删除" })).toBeInTheDocument();
   client.clear();
 });

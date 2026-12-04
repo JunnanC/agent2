@@ -9,10 +9,10 @@ vi.mock("@edu/api-client", () => ({ timetableApi: {
   imports: vi.fn(), importJob: vi.fn(), upload: vi.fn(), updateMapping: vi.fn(), confirm: vi.fn(),
 } }));
 const clients: QueryClient[] = [];
-function show() {
+function show(onViewTerm?: (id: string) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><ToastProvider><TimetableImport termId="term-1" /></ToastProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ToastProvider><TimetableImport termId="term-1" onViewTerm={onViewTerm} /></ToastProvider></QueryClientProvider>);
   return client;
 }
 beforeEach(() => vi.resetAllMocks());
@@ -41,7 +41,8 @@ describe("课表导入", () => {
     vi.mocked(timetableApi.importJob).mockResolvedValue(job);
     vi.mocked(timetableApi.updateMapping).mockResolvedValue({ ...job, mapping: { ...job.mapping, course_title: "名称" } });
     vi.mocked(timetableApi.confirm).mockResolvedValue({ ...job, status: "RUNNING" });
-    const client = show();
+    const viewTerm = vi.fn();
+    const client = show(viewTerm);
     const invalidate = vi.spyOn(client, "invalidateQueries");
     const workbook = new File(["xlsx"], "schedule.xlsx");
     fireEvent.change(screen.getByLabelText(/导入教学班课表/), { target: { files: [workbook] } });
@@ -54,10 +55,12 @@ describe("课表导入", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "确认导入" })).toBeEnabled());
     expect(timetableApi.updateMapping).toHaveBeenCalledWith("job-1", { ...job.mapping, course_title: "名称" });
     // The worker completes on the next polling read.
-    vi.mocked(timetableApi.importJob).mockResolvedValue({ ...job, status: "COMPLETED" });
+    vi.mocked(timetableApi.importJob).mockResolvedValue({ ...job, status: "COMPLETED", summary: { courses: 1, schedules: 1 } });
     fireEvent.click(screen.getByRole("button", { name: "确认导入" }));
     expect(await screen.findByText("正在导入，完成后课表会自动更新。")).toBeInTheDocument();
-    expect(await screen.findByText("课表已导入。", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText("课表已导入：1 个教学班，新增 1 条排课。", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["teaching", "timetable"] });
+    fireEvent.click(screen.getByRole("button", { name: "查看导入学期的课表" }));
+    expect(viewTerm).toHaveBeenCalledWith("term-1");
   });
 });

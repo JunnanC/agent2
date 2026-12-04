@@ -2,9 +2,11 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Prefetch
 from django.http import HttpRequest
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -50,6 +52,7 @@ from .models import (
     Chapter,
     Course,
     CourseCopyJob,
+    EnrollmentImportItem,
     EnrollmentImportJob,
     Material,
     MaterialVersion,
@@ -57,12 +60,13 @@ from .models import (
 )
 from .selectors import active_enrollment, require_course_capability, visible_course
 from .services import ActorContext
+from .student_activation import activation_pending, readable_activation, renew_activation
 from .tasks import run_copy_job, run_enrollment_import, run_enrollment_import_precheck
 from .teaching_crypto import readable_invitation
 from .views import _body, _context, _idempotent_response, _response
 
 
-def _data(item: Any) -> dict[str, object]:
+def _data(item: Any, *, include_activation: bool = False) -> dict[str, object]:
     if isinstance(item, Chapter):
         return {
             "public_id": item.public_id,
@@ -174,8 +178,23 @@ def _data(item: Any) -> dict[str, object]:
                     "status": row.status,
                     "error_code": row.error_code,
                     "enrollment_id": row.enrollment.public_id if row.enrollment else None,
+                    **(
+                        {
+                            "student_name": row.student_name,
+                            "student_number": row.student_number,
+                            "activation_code": readable_activation(row),
+                            "activation_expires_at": row.activation_expires_at,
+                            "activation_can_renew": bool(
+                                activation_pending(row)
+                                and row.activation_expires_at
+                                and row.activation_expires_at <= timezone.now()
+                            ),
+                        }
+                        if include_activation and row.activation_nonce
+                        else {}
+                    ),
                 }
-                for row in item.items.all().order_by("row_no")
+                for row in sorted(item.items.all(), key=lambda item: item.row_no)
             ],
         }
     if isinstance(item, CourseCopyJob):
@@ -694,6 +713,19 @@ class TeachingImportView(APIView):
     permission_classes = [IsTeachingPortal]
 
     @extend_schema(
+        operation_id="teaching_enrollment_import_list",
+        responses={200: CourseContentListResponseSerializer},
+    )
+    def get(self, request: HttpRequest, course_id: str) -> Response:
+        from .content_services import _staff_course
+
+        course = _staff_course(course_id, request.user, "MANAGE_ENROLLMENT")
+        jobs = EnrollmentImportJob.objects.filter(course=course, created_by=request.user).order_by(
+            "-pk"
+        )[:20]
+        return _response(request, list(jobs.values("public_id", "filename", "status")))
+
+    @extend_schema(
         operation_id="teaching_enrollment_import_precheck",
         request=None,
         responses={202: CourseContentResponseSerializer},
@@ -743,6 +775,10 @@ class TeachingImportView(APIView):
         return _wrapped(request, job, status=202)
 
 
+class ActivationRenewalSerializer(serializers.Serializer):
+    row_no = serializers.IntegerField(min_value=2)
+
+
 class TeachingImportDetailView(APIView):
     permission_classes = [IsTeachingPortal]
 
@@ -754,7 +790,12 @@ class TeachingImportDetailView(APIView):
         try:
             job = (
                 EnrollmentImportJob.objects.select_related("course")
-                .prefetch_related("items__enrollment")
+                .prefetch_related(
+                    Prefetch(
+                        "items",
+                        queryset=EnrollmentImportItem.objects.select_related("enrollment__student"),
+                    )
+                )
                 .get(public_id=job_id, course__public_id=course_id)
             )
         except EnrollmentImportJob.DoesNotExist as exc:
@@ -764,7 +805,25 @@ class TeachingImportDetailView(APIView):
         require_course_capability(
             course=job.course, actor=request.user, capability="MANAGE_ENROLLMENT"
         )
-        return _wrapped(request, job)
+        return _response(
+            request, _data(job, include_activation=job.created_by_id == request.user.pk)
+        )
+
+    @extend_schema(
+        operation_id="teaching_enrollment_import_renew_activation",
+        request=ActivationRenewalSerializer,
+        responses={200: CourseContentResponseSerializer},
+    )
+    def patch(self, request: HttpRequest, course_id: str, job_id: str) -> Response:
+        serializer = ActivationRenewalSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        renew_activation(
+            job_id=job_id,
+            course_id=course_id,
+            actor=request.user,
+            row_no=serializer.validated_data["row_no"],
+        )
+        return self.get(request, course_id, job_id)
 
     @extend_schema(
         operation_id="teaching_enrollment_import_execute",

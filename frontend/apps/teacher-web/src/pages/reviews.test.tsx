@@ -3,17 +3,20 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "@edu/ui";
-import { assessmentTeachingApi } from "@edu/api-client";
-import { Reviews } from "./reviews";
+import { assessmentTeachingApi, teachingApi } from "@edu/api-client";
+import { LegacyReviewLink, Reviews } from "./reviews";
 
 vi.mock("@edu/api-client", async original => ({
   ...await original<typeof import("@edu/api-client")>(),
+  teachingApi: { publication: vi.fn(), progress: vi.fn() },
   assessmentTeachingApi: {
   reviews: vi.fn(), review: vi.fn(), saveReview: vi.fn(), reportSuggestion: vi.fn(),
 } }));
 afterEach(cleanup);
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(teachingApi.publication).mockResolvedValue({ title: "本次实验", template_version_id: "template" } as never);
+  vi.mocked(teachingApi.progress).mockResolvedValue({ rows: [{ public_id: "task", publication_id: "pub" }] } as never);
   vi.mocked(assessmentTeachingApi.reviews).mockResolvedValue([{ task_id: "task", student_name: "学生", title: "实验", kind: "PROGRAMMING", version_no: 2, status: "SUBMITTED" }]);
   vi.mocked(assessmentTeachingApi.review).mockResolvedValue({ student_name: "学生", sections: [{ kind: "PROGRAMMING", status: "SUBMITTED", submission_version: 2, row_version: 7, questions: [], grading_status: "COMPLETED" }], sources: [], report: { body_markdown: "固定报告" }, report_criteria: [{ id: "criterion", title: "分析", max_score: "10" }] } as never);
   vi.mocked(assessmentTeachingApi.reportSuggestion).mockResolvedValue({ submission_version: 2, criteria: [{ criterion_id: "criterion", score: "9", rationale: "依据", evidence: "报告" }] });
@@ -33,6 +36,7 @@ async function show(expectedText = "固定报告", rowName = /打开答卷：学
 it("按发布筛选交卷，AI 建议需教师确认保存", async () => {
   await show();
   expect(assessmentTeachingApi.reviews).toHaveBeenCalledWith("course", "pub");
+  expect(screen.getByRole("heading", { name: "本次实验" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "获取报告 AI 建议" }));
   fireEvent.click(await screen.findByRole("button", { name: "填入建议分" }));
   expect(assessmentTeachingApi.saveReview).not.toHaveBeenCalled();
@@ -45,13 +49,26 @@ it("按发布筛选交卷，AI 建议需教师确认保存", async () => {
 it("从任务链接打开时自动载入指定学生的评审", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/courses/course/reviews?task=task"]}><Routes>
-    <Route path="/courses/:courseId/reviews" element={<Reviews />} />
+    <Route path="/courses/:courseId/reviews" element={<LegacyReviewLink />} />
+    <Route path="/courses/:courseId/publishing/:publicationId/reviews" element={<Reviews />} />
   </Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
 
   await waitFor(() => expect(assessmentTeachingApi.review).toHaveBeenCalledWith("course", "task"));
   expect(await screen.findByText("固定报告")).toBeInTheDocument();
+  expect(assessmentTeachingApi.reviews).toHaveBeenCalledWith("course", "pub");
   client.clear();
 });
+it("keeps another experiment's task out of this review page", async () => {
+  vi.mocked(teachingApi.progress).mockResolvedValue({ rows: [{ public_id: "task", publication_id: "other" }] } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/courses/course/publishing/pub/reviews?task=task"]}><Routes>
+    <Route path="/courses/:courseId/publishing/:publicationId/reviews" element={<Reviews />} />
+  </Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+  expect(await screen.findByRole("navigation", { name: "实验评审" })).toBeInTheDocument();
+  expect(assessmentTeachingApi.review).not.toHaveBeenCalled();
+  client.clear();
+});
+
 it("AI 失败仍可人工填写报告分", async () => {
   vi.mocked(assessmentTeachingApi.reportSuggestion).mockRejectedValue(new Error("offline"));
   await show();

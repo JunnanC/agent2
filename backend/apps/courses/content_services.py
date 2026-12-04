@@ -1,17 +1,24 @@
 import csv
 import hashlib
 import hmac
+import re
 import secrets
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
+from datetime import timedelta
 from typing import Any
+from uuid import uuid4
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.accounts.selectors import user_by_login
+from apps.accounts.services import ActorContext as AccountContext
+from apps.accounts.services import create_user_with_password_hash
 from apps.core.concurrency import compare_and_swap
 from apps.core.errors import ResourceNotFound, RowVersionConflict
 from apps.core.models import ObjectAsset
@@ -45,7 +52,14 @@ from .models import (
     Question,
 )
 from .selectors import active_enrollment, require_course_capability, require_owner
-from .services import ActorContext, _audit, _event, apply_for_course, generate_course_code
+from .services import (
+    ActorContext,
+    _audit,
+    _event,
+    apply_for_course,
+    generate_course_code,
+    review_enrollment,
+)
 
 
 def _course(course_id: str) -> Course:
@@ -708,16 +722,59 @@ def _import_identity(row: dict) -> tuple[str, str]:
     identity = number or email or username
     if not identity:
         return "", "IDENTITY_REQUIRED"
-    from apps.accounts.selectors import user_by_login
-
     user = User.objects.filter(student_number=number).first() if number else user_by_login(identity)
     if not user:
         return identity, "USER_NOT_FOUND"
     if any(value and user_by_login(value) != user for value in (email, username)):
         return identity, "IDENTITY_MISMATCH"
+    name = str(row.get("display_name") or "").strip()
+    if (number and user_by_login(number) != user) or (name and name != user.display_name):
+        return identity, "IDENTITY_MISMATCH"
     if user.registration_role != User.RegistrationRole.STUDENT or not user.is_active:
         return identity, "STUDENT_UNAVAILABLE"
     return identity, ""
+
+
+def _precheck_import_rows(job: EnrollmentImportJob, rows: Iterable[str]) -> dict[str, int]:
+    numbered = [
+        (_normalize_identity(str(row.get("student_number") or "")), row)
+        for row in csv.DictReader(rows)
+    ]
+    duplicates = Counter(number for number, _ in numbered if number)
+    create = existing = 0
+    for row_no, (number, row) in enumerate(numbered, start=2):
+        identity, error = _import_identity(row)
+        name = str(row.get("display_name") or "").strip()
+        status = "ERROR" if error else "READY"
+        if number and not re.fullmatch(r"[a-z0-9._-]{3,32}", number):
+            status, error = "ERROR", "INVALID_STUDENT_NUMBER"
+        elif duplicates[number] > 1:
+            status, error = "ERROR", "DUPLICATE_STUDENT_NUMBER"
+        elif error == "USER_NOT_FOUND" and number and not (row.get("email") or row.get("username")):
+            if User.objects.filter(username=number).exists() or user_by_login(number) is not None:
+                status, error = "ERROR", "IDENTITY_MISMATCH"
+            elif not 1 <= len(name) <= 64:
+                status, error = "ERROR", "STUDENT_NAME_REQUIRED"
+            else:
+                status, error = "CREATE", ""
+        create += status == "CREATE"
+        existing += status == "READY"
+        EnrollmentImportItem.objects.create(
+            job=job,
+            row_no=row_no,
+            normalized_identity=identity,
+            student_number=number[:32],
+            student_name=name[:64],
+            status=status,
+            error_code=error,
+        )
+    return {
+        "total": len(numbered),
+        "valid": create + existing,
+        "create": create,
+        "existing": existing,
+        "errors": len(numbered) - create - existing,
+    }
 
 
 @transaction.atomic
@@ -728,25 +785,13 @@ def precheck_import(
     job = EnrollmentImportJob.objects.create(
         course=course, created_by=actor, filename=filename[:255]
     )
-    reader = csv.DictReader(rows)
-    total = valid = 0
-    for row_no, row in enumerate(reader, start=2):
-        identity, error = _import_identity(row)
-        total += 1
-        valid += not bool(error)
-        EnrollmentImportItem.objects.create(
-            job=job,
-            row_no=row_no,
-            normalized_identity=identity,
-            status="READY" if not error else "ERROR",
-            error_code=error,
-        )
+    summary = _precheck_import_rows(job, rows)
     EnrollmentImportJob.objects.filter(pk=job.pk).update(
         status=EnrollmentImportJob.Status.READY,
-        summary={"total": total, "valid": valid, "errors": total - valid},
+        summary=summary,
     )
     job.status = EnrollmentImportJob.Status.READY
-    job.summary = {"total": total, "valid": valid, "errors": total - valid}
+    job.summary = summary
     return job
 
 
@@ -776,8 +821,7 @@ def create_import_job(
 def precheck_import_job(*, job_id: str, actor: User, context: ActorContext) -> EnrollmentImportJob:
     try:
         job = (
-            EnrollmentImportJob.objects
-            .select_for_update()
+            EnrollmentImportJob.objects.select_for_update()
             .select_related("course")
             .get(public_id=job_id)
         )
@@ -786,20 +830,9 @@ def precheck_import_job(*, job_id: str, actor: User, context: ActorContext) -> E
     require_course_capability(course=job.course, actor=actor, capability="MANAGE_ENROLLMENT")
     if job.status != EnrollmentImportJob.Status.PRECHECKING:
         return job
-    reader = csv.DictReader(job.source_csv.splitlines())
-    total = valid = 0
-    for row_no, row in enumerate(reader, start=2):
-        identity, error = _import_identity(row)
-        total += 1
-        valid += not bool(error)
-        EnrollmentImportItem.objects.create(
-            job=job,
-            row_no=row_no,
-            normalized_identity=identity,
-            status="READY" if not error else "ERROR",
-            error_code=error,
-        )
-    summary = {"total": total, "valid": valid, "errors": total - valid}
+    from io import StringIO
+
+    summary = _precheck_import_rows(job, StringIO(job.source_csv.lstrip("\ufeff")))
     EnrollmentImportJob.objects.filter(pk=job.pk).update(
         status=EnrollmentImportJob.Status.READY,
         summary=summary,
@@ -819,6 +852,8 @@ def execute_import(*, job_id: str, actor: User, context: ActorContext) -> Enroll
     require_course_capability(course=job.course, actor=actor, capability="MANAGE_ENROLLMENT")
     with transaction.atomic():
         locked_job = EnrollmentImportJob.objects.select_for_update().get(pk=job.pk)
+        if locked_job.status not in {"READY", "RUNNING", "COMPLETED"}:
+            raise ContentStateConflict(detail={"status": locked_job.status})
         if (
             locked_job.status == EnrollmentImportJob.Status.COMPLETED
             and not locked_job.items.exclude(status="SUCCEEDED").exists()
@@ -828,8 +863,7 @@ def execute_import(*, job_id: str, actor: User, context: ActorContext) -> Enroll
             status=EnrollmentImportJob.Status.RUNNING
         )
         item_ids = list(
-            locked_job.items
-            .filter(status__in=("READY", "ERROR"))
+            locked_job.items.filter(status__in=("READY", "CREATE", "ERROR"))
             .order_by("row_no")
             .values_list("pk", flat=True)
         )
@@ -839,32 +873,20 @@ def execute_import(*, job_id: str, actor: User, context: ActorContext) -> Enroll
         with transaction.atomic():
             item = EnrollmentImportItem.objects.select_for_update().get(pk=item_id)
             if item.status == "SUCCEEDED" or item.error_code in {
-                "IDENTITY_REQUIRED", "IDENTITY_MISMATCH",
+                "IDENTITY_REQUIRED",
+                "IDENTITY_MISMATCH",
+                "INVALID_STUDENT_NUMBER",
+                "DUPLICATE_STUDENT_NUMBER",
+                "STUDENT_NAME_REQUIRED",
+                "STUDENT_UNAVAILABLE",
             }:
                 continue
-            from apps.accounts.selectors import user_by_login
-
-            user = user_by_login(item.normalized_identity)
-            if user is None or not user.is_active or user.registration_role != "STUDENT":
-                EnrollmentImportItem.objects.filter(pk=item.pk).update(
-                    status="ERROR", error_code="USER_NOT_FOUND"
-                )
-                continue
             try:
-                enrollment = apply_for_course(
-                    course_id=job.course.public_id,
-                    student=user,
-                    application_message="CSV_IMPORT",
-                    invited_by=actor,
-                    context=context,
-                )
+                with transaction.atomic():
+                    _enroll_import_item(job, item, actor, context)
             except Exception as exc:
                 EnrollmentImportItem.objects.filter(pk=item.pk).update(
                     status="ERROR", error_code=getattr(exc, "code", "ENROLLMENT_FAILED")
-                )
-            else:
-                EnrollmentImportItem.objects.filter(pk=item.pk).update(
-                    status="SUCCEEDED", enrollment=enrollment
                 )
 
     with transaction.atomic():
@@ -872,6 +894,7 @@ def execute_import(*, job_id: str, actor: User, context: ActorContext) -> Enroll
         counts = {
             "total": completed.items.count(),
             "succeeded": completed.items.filter(status="SUCCEEDED").count(),
+            "created": completed.items.filter(activation_nonce__isnull=False).count(),
             "failed": completed.items.exclude(status="SUCCEEDED").count(),
         }
         EnrollmentImportJob.objects.filter(pk=completed.pk).update(
@@ -880,6 +903,75 @@ def execute_import(*, job_id: str, actor: User, context: ActorContext) -> Enroll
         completed.status = EnrollmentImportJob.Status.COMPLETED
         completed.summary = counts
         return completed
+
+
+def _enroll_import_item(
+    job: EnrollmentImportJob, item: EnrollmentImportItem, actor: User, context: ActorContext
+) -> None:
+    course = Course.objects.select_for_update().get(pk=job.course_id)
+    user = user_by_login(item.normalized_identity)
+    nonce = None
+    if user is None and item.status == "CREATE":
+        nonce = uuid4()
+        user = create_user_with_password_hash(
+            email=f"{nonce.hex}@students.invalid",
+            username=item.student_number,
+            display_name=item.student_name,
+            password_hash=make_password(None),
+            context=AccountContext(
+                context.actor_ref,
+                context.portal,
+                context.trace_id,
+                context.client_ip,
+                context.user_agent,
+            ),
+        )
+        User.objects.filter(pk=user.pk).update(student_number=item.student_number)
+        user.student_number = item.student_number
+    if (
+        user is None
+        or not user.is_active
+        or user.registration_role != User.RegistrationRole.STUDENT
+    ):
+        EnrollmentImportItem.objects.filter(pk=item.pk).update(
+            status="ERROR", error_code="USER_NOT_FOUND"
+        )
+        return
+    if (item.student_number and item.student_number != user.student_number) or (
+        item.student_name and item.student_name != user.display_name
+    ):
+        EnrollmentImportItem.objects.filter(pk=item.pk).update(
+            status="ERROR", error_code="IDENTITY_MISMATCH"
+        )
+        return
+    enrollment = Enrollment.objects.filter(
+        course=course, student=user, status__in=("ACTIVE", "PENDING")
+    ).first()
+    if enrollment is None:
+        enrollment = apply_for_course(
+            course_id=course.public_id,
+            student=user,
+            application_message="CSV_IMPORT",
+            invited_by=actor,
+            context=context,
+        )
+    elif enrollment.status == Enrollment.Status.PENDING:
+        enrollment = review_enrollment(
+            course_id=course.public_id,
+            enrollment_id=enrollment.public_id,
+            decision="APPROVE",
+            note="名单导入",
+            actor=actor,
+            expected_version=enrollment.row_version,
+            context=context,
+        )
+    EnrollmentImportItem.objects.filter(pk=item.pk).update(
+        status="SUCCEEDED",
+        error_code="",
+        enrollment=enrollment,
+        activation_nonce=nonce,
+        activation_expires_at=timezone.now() + timedelta(days=7) if nonce else None,
+    )
 
 
 @transaction.atomic

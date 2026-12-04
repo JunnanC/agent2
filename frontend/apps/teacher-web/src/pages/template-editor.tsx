@@ -1,131 +1,169 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
-import { teachingApi } from "@edu/api-client";
+import { useRef, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { labAssessmentApi, teachingApi, type TemplateVersion } from "@edu/api-client";
+import { newIdempotencyKey } from "@edu/auth-client";
 import { keys } from "@edu/query-keys";
 import { Panel, RequestStateView, useToast } from "@edu/ui";
 import { AssessmentQuestions } from "@/components/assessment-questions";
-import {
-  PRECHECK_STATUS_LABEL,
-  TEMPLATE_VERSION_STATUS_LABEL,
-  apiErrorMessage,
-} from "@/lib/format";
+import { LabEnvironments } from "@/components/lab-environments";
+import { RubricCreate } from "@/components/rubric-create";
+import { TEMPLATE_VERSION_STATUS_LABEL, apiErrorMessage } from "@/lib/format";
 import { precheckFailureMessage } from "@/lib/precheck-errors";
-
-const RESOURCE_TIERS = [
-  { cpu: 250, memory: 256, label: "轻量", hint: "选择题判题、小脚本" },
-  { cpu: 500, memory: 512, label: "标准", hint: "常规编程题，推荐" },
-  { cpu: 1000, memory: 1024, label: "加强", hint: "Java/Go 编译、输入较大的用例" },
-] as const;
-
-function profileDetail(profile: { cpu_millicores: number; memory_mb: number }): string {
-  const memory = profile.memory_mb >= 1024 && profile.memory_mb % 1024 === 0
-    ? `${profile.memory_mb / 1024} GB`
-    : `${profile.memory_mb} MB`;
-  return `${Number((profile.cpu_millicores / 1000).toFixed(2))} 核 CPU / ${memory} 内存`;
-}
 
 export function TemplateEditor() {
   const { courseId = "", templateId = "" } = useParams();
+  const base = `/courses/${courseId}`;
   const toast = useToast();
+  const navigate = useNavigate();
+  const client = useQueryClient();
   const [selected, setSelected] = useState("");
-  const [profile, setProfile] = useState("");
+  const [environmentsOpen, setEnvironmentsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [error, setError] = useState("");
+  const [start, setStart] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  });
+  const [end, setEnd] = useState("");
+  const [reportOptions, setReportOptions] = useState(false);
+  const [reportRequired, setReportRequired] = useState(false);
+  const [rubricVersionId, setRubricVersionId] = useState("");
+  const publishRequest = useRef<{ payload: string; key: string } | null>(null);
+  const templateQuery = useQuery({ queryKey: ["teaching-template", courseId, templateId], queryFn: () => teachingApi.template(courseId, templateId) });
+  const template = templateQuery.data;
+  const rubrics = useQuery({ queryKey: keys.rubrics(courseId), queryFn: () => teachingApi.rubrics(courseId), enabled: reportOptions });
   const versions = useQuery({ queryKey: keys.templateVersions(courseId, templateId),
     queryFn: () => teachingApi.templateVersions(courseId, templateId),
-    refetchInterval: query => query.state.data?.rows.some(v => v.status === "PRECHECKING") ? 2000 : false });
-  const version = versions.data?.rows.find(v => v.public_id === selected) ?? versions.data?.rows[0];
-  const options = useQuery({ queryKey: keys.templateOptions(courseId), queryFn: () => teachingApi.templateOptions(courseId) });
-  const adapters = (options.data?.runtime_adapters ?? []).filter(r => r.driver === "DOCKER_LOCAL");
-  const images = options.data?.images ?? [];
-  const profiles = options.data?.resource_profiles ?? [];
-  const adapterId = version?.runtime_adapter_id || (adapters.length === 1 ? adapters[0]?.public_id ?? "" : "");
-  const imageId = version?.image_id || (images.length === 1 ? images[0]?.public_id ?? "" : "");
-  const orderedProfiles = [...profiles].sort((a, b) => a.cpu_millicores - b.cpu_millicores || a.memory_mb - b.memory_mb);
-  const standardProfileId = profiles.find(p => p.cpu_millicores === 500 && p.memory_mb === 512)?.public_id;
-  const profileId = profile || version?.resource_profile_id || standardProfileId || orderedProfiles[0]?.public_id || "";
-  const checks = useQuery({ queryKey: keys.precheckRuns(version?.public_id ?? ""),
-    queryFn: () => teachingApi.precheckRuns(courseId, version!.public_id), enabled: !!version,
-    refetchInterval: query => {
-      const status = query.state.data?.rows[0]?.status;
-      const running = status === "QUEUED" || status === "RUNNING" || status === "RETRY";
-      return running || version?.status === "PRECHECKING" ? 2000 : false;
-    } });
-  async function act(operation: () => Promise<unknown>) {
+    refetchInterval: (query) => query.state.data?.rows.some((item) => item.status === "PRECHECKING") ? 2000 : false });
+  const version = versions.data?.rows.find((item) => item.public_id === selected) ?? versions.data?.rows[0];
+  const environments = useQuery({ queryKey: ["lab-environments", courseId], queryFn: () => labAssessmentApi.environments(courseId) });
+  const questions = version?.chapters?.flatMap((chapter) => chapter.tasks) ?? [];
+  const hasProgramming = questions.some((question) => question.task_type === "PROGRAMMING");
+  const readOnly = version?.status === "PUBLISHED" || version?.status === "WITHDRAWN";
+  const locked = !version || readOnly || busy || version.status === "PRECHECKING";
+
+  async function update(operation: () => Promise<unknown>) {
     setBusy(true);
-    try { await operation(); await versions.refetch(); await checks.refetch(); }
-    catch (error) { toast.notify(apiErrorMessage(error), "error"); }
-    finally { setBusy(false); }
+    setError("");
+    try { await operation(); }
+    catch (cause) { setError(cause instanceof Error && !("payload" in cause) ? cause.message : apiErrorMessage(cause)); }
+    finally { await versions.refetch(); setBusy(false); }
   }
-  async function chooseProfile(id: string) {
-    if (!version || busy || id === profileId) return;
-    setProfile(id);
-    try {
-      await teachingApi.updateTemplateVersion(courseId, version.public_id, {
-        runtime_type: "CONTAINER",
-        runtime_adapter_id: adapterId,
-        image_id: imageId,
-        resource_profile_id: id,
-      }, version.row_version);
-      await versions.refetch();
-    } catch (error) {
-      setProfile("");
-      toast.notify(apiErrorMessage(error), "error");
+
+  async function publish(event: FormEvent, target: TemplateVersion) {
+    event.preventDefault();
+    if (!template || busy) return;
+    if (new Date(end) <= new Date(start)) { setError("截止时间必须晚于开放时间。"); return; }
+    if (hasProgramming && reportRequired && !target.report_template_asset_id && !rubricVersionId) {
+      setError("请为实验报告选择评分表。");
+      return;
     }
+    setPublishing(true);
+    try {
+      await update(async () => {
+        const settled = ["PUBLISHED", "PRECHECK_PASSED"];
+        let current = target;
+        if (!settled.includes(target.status)) {
+          if (target.status !== "PRECHECKING") await teachingApi.precheck(courseId, target.public_id, target.row_version);
+          for (let attempt = 0; attempt < 30; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            current = await teachingApi.templateVersion(courseId, target.public_id);
+            if (current.status !== "PRECHECKING") break;
+          }
+          if (current.status === "PRECHECK_FAILED") {
+            const latest = (await teachingApi.precheckRuns(courseId, current.public_id)).rows[0];
+            throw new Error(latest ? precheckFailureMessage(latest) : "实验预检未通过，请检查环境和题目。");
+          }
+          if (!settled.includes(current.status)) throw new Error("预检仍在运行，稍后可再次点击发布实验。");
+        }
+        const payload = {
+          template_version_id: current.public_id,
+          template_row_version: Number(current.row_version),
+          publish_now: true,
+          title: template.name,
+          description: template.description ?? "",
+          audience_mode: "ALL_ACTIVE",
+          window_start: new Date(start).toISOString(),
+          window_end: new Date(end).toISOString(),
+          report_required: hasProgramming && reportRequired,
+          rubric_version_id: hasProgramming && reportRequired && rubricVersionId ? rubricVersionId : null,
+          review_mode: "MANUAL",
+        };
+        const serialized = JSON.stringify(payload);
+        if (publishRequest.current?.payload !== serialized) publishRequest.current = { payload: serialized, key: newIdempotencyKey() };
+        const publication = await teachingApi.createPublication(courseId, payload, publishRequest.current.key);
+        await Promise.all([
+          client.invalidateQueries({ queryKey: keys.publications(courseId) }),
+          client.invalidateQueries({ queryKey: keys.templates(courseId, {}) }),
+          client.invalidateQueries({ queryKey: ["teaching-courses", "overview-summary"] }),
+        ]);
+        toast.notify(publication.status === "PUBLISHING" ? "实验正在发布并分配给学生" : "实验已发布");
+        navigate(`${base}/publishing`);
+      });
+    } finally { setPublishing(false); }
   }
-  const locked = !version || version.status === "PUBLISHED" || version.status === "PRECHECKING" || busy;
-  return <>
-    <div className="tab-head"><h2>实验设计</h2></div>
-    <Panel>
-      <h2>实验题目与发布版本</h2>
-      <RequestStateView loading={versions.isLoading} error={versions.error} empty={false} emptyState={null} onRetry={() => void versions.refetch()} />
-      <label>版本<select className="field" value={version?.public_id ?? ""} onChange={e => { setSelected(e.target.value); setProfile(""); }}>
-        {versions.data?.rows.map(v => <option key={v.public_id} value={v.public_id}>第 {v.version_no} 版 · {TEMPLATE_VERSION_STATUS_LABEL[v.status] ?? v.status}</option>)}
-      </select></label>
-      <button className="btn" disabled={busy} onClick={() => void act(async () => {
-        const created = await teachingApi.createTemplateVersion(courseId, templateId, {});
-        setSelected(created.public_id);
-      })}>新建草稿版本</button>
-      <p className="subtle">发布后内容固定，修改请新建版本。</p>
-    </Panel>
+
+  return <div className="template-workspace">
+    <header className="template-workspace-heading">
+      <Link className="back" to={`${base}/templates`}>‹ 返回实验模板</Link>
+      <h2>{template?.name ?? "实验模板"}</h2>
+      {version && <div className="template-version-controls">
+        <label>版本<select className="field" disabled={busy} value={version.public_id} onChange={(event) => { setSelected(event.target.value); setError(""); }}>
+          {versions.data?.rows.map((item) => <option key={item.public_id} value={item.public_id}>第 {item.version_no} 版 · {TEMPLATE_VERSION_STATUS_LABEL[item.status] ?? item.status}</option>)}
+        </select></label>
+        {readOnly && <button className="btn" disabled={busy} onClick={() => void update(async () => {
+          const draft = await teachingApi.cloneTemplateVersion(courseId, version.public_id, version.row_version);
+          setSelected(draft.public_id);
+        })}>复制为新草稿</button>}
+      </div>}
+    </header>
+    <RequestStateView loading={versions.isLoading || templateQuery.isLoading} error={versions.error ?? templateQuery.error} empty={false}
+      onRetry={() => { void versions.refetch(); void templateQuery.refetch(); }} />
+    {!version && versions.isSuccess && <button className="btn" disabled={busy} onClick={() => void update(async () => {
+      const draft = await teachingApi.createTemplateVersion(courseId, templateId, {});
+      setSelected(draft.public_id);
+    })}>创建草稿版本</button>}
     {version && <>
-      <AssessmentQuestions key={version.public_id} courseId={courseId} templateId={templateId} version={version} refresh={versions.refetch} />
-      <Panel className="section"><h2>预检与发布</h2>
-        <span className="form-label">判题资源</span>
-        <div role="radiogroup" aria-label="判题资源" style={{ display: "grid", gap: 8, margin: "0 0 8px" }}>
-          {orderedProfiles.map(p => {
-            const tier = RESOURCE_TIERS.find(t => t.cpu === p.cpu_millicores && t.memory === p.memory_mb);
-            const checked = profileId === p.public_id;
-            return (
-              <label key={p.public_id} htmlFor={`judge-resource-${p.public_id}`} style={{
-                display: "flex", alignItems: "flex-start", gap: 10,
-                border: `1px solid ${checked ? "var(--teal)" : "var(--line)"}`,
-                borderRadius: 10, padding: "10px 12px", cursor: locked ? "not-allowed" : "pointer",
-                opacity: locked ? 0.6 : 1,
-              }}>
-                <input id={`judge-resource-${p.public_id}`} type="radio" name="judge-resource" value={p.public_id} checked={checked}
-                  disabled={locked} onChange={() => void chooseProfile(p.public_id)} />
-                <span style={{ fontWeight: 600 }}>
-                  {tier ? `${tier.label} · ${profileDetail(p)}` : profileDetail(p)}
-                  <span className="field-hint" style={{ display: "block", fontWeight: 400 }}>{tier?.hint ?? "自定义规格"}</span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
-        {options.error && <p role="alert">运行资源载入失败</p>}
-        {!options.isLoading && orderedProfiles.length === 0 && <p role="alert">暂无可用的判题资源，请联系管理员。</p>}
-        <p className="field-hint">单次判题最多使用上述资源，超出会被终止；题目里的内存限制不能超过这一档。</p>
-        <button className="btn" disabled={locked} onClick={() => void act(() => teachingApi.precheck(courseId, version.public_id, version.row_version))}>执行预检</button>
-        {' '}
-        <button className="btn primary" disabled={busy || version.status !== "PRECHECK_PASSED"} onClick={() => void act(() => teachingApi.publishTemplateVersion(courseId, version.public_id, version.row_version))}>发布模板版本</button>
-        {checks.data?.rows.map(check => <p key={check.public_id}>
-          {check.status === "FAILED"
-            ? `未通过。${precheckFailureMessage(check)}`
-            : (PRECHECK_STATUS_LABEL[check.status] ?? check.status)}
-        </p>)}
-        <Link className="btn" to={`/courses/${courseId}/publishing`}>配置实验发布、报告与截止时间</Link>
+      <Panel title={<h3>实验环境</h3>} actions={<button type="button" className="btn" disabled={busy} onClick={() => setEnvironmentsOpen(true)}>管理课程环境</button>}>
+        <label className="template-environment">运行环境<select className="field" disabled={locked || environments.isPending || environments.isError}
+          value={version.environment_snapshot?.environment_id ?? ""}
+          onChange={(event) => { const id = event.target.value; void update(() => teachingApi.updateTemplateVersion(courseId, version.public_id, { environment_id: id }, version.row_version)); }}>
+          <option value="" disabled>{version.resource_profile_id ? "已有运行配置，可选择课程环境替换" : "请选择课程环境"}</option>
+          {environments.data?.rows.map((environment) => <option key={environment.public_id} value={environment.public_id}>{environment.display_name}</option>)}
+        </select></label>
+        {version.environment_snapshot?.name && <p className="subtle">已保存环境规格 · {version.environment_snapshot.memory_mb} MiB</p>}
+        {!version.environment_snapshot?.environment_id && !version.resource_profile_id && <p className="subtle">编程题需要选择运行环境。纯选择题可直接发布。</p>}
+        {environments.isError && <p role="alert">无法加载课程环境。<button type="button" className="btn sm" onClick={() => void environments.refetch()}>重试</button></p>}
       </Panel>
+      <Panel>
+        <AssessmentQuestions key={version.public_id} courseId={courseId} templateId={templateId} version={version} refresh={versions.refetch} disabled={busy} />
+      </Panel>
+      {version.status !== "WITHDRAWN" && <Panel title={<h3>发布实验</h3>}>
+        <form className="template-publish-form" onSubmit={(event) => void publish(event, version)}>
+          <p className="subtle">发布给本教学班的在读学生。</p>
+          <div className="template-publish-times">
+            <label>开放时间<input type="datetime-local" className="field" required value={start} onChange={(event) => setStart(event.target.value)} disabled={busy} /></label>
+            <label>截止时间<input type="datetime-local" className="field" required value={end} onChange={(event) => setEnd(event.target.value)} disabled={busy} /></label>
+          </div>
+          {hasProgramming && <details onToggle={(event) => setReportOptions(event.currentTarget.open)}>
+            <summary>实验报告（可选）</summary>
+            <label><input type="checkbox" checked={reportRequired} disabled={busy} onChange={(event) => setReportRequired(event.target.checked)} /> 要求提交报告</label>
+            {reportRequired && <>
+              <label>评分表<select className="field" value={rubricVersionId} disabled={busy} onChange={(event) => setRubricVersionId(event.target.value)}>
+                <option value="">{version.report_template_asset_id ? "使用模板自带的报告文件" : "请选择已发布的评分表"}</option>
+                {rubrics.data?.rows.filter((item) => item.current_version_id && item.status === "PUBLISHED").map((item) => <option key={item.public_id} value={item.current_version_id!}>{item.name}</option>)}
+              </select></label>
+              {reportOptions && !busy && <RubricCreate courseId={courseId} onCreated={() => void rubrics.refetch()} />}
+            </>}
+          </details>}
+          <button className="btn primary" disabled={!template || busy || !questions.length || (hasProgramming && !version.environment_snapshot?.environment_id && !version.resource_profile_id)}>{publishing ? "正在预检并发布…" : "发布实验"}</button>
+          {error && <p className="template-workspace-error" role="alert">{error}</p>}
+        </form>
+      </Panel>}
     </>}
-  </>;
+    {error && (!version || version.status === "WITHDRAWN") && <p className="template-workspace-error" role="alert">{error}</p>}
+    {environmentsOpen && <LabEnvironments courseId={courseId} onClose={() => setEnvironmentsOpen(false)} />}
+  </div>;
 }

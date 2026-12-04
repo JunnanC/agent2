@@ -94,6 +94,7 @@ it("counts the original experiment once and uses the server effective grade", as
   ], total: 2, page: 1, pageSize: 100 } as never);
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter><GradeAnalysis courseId="course-1" /></MemoryRouter></ToastProvider></QueryClientProvider>);
   await screen.findByText("60.00");
+  expect(screen.queryByText("旧版实验平均成绩")).not.toBeInTheDocument();
   expect(screen.getAllByText("Alice")).toHaveLength(1);
 });
 
@@ -112,5 +113,5 @@ it("searches all experiment rows by student and links to that task's review", as
   fireEvent.change(screen.getByRole("searchbox", { name: "搜索全部实验中的学生" }), { target: { value: "李四" } });
   expect(screen.getByText("李四")).toBeInTheDocument();
   expect(screen.queryByText("张三")).toBeNull();
-  expect(screen.getByRole("link", { name: "编程与报告评审" })).toHaveAttribute("href", "/courses/course/reviews?task=task-2");
+  expect(screen.getByRole("link", { name: "编程与报告评审" })).toHaveAttribute("href", "/courses/course/publishing/pub-1/reviews?task=task-2");
 });

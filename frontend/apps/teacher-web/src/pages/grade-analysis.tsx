@@ -7,7 +7,7 @@ import { newIdempotencyKey } from "@edu/auth-client";
 import { Panel, RequestStateView, EmptyState, Modal, useToast } from "@edu/ui";
 import { allPages } from "@/lib/all-pages";
 import { TASK_STATUS_LABEL } from "@/lib/format";
-import { meanGrade } from "@/lib/grades";
+import { reviewLink } from "@/lib/teaching-agenda";
 
 export function GradeAnalysis({ courseId }: { courseId: string }) {
   const [publication, setPublication] = useState("");
@@ -37,10 +37,6 @@ export function GradeAnalysis({ courseId }: { courseId: string }) {
     || `${task.student_name ?? ""} ${task.student_id ?? ""}`.toLocaleLowerCase()
       .includes(experimentSearch.trim().toLocaleLowerCase()),
   );
-  const gradeFor = (taskId: string) => {
-    const score = data.data?.tasks.find(task => task.public_id === taskId)?.score;
-    return score != null && Number.isFinite(Number(score)) ? Number(score) : 0;
-  };
   const enrollments = useQuery({
     queryKey: ["course-active-enrollments", courseId],
     queryFn: () => allPages(page => teachingApi.enrollments(courseId, { status: "ACTIVE", page })),
@@ -74,8 +70,6 @@ export function GradeAnalysis({ courseId }: { courseId: string }) {
     onError: error => toast.notify(error instanceof Error ? error.message : "创建补做实验失败", "error"),
   });
   const openRetake = () => { setSelectedEnrollments([]); setStudentSearch(""); setRetake(true); };
-  const legacyTasks = tasks.filter(task => !task.parts?.length);
-  const average = meanGrade(legacyTasks.map(t => gradeFor(t.public_id ?? "")));
   return <Panel title={<h2>实验成绩与任务</h2>} actions={<div className="page-actions">
     <select className="field" aria-label="选择成绩统计实验" value={publication}
       onChange={(event) => { setPublication(event.target.value); setSelectedEnrollments([]); setRetake(false); }}>
@@ -89,7 +83,6 @@ export function GradeAnalysis({ courseId }: { courseId: string }) {
     <RequestStateView loading={data.isLoading} error={data.error} onRetry={() => void data.refetch()}
       empty={!tasks.length} emptyState={<EmptyState title="暂无已分配实验任务" />}>
       <div className="teacher-summary">
-        {legacyTasks.length > 0 && <div><span>旧版实验平均成绩</span><strong>{average?.toFixed(2) ?? "—"}</strong></div>}
         <div><span>应提交任务</span><strong>{tasks.length}</strong></div>
         <div><span>未完成任务</span><strong>{tasks.filter(t => !["COMPLETED", "APPROVED"].includes(t.status ?? "")).length}</strong></div>
       </div>
@@ -101,10 +94,10 @@ export function GradeAnalysis({ courseId }: { courseId: string }) {
           <td>{t.parts?.length ? t.parts.map(part => <div key={part.kind}>
             {assessmentPartLabel[part.kind]} · {part.score == null ? "—" : `${part.score} / ${part.max_score}`} · {partStatus[part.status]}
             {part.score_cap < Number(part.max_score) && ` · 上限 ${part.score_cap}`}
-          </div>) : gradeFor(t.public_id ?? "")}</td>
-          <td>{t.workspace_available || t.parts?.length
-            ? <Link to={`/courses/${courseId}/reviews?task=${t.public_id}&tab=reports`}>分项成绩与补做</Link>
-            : <Link to={`/courses/${courseId}/reviews?task=${t.public_id}`}>编程与报告评审</Link>}</td>
+          </div>) : (t.score ?? "—")}</td>
+          <td>{t.publication_id && t.public_id && (t.workspace_available || t.parts?.length
+            ? <Link to={reviewLink(courseId, t.publication_id, { taskId: t.public_id, reports: true })}>分项成绩与补做</Link>
+            : <Link to={reviewLink(courseId, t.publication_id, { taskId: t.public_id, reports: false })}>编程与报告评审</Link>)}</td>
         </tr>)}
       </tbody></table></div>
       {!visibleTasks.length && <p className="subtle">没有匹配的学生实验。</p>}

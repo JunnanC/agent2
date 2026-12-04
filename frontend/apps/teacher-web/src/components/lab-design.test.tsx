@@ -54,7 +54,7 @@ it("normalizes leading zeroes while allowing an empty quantity", async () => {
   client.clear();
 });
 
-it("shows saved report templates and saves chapter changes with an explicit removal", async () => {
+it("removes a saved report template without changing the legacy chapter reference", async () => {
   vi.mocked(labAssessmentApi.design).mockResolvedValue({
     public_id: "draft", row_version: 3, title: "排序实验", environment_id: null, course_chapter_id: "chapter",
     window_start: "2026-12-01T00:00:00Z", window_end: "2026-12-20T00:00:00Z",
@@ -65,10 +65,11 @@ it("shows saved report templates and saves chapter changes with an explicit remo
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><LabDesignDialog courseId="course" publicationId="draft" onClose={() => {}} onSaved={() => {}} /></ToastProvider></QueryClientProvider>);
   expect(await screen.findByText("已保存：实验报告.docx")).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByLabelText("所属课程章节")).toHaveValue("chapter"));
+  expect(screen.queryByLabelText("所属课程章节")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "删除报告模板" }));
   fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
-  await waitFor(() => expect(labAssessmentApi.saveDesign).toHaveBeenCalledWith("course", expect.objectContaining({ course_chapter_id: "chapter", remove_report_template: true }), { id: "draft", version: 3 }));
+  await waitFor(() => expect(labAssessmentApi.saveDesign).toHaveBeenCalledWith("course", expect.objectContaining({ remove_report_template: true }), { id: "draft", version: 3 }));
+  expect(vi.mocked(labAssessmentApi.saveDesign).mock.calls[0]?.[1]).not.toHaveProperty("course_chapter_id");
   expect(assessmentPartsApi.uploadTemplate).not.toHaveBeenCalled();
   client.clear();
 });

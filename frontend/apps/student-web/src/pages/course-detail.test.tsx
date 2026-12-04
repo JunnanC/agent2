@@ -82,7 +82,7 @@ it("三个章节后追加第四项问答入口，问答独立展示并能进入�
   expect(screen.queryByRole("navigation", { name: "面包屑" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "课程日历" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "第1章" })).not.toBeInTheDocument();
-  expect(within(chapter.closest(".panel")!).getByRole("link", { name: "返回课程介绍" })).toHaveAttribute("href", "/courses/course-1");
+  expect(within(chapter.closest(".panel")!).getByRole("link", { name: "返回课程信息" })).toHaveAttribute("href", "/courses/course-1");
 });
 
 it.each(["auto", "visible"])("切换章节时回到新章节的开头（overflow-y: %s）", async (overflowY) => {
@@ -110,23 +110,22 @@ it.each(["auto", "visible"])("切换章节时回到新章节的开头（overflow
   }
 });
 
-it("零章节时问答可直接返回课程介绍，进入问答不加载日历", async () => {
+it("零章节时问答可直接返回课程信息，进入问答不加载日历", async () => {
   vi.mocked(studentApi.courseDetail).mockResolvedValue(course);
   show("/courses/course-1/questions");
   expect(await screen.findByRole("link", { name: /1.*课程问答/ })).toHaveAttribute("aria-current", "page");
   expect(await screen.findByRole("heading", { name: "课程问答内容 course-1" })).toBeInTheDocument();
   expect(studentApi.courseCalendarEvents).not.toHaveBeenCalled();
-  const back = screen.getByRole("link", { name: "返回课程介绍" });
+  const back = screen.getByRole("link", { name: "返回课程信息" });
   expect(back).toHaveAttribute("href", "/courses/course-1");
   fireEvent.click(back);
-  expect(await screen.findByRole("heading", { name: "课程介绍" })).toBeInTheDocument();
-  expect(screen.getByText("课程摘要")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "课程信息" })).toBeInTheDocument();
+  expect(screen.queryByText("课程摘要")).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: course.title, level: 1 })).toBeVisible();
   expect(screen.getByRole("link", { name: "我的课程" })).toHaveAttribute("href", "/courses");
   expect(screen.queryByText("课程空间")).not.toBeInTheDocument();
-  expect(screen.getByText("程序设计")).not.toBeVisible();
-  fireEvent.click(screen.getByText("完整课程说明"));
-  expect(screen.getByText("程序设计")).toBeVisible();
+  expect(screen.queryByText("完整课程说明")).not.toBeInTheDocument();
+  expect(screen.queryByText("程序设计")).not.toBeInTheDocument();
   const content = screen.getByRole("region", { name: "课程内容" });
   expect(content.querySelector("#course-info")?.nextElementSibling).toHaveAttribute("id", "course-tasks");
   expect(screen.queryByRole("heading", { name: "课程问答内容 course-1" })).not.toBeInTheDocument();
@@ -145,7 +144,7 @@ it("待审核或退出后手动访问课程时阻止加载内容，即使本地�
   vi.mocked(studentApi.courseDetail).mockRejectedValue(new ApiError({ status: 403, url: "/courses/course-1", method: "GET",
     kind: "forbidden", payload: { code: "ACTIVE_ENROLLMENT_REQUIRED", message: "需要有效选课" } }));
   show();
-  expect(screen.queryByRole("heading", { name: "课程介绍" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "课程信息" })).not.toBeInTheDocument();
   expect(await screen.findByText("暂时无法进入课程")).toBeInTheDocument();
   expect(studentApi.courseChapters).not.toHaveBeenCalled();
   expect(studentApi.courseMaterials).not.toHaveBeenCalled();

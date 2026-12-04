@@ -40,6 +40,7 @@ from .models import (
 )
 
 VERSION_FIELDS = {
+    "environment_id",
     "runtime_type",
     "runtime_adapter_id",
     "image_id",
@@ -174,6 +175,25 @@ def _version_changes(course: Course, data: dict[str, Any]) -> dict[str, Any]:
         if resource is None:
             raise TemplateValidationError(detail={field: "not_available"})
         clean[field] = resource.pk
+    if "environment_id" in clean:
+        from apps.experiments.environments import config_for, validate_environment
+        from apps.experiments.models import TeachingEnvironment
+
+        environment = TeachingEnvironment.objects.select_related("runtime_adapter", "image").filter(
+            course=course, public_id=clean.pop("environment_id")
+        ).first()
+        if environment is None:
+            raise TemplateValidationError(detail={"environment_id": "not_available"})
+        validate_environment(environment)
+        clean.update(
+            environment_snapshot=config_for(environment),
+            runtime_type="CONTAINER",
+            runtime_adapter_id=environment.runtime_adapter_id,
+            image_id=environment.image_id,
+            resource_profile_id=None,
+        )
+    elif set(clean) & {"runtime_type", "runtime_adapter_id", "image_id", "resource_profile_id"}:
+        clean["environment_snapshot"] = {}
     return clean
 
 
@@ -1408,6 +1428,7 @@ def clone_version(
         version_no=(latest.version_no if latest else 0) + 1,
         runtime_type=source.runtime_type,
         runtime_adapter=source.runtime_adapter,
+        environment_snapshot=source.environment_snapshot,
         image=source.image,
         resource_profile=source.resource_profile,
         dependencies=source.dependencies,

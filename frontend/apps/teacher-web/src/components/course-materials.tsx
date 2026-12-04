@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { request, newIdempotencyKey } from "@edu/auth-client";
 import { fileApi, teachingApi } from "@edu/api-client";
 import type { Material } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Button, EmptyState, Icon, Modal, Panel, RequestStateView, useToast } from "@edu/ui";
+import { Button, EmptyState, Icon, Markdown, Modal, Panel, RequestStateView, useToast } from "@edu/ui";
 import { chapterLabel, chapterName, chapterTitle } from "@/lib/chapter-title";
 import { apiErrorMessage } from "@/lib/format";
 import "./course-materials.css";
@@ -18,7 +18,8 @@ const sizeLabel = (size?: number | null) => size == null ? "—" : size >= 10485
 export function CourseMaterials({ courseId }: { courseId: string }) {
   const toast = useToast();
   const base = `/teaching/courses/${courseId}`;
-  const initialized = useRef(false);
+  const detailBack = useRef<HTMLButtonElement>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<Chapter | null>(null);
   const [name, setName] = useState("");
@@ -40,21 +41,17 @@ export function CourseMaterials({ courseId }: { courseId: string }) {
   const publishedCount = materialRows.filter(row => row.version_status === "PUBLISHED").length;
   const readOnly = editing?.status === "PUBLISHED";
 
-  useEffect(() => {
-    if (chapters.isSuccess && !initialized.current) {
-      initialized.current = true;
-      const chapter = rows[0];
-      if (chapter) {
-        setEditing(chapter); setName(chapterName(chapter.title)); setContent(chapter.content || chapter.summary || "");
-      }
-    }
-  }, [chapters.isSuccess, rows]);
-
   const notifyError = (error: Error) => toast.notify("payload" in error ? apiErrorMessage(error) : error.message, "error");
   const refreshChapters = () => { void chapters.refetch(); };
   const refreshMaterials = () => { void materials.refetch(); };
   const loadEditor = (chapter: Chapter) => {
     setEditing(chapter); setName(chapterName(chapter.title)); setContent(chapter.content || chapter.summary || ""); setAiDraft(null);
+  };
+  const openEditor = (chapter?: Chapter) => {
+    if (chapter) loadEditor(chapter);
+    else { setEditing(null); setName(""); setContent(""); setAiDraft(null); }
+    setEditorOpen(true);
+    requestAnimationFrame(() => (chapter ? detailBack.current : nameInput.current)?.focus());
   };
   const persistChapter = async (): Promise<Chapter> => {
     const title = chapterTitle(position, name);
@@ -136,32 +133,39 @@ export function CourseMaterials({ courseId }: { courseId: string }) {
 
   return <div className="course-content-modules">
     <Panel id="course-chapters-panel" className="course-content-module" title={<div className="content-module-title"><h2>课程章节</h2><span>{rows.length} 个章节</span></div>}
-      actions={<Button disabled={busy || chapters.isPending || chapters.isError} onClick={() => { setEditing(null); setName(""); setContent(""); setAiDraft(null); requestAnimationFrame(() => nameInput.current?.focus()); }}><Icon name="plus" size={16} />新建章节</Button>}>
+      actions={editorOpen
+        ? <button ref={detailBack} type="button" className="btn sm" disabled={busy} onClick={() => setEditorOpen(false)}><Icon name="chevron-left" size={14} />返回章节列表</button>
+        : <Button disabled={chapters.isPending || chapters.isError} onClick={() => openEditor()}><Icon name="plus" size={16} />新建章节</Button>}>
       <RequestStateView loading={chapters.isLoading} error={chapters.error} onRetry={refreshChapters} empty={false}>
-        <div className="chapter-workspace">
-          <nav aria-label="课程章节列表" className="chapter-list">
-            {rows.map(row => <button type="button" key={row.public_id} disabled={busy} className={`chapter-list-item${editing?.public_id === row.public_id ? " active" : ""}`}
-              aria-label={chapterTitle(row.position, row.title)} aria-current={editing?.public_id === row.public_id ? "true" : undefined} onClick={() => loadEditor(row)}>
-              <span className="chapter-list-number">{row.position}</span><span><strong>{chapterTitle(row.position, row.title)}</strong><span className={`content-status${row.status === "PUBLISHED" ? " published" : ""}`}>{statusName(row.status)}</span></span>
-            </button>)}
-            {!rows.length && <EmptyState title="暂无章节" hint="填写名称与说明，创建第一章。" />}
-          </nav>
-          <form className="chapter-editor-form" aria-label="编辑课程章节" onSubmit={submitChapter}>
+        {!editorOpen ? <nav aria-label="课程章节列表" className="chapter-list">
+          {rows.map(row => <button type="button" key={row.public_id} className="chapter-list-item"
+            aria-label={chapterTitle(row.position, row.title)} onClick={() => openEditor(row)}>
+            <span className="chapter-card-meta"><span>{chapterLabel(row.position)}</span><span className={`content-status${row.status === "PUBLISHED" ? " published" : ""}`}>{statusName(row.status)}</span></span>
+            <strong>{chapterName(row.title) || row.title}</strong>
+          </button>)}
+          {!rows.length && <EmptyState title="暂无章节" hint="点击新建章节，添加第一章。" />}
+        </nav> : <form className="chapter-editor-form" aria-label="编辑课程章节" onSubmit={submitChapter}>
+          {readOnly ? <div className="chapter-reading">
+            <h3>{chapterTitle(position, name)}</h3>
+            {content ? <Markdown source={content} /> : <p className="subtle">本章暂无说明。</p>}
+          </div> : <>
             <div className="content-form-field"><label htmlFor="chapter-name">章节名称</label><div className={`chapter-name-field${editorDisabled ? " disabled" : ""}`}>
               <span className="chapter-name-prefix" data-testid="chapter-prefix">{chapterLabel(position)}</span>
               <input ref={nameInput} id="chapter-name" value={name} disabled={editorDisabled} required maxLength={180 - chapterLabel(position).length - 1} onChange={event => setName(event.target.value)} placeholder="例如：云教学实验" />
             </div><p className="content-field-hint">章节序号自动生成，只需填写名称。</p></div>
             <div className="content-form-field"><label htmlFor="chapter-description">章节说明<span>介绍本章目标、准备事项与学习步骤</span></label>
-              <textarea id="chapter-description" className="field" rows={6} value={content} disabled={editorDisabled} onChange={event => setContent(event.target.value)} placeholder="填写章节内容，也可以使用 AI 先生成草稿。" maxLength={100000} />
+              <textarea id="chapter-description" className="field" rows={10} value={content} disabled={editorDisabled} onChange={event => setContent(event.target.value)} placeholder="填写章节内容，也可以使用 AI 先生成草稿。" maxLength={100000} />
             </div>
-            {readOnly && <p className="content-field-hint">该章节已发布。撤回后可修改，学习材料保持各自的发布状态。</p>}
+          </>}
+            {readOnly && <p className="content-field-hint">撤回章节后可编辑内容。</p>}
             <footer className="chapter-editor-footer"><span className={`content-status${readOnly ? " published" : ""}`}>{editing ? statusName(editing.status) : "新章节"}</span><div className="actions">
-              <Button disabled={editorDisabled || !chapterName(name)} onClick={() => generate.mutate()}>{generate.isPending ? "AI 正在生成…" : "AI 生成草稿"}</Button>
-              <Button type="submit" disabled={editorDisabled || !chapterName(name)}>{save.isPending ? "保存中…" : "保存章节草稿"}</Button>
+              {!readOnly && <>
+                <Button disabled={editorDisabled || !chapterName(name)} onClick={() => generate.mutate()}>{generate.isPending ? "AI 正在生成…" : "AI 生成草稿"}</Button>
+                <Button type="submit" disabled={editorDisabled || !chapterName(name)}>{save.isPending ? "保存中…" : "保存章节草稿"}</Button>
+              </>}
               <Button variant="primary" disabled={busy || (!readOnly && !chapterName(name))} onClick={() => chapterStatus.mutate()}>{chapterStatus.isPending ? "处理中…" : readOnly ? "撤回章节" : "发布章节"}</Button>
             </div></footer>
-          </form>
-        </div>
+        </form>}
       </RequestStateView>
     </Panel>
 

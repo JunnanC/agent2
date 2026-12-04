@@ -18,7 +18,7 @@ const rowErrorNames: Record<string, string> = {
   conflicting_week_parity: "周次不能同时指定单周和双周", week_parity_outside_range: "范围中没有符合单双周的周次",
 };
 
-export function TimetableImport({ termId }: { termId: string }) {
+export function TimetableImport({ termId, onViewTerm }: { termId: string; onViewTerm?: (id: string) => void }) {
   const toast = useToast();
   const client = useQueryClient();
   const importResults = useRef<HTMLDivElement>(null);
@@ -98,7 +98,7 @@ export function TimetableImport({ termId }: { termId: string }) {
       {jobId && <RequestStateView loading={job.isLoading} error={job.error} onRetry={() => void job.refetch()} empty={!job.data}>
         {job.data && <div className="section">
           <strong>{job.data.filename} · {statusNames[job.data.status]}</strong>
-          {typeof job.data.summary.total === "number" && <p className="subtle">共 {job.data.summary.total} 行 · 通过 {String(job.data.summary.valid ?? "—")} 行 · 错误 {String(job.data.summary.errors ?? 0)} 项</p>}
+          {job.data.status !== "COMPLETED" && typeof job.data.summary.total === "number" && <p className="subtle">共 {job.data.summary.total} 行 · 通过 {String(job.data.summary.valid ?? "—")} 行 · 错误 {String(job.data.summary.errors ?? 0)} 项</p>}
           {editable && <>
             <p className="subtle">将表格列匹配到课程信息，带 * 的项目必填。</p>
             {job.data.fields.map((field) => <label className="form-label" key={field.key}>{field.label}{requiredFields.includes(field.key) ? " *" : ""}
@@ -113,7 +113,10 @@ export function TimetableImport({ termId }: { termId: string }) {
             <ul>{job.data.row_errors.map((error, index) => <li key={`${error.row_no}-${index}`}>第 {error.row_no} 行：{rowErrorNames[error.code] ?? error.code}</li>)}</ul>
           </div>}
           {job.data.status === "RUNNING" && <p role="status">正在导入，完成后课表会自动更新。</p>}
-          {job.data.status === "COMPLETED" && <p role="status">课表已导入。</p>}
+          {job.data.status === "COMPLETED" && <>
+            <p role="status">课表已导入：{String(job.data.summary.courses ?? 0)} 个教学班，新增 {String(job.data.summary.schedules ?? 0)} 条排课。</p>
+            {onViewTerm && <Button size="sm" onClick={() => onViewTerm(job.data!.term_id)}>查看导入学期的课表</Button>}
+          </>}
           {job.data.status === "FAILED" && <p role="alert">导入失败，请检查表格后重新上传。</p>}
         </div>}
       </RequestStateView>}

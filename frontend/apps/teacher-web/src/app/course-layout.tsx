@@ -4,94 +4,89 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { teachingApi } from "@edu/api-client";
 import type { Announcement } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Button, Panel, RequestStateView, EmptyState, useToast } from "@edu/ui";
+import { Button, Panel, RequestStateView, EmptyState, ToastProvider, useToast } from "@edu/ui";
 import { CourseMaterials } from "@/components/course-materials";
 import { CourseInvitationActions } from "@/components/course-invitation";
 import { ClassExperiments, type ExperimentRow } from "@/components/class-experiments";
-import { TeacherDialog, TeacherIcon, type TeacherIconName } from "@/components/teacher-b";
+import { TeacherDialog, TeacherIcon } from "@/components/teacher-b";
+import { Analytics } from "@/pages/analytics";
+import { Enrollments } from "@/pages/enrollments";
 import { Students } from "@/pages/students";
 import { Publishing } from "@/pages/publishing";
 import { Templates } from "@/pages/templates";
 import { Courses } from "@/pages/courses";
-import { PUBLICATION_STATUS_LABEL } from "@/lib/format";
-import { copyText } from "@/lib/clipboard";
+import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { isReportPublication, reviewLink, schoolDateTime, useAgendaPublications, usePublicationReports } from "@/lib/teaching-agenda";
 
-const courseTabs: Array<{ suffix: string; label: string; icon: TeacherIconName }> = [
-  { suffix: "", label: "实验列表", icon: "flask" },
-  { suffix: "/enrollments", label: "学生名单", icon: "users" },
-  { suffix: "/analytics", label: "成绩分析", icon: "chart" },
-];
-
-const courseTools = [
-  { label: "实验进度", icon: "chart", View: Students }, { label: "实验发布", icon: "flask", View: Publishing },
-  { label: "实验模板", icon: "terminal", View: Templates }, { label: "管理教学班", icon: "users", View: Courses },
+const courseActions = [
+  { label: "学生名单", icon: "users" }, { label: "成绩分析", icon: "chart" },
+  { label: "课程邀请码", icon: "copy" }, { label: "教学班管理", icon: "terminal" },
 ] as const;
 
-function CourseCode({ courseId }: { courseId: string }) {
-  const toast = useToast();
-  const invitations = useQuery({ queryKey: keys.invitations(courseId), queryFn: () => teachingApi.invitations(courseId) });
-  const code = invitations.data?.rows.find((item) => item.recoverable && item.code &&
-    ["ACTIVE", "ENABLED"].includes(item.status) && (!item.expires_at || Date.parse(item.expires_at) > Date.now()) &&
-    (item.usage_limit == null || (item.used_count ?? 0) < item.usage_limit))?.code;
-  return <div className="class-code"><span>课程码</span><strong>{code ?? "—"}</strong>
-    {code ? <button type="button" className="text-button" onClick={() => {
-      void copyText(code).then((copied) => toast.notify(copied ? "课程码已复制" : "请选中课程码手动复制"));
-    }}><TeacherIcon name="copy" />复制</button> :
-      <Link className="text-button" to={`/courses/${courseId}/enrollments#course-invitation`}>管理邀请码</Link>}
-  </div>;
-}
+const courseTools = [
+  { label: "实验进度", icon: "chart", hint: "查看本班学生的完成情况", View: Students },
+  { label: "实验发布", icon: "flask", hint: "安排实验、查看发布状态", View: Publishing },
+  { label: "实验模板", icon: "terminal", hint: "管理可复用的实验模板", View: Templates },
+  { label: "课程公告", icon: "bell", hint: "向本班学生发送通知", View: CourseAnnouncements },
+  { label: "章节资料", icon: "brand", hint: "编辑课程章节和学习材料", View: CourseMaterials },
+  { label: "管理教学班", icon: "users", hint: "查看我的课程与邀请码", View: Courses },
+] as const;
+
+type CourseAction = typeof courseActions[number]["label"] | typeof courseTools[number]["label"];
 
 export function CourseLayout({ children, home = "/" }: { children: ReactNode; home?: string }) {
   const { courseId = "" } = useParams();
   const { pathname, hash, key } = useLocation();
-  const [tool, setTool] = useState<{ entry: typeof courseTools[number]; location: string } | null>(null);
-  const currentTool = tool?.location === key ? tool.entry : undefined;
+  const navigate = useNavigate();
+  const [selection, setSelection] = useState<{ action: CourseAction | null; location: string }>();
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
   const publications = useAgendaPublications(courseId);
   const base = `/courses/${courseId}`;
-  const active = pathname === base + "/enrollments" ? "/enrollments" :
-    pathname === base + "/analytics" ? "/analytics" : "";
+  const linkedAction = pathname === base + "/enrollments" ? (hash === "#course-invitation" ? "课程邀请码" : "学生名单") :
+    pathname === base + "/analytics" ? "成绩分析" :
+    pathname === base + "/templates" ? "实验模板" : null;
+  const action = selection?.location === key ? selection.action : linkedAction;
+  const setAction = (action: CourseAction | null) => setSelection({ action, location: key });
+  const tool = courseTools.find(entry => entry.label === action);
+  const close = () => {
+    setAction(null);
+    if (linkedAction) navigate(base, { replace: true });
+  };
   return <>
-    <header className="page-heading course-overview-heading">
-      <div><Link className="back" to={home}><TeacherIcon name="left" />返回教师工作台</Link>
-        <h1>{course.data?.title ?? "课程教学空间"}</h1>
-        <p className="meta">{course.data?.term_name && <span>{course.data.term_name === "Legacy Current Term" ? "当前学期" : course.data.term_name}</span>}
-          {course.data && <span>{course.data.active_enrollment_count} 名学生</span>}
-          {publications.data && <span>{publications.data.length} 个实验</span>}</p>
-        {course.data?.summary && <details className="course-overview-summary" key={courseId}>
-          <summary>课程简介</summary>
-          <p>{course.data.summary}</p>
-        </details>}
-      </div>
-      {course.isSuccess && <CourseCode key={courseId} courseId={courseId} />}
+    <header className="course-overview-heading">
+      <Link className="back" to={home}><TeacherIcon name="left" />返回教师工作台</Link>
+      <h1>{course.data?.title ?? "课程教学空间"}</h1>
+      {(course.data || publications.data) && <ul className="course-heading-meta" role="list" aria-label="课程概况">
+        {course.data?.term_name && <li>{course.data.term_name === "Legacy Current Term" ? "当前学期" : course.data.term_name}</li>}
+        {course.data && <li><strong>{course.data.active_enrollment_count}</strong> 名学生</li>}
+        {publications.data && <li><strong>{publications.data.length}</strong> 个实验</li>}
+      </ul>}
     </header>
     <div className="class-grid">
-      <nav className="class-nav" aria-label="教学班功能">{courseTabs.map(({ suffix, label, icon }) =>
-        <Link key={label} to={base + suffix} aria-current={active === suffix ? "page" : undefined}><TeacherIcon name={icon} />{label}</Link>)}</nav>
+      {course.isSuccess && <div className="course-actions" role="group" aria-label="教学班功能">{courseActions.map(({ label, icon }) =>
+        <button key={label} type="button" className="btn" aria-haspopup="dialog" onClick={() => setAction(label)}><TeacherIcon name={icon} />{label}</button>)}</div>}
       <div>
         {course.isError ? <RequestStateView loading={false} error={course.error} onRetry={() => void course.refetch()} empty={false} /> : children}
-        {active === "/enrollments" && course.isSuccess && <details className="course-tools" id="course-invitation" open={hash === "#course-invitation" ? true : undefined}>
-          <summary>管理课程邀请码</summary><CourseInvitationActions key={courseId} courseId={courseId} />
-        </details>}
-        {course.isSuccess && <details className="course-tools">
-          <summary>教学班管理</summary>
-          <div className="actions">{courseTools.map((entry) => <button key={entry.label} type="button" className="btn"
-            aria-haspopup="dialog" onClick={() => setTool({ entry, location: key })}><TeacherIcon name={entry.icon} />{entry.label}</button>)}</div>
-          <CourseResources courseId={courseId} />
-        </details>}
       </div>
     </div>
-    {currentTool && <TeacherDialog wide title={currentTool.label} onClose={() => setTool(null)}><currentTool.View /></TeacherDialog>}
+    {action && course.isSuccess && <TeacherDialog wide={action !== "教学班管理"} title={action} onClose={close}>
+      <ToastProvider>
+        {action === "学生名单" && <Enrollments key={courseId} initialSection={linkedAction === "学生名单" ? "requests" : "roster"} />}
+        {action === "成绩分析" && <Analytics key={courseId} />}
+        {action === "课程邀请码" && <CourseInvitationActions key={courseId} courseId={courseId} />}
+        {action === "教学班管理" && <div className="course-tool-grid">{courseTools.map(({ label, icon, hint }) => (
+          <button key={label} type="button" className="course-tool-card" onClick={() => setAction(label)}>
+            <TeacherIcon name={icon} />
+            <span><strong>{label}</strong><small>{hint}</small></span>
+          </button>
+        ))}</div>}
+        {tool && <>
+          <div><button type="button" className="text-button" onClick={() => setAction("教学班管理")}><TeacherIcon name="left" />返回教学班管理</button></div>
+          <tool.View key={courseId} courseId={courseId} />
+        </>}
+      </ToastProvider>
+    </TeacherDialog>}
   </>;
-}
-
-function CourseResources({ courseId }: { courseId: string }) {
-  const [opened, setOpened] = useState(false);
-  return <details onToggle={(event) => setOpened(event.currentTarget.open)}>
-    <summary>课程公告与章节资料</summary>
-    {opened && <><CourseAnnouncements key={courseId} courseId={courseId} /><CourseMaterials key={courseId} courseId={courseId} /></>}
-  </details>;
 }
 
 export function CourseOverview() {
@@ -107,6 +102,7 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
   const publications = useAgendaPublications(courseId);
   const experiments = publications.data ?? [];
   const reports = usePublicationReports(courseId, experiments);
+  const now = usePublicationClock(experiments);
   const publish = useMutation({
     mutationFn: () => teachingApi.publishCourse(courseId, String(course.data?.row_version ?? "")),
     onSuccess: () => { void client.invalidateQueries({ queryKey: keys.teachingCourses() }); toast.notify("课程已发布，学生可申请加入"); },
@@ -115,15 +111,14 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
   const rows = experiments.map((publication, index): ExperimentRow => {
     const released = Boolean(publication.grades_published_at);
     const deadline = publication.window_end ?? publication.assignment_deadline;
-    const underway = publication.status === "PUBLISHED" && (!deadline || Date.parse(deadline) > Date.now());
+    const status = publicationStatus(publication, now);
     const published = ["PUBLISHED", "CLOSED"].includes(publication.status);
-    const awaiting = published && !underway && (publication.direct_assessment ?? !publication.template_version_id);
     const queue = reports[index]?.data;
     const count = queue?.filter((item) => ["SUBMITTED", "GRADED", "RETURNED"].includes(item.status)).length;
     return {
       id: publication.public_id, title: publication.title, deadline: schoolDateTime(deadline),
-      status: released ? "成绩已发布" : underway ? "进行中" : awaiting ? "待审阅" : PUBLICATION_STATUS_LABEL[publication.status] ?? publication.status,
-      tone: released ? "good" : underway ? "info" : awaiting ? "warn" : undefined,
+      status: status.label, note: released ? "成绩已发布" : undefined,
+      tone: status.tone === "blue" ? "info" : status.tone === "warn" || status.tone === "good" ? status.tone : undefined,
       submitted: isReportPublication(publication) && count != null ? `${count}${queue?.length === 500 ? "+" : ""} / ${publication.audience_count ?? "—"}` : "—",
       href: published || released ? reviewLink(courseId, publication.public_id) : `/courses/${courseId}/publishing`,
       action: released ? "查看结果" : "查看实验",
