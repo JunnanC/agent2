@@ -284,8 +284,8 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
               </RequestStateView>
             </Panel>
           </div>
-          <div id="course-agent"><CourseAgent key={courseId} courseId={courseId} /></div>
           </>}
+          <div id="course-agent"><CourseAgent key={courseId} courseId={courseId} /></div>
         </section>
       </div>
       <Modal open={openedUpdate?.courseId === courseId && !chapterId && !discussionPage} onClose={() => setOpenedUpdate(null)} title={openedUpdate?.title || "课程动态"}

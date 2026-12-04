@@ -7,6 +7,7 @@ import { Button, RequestStateView, StatusBadge } from "@edu/ui";
 import type { CalendarItem } from "@edu/ui";
 import { isTaskActionable, studentTaskHref, studentTaskStatus, taskStatusTone, formatDate } from "@/lib/task-format";
 import { StudentJournal } from "@/components/student-journal";
+import { StudentAgent } from "@/components/course-agent";
 import { listStudentTasks } from "@/lib/student-tasks";
 import { useStudentTimetable } from "@/lib/use-student-timetable";
 
@@ -115,6 +116,7 @@ export function Home() {
           </div>
         </RequestStateView>
       </StudentJournal>
+      <StudentAgent />
     </>
   );
 }

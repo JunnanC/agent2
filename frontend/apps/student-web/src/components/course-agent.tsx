@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { agentApi, fileApi } from "@edu/api-client";
+import { agentApi, fileApi, studentApi } from "@edu/api-client";
 import type { AgentFeedback, AgentMessage, AgentMode, AgentSession, AgentToolCall } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Button, EmptyState, Icon, Panel, RequestStateView, useToast } from "@edu/ui";
@@ -22,19 +23,50 @@ function agentReplyPending(messages: AgentMessage[]): boolean {
 }
 
 export function CourseAgent({ courseId, taskId }: { courseId: string; taskId?: string }) {
+  return <AgentLauncher title={taskId ? "实验助手" : "课程助手"}>
+    <AgentConversation key={`${courseId}-${taskId ?? "course"}`} courseId={courseId} taskId={taskId} />
+  </AgentLauncher>;
+}
+
+export function StudentAgent() {
+  return <AgentLauncher title="学习助手"><EnrolledCourseAgent /></AgentLauncher>;
+}
+
+function AgentLauncher({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const label = open ? "关闭助手" : taskId ? "实验助手" : "课程助手";
-  return <aside className="course-agent-floating" aria-label={taskId ? "实验助手" : "课程助手"}>
+  const label = open ? "关闭助手" : title;
+  return <aside className="course-agent-floating" aria-label={title}>
     <button type="button" className="course-agent-launcher" aria-expanded={open} aria-controls={panelId}
       title={label} onClick={() => setOpen((value) => !value)}>
       <Icon name="bot" size={32} className="course-agent-launcher-icon" />
       <span className="course-agent-launcher-label">{label}</span>
     </button>
-    <div id={panelId} hidden={!open}><Panel title={<h2>{taskId ? "实验助手" : "课程助手"}</h2>}>
-      {open && <AgentConversation key={`${courseId}-${taskId ?? "course"}`} courseId={courseId} taskId={taskId} />}
+    <div id={panelId} hidden={!open}><Panel title={<h2>{title}</h2>}>
+      {open && children}
     </Panel></div>
   </aside>;
+}
+
+function EnrolledCourseAgent() {
+  const [courseId, setCourseId] = useState("");
+  const enrollments = useQuery({ queryKey: keys.enrollments({ status: "ACTIVE" }),
+    queryFn: () => studentApi.myEnrollments({ status: "ACTIVE", page_size: 100 }) });
+  const courses = [...new Map((enrollments.data?.rows ?? []).filter((row) => row.status === "ACTIVE")
+    .map((row) => [row.course_id, row])).values()];
+  const selectedCourse = courses.find((course) => course.course_id === courseId);
+  return <RequestStateView loading={enrollments.isLoading} error={enrollments.error} onRetry={() => void enrollments.refetch()}
+    empty={!courses.length} emptyState={<EmptyState title="先加入课程，再使用学习助手" />}>
+    <label className="form-label">助手课程<select className="field" value={selectedCourse?.course_id ?? ""}
+      onChange={(event) => setCourseId(event.target.value)}>
+      <option value="">请选择课程</option>
+      {courses.map((course) => <option key={course.course_id} value={course.course_id}>
+        {course.course_title || course.course_code || course.course_id}
+      </option>)}
+    </select></label>
+    {selectedCourse ? <AgentConversation key={selectedCourse.course_id} courseId={selectedCourse.course_id} />
+      : <p className="subtle">选择课程后，开始课程问答。</p>}
+  </RequestStateView>;
 }
 
 function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: string }) {
