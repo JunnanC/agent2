@@ -7,11 +7,11 @@ import type { AgentMessage, Enrollment } from "@edu/api-client";
 import { ToastProvider } from "@edu/ui";
 import { EnrollmentExit } from "./enrollment-exit";
 import { LearningHistory } from "./learning-history";
-import { CourseAgent } from "./course-agent";
+import { CourseAgent, StudentAgent } from "./course-agent";
 import type { ReactNode } from "react";
 
 vi.mock("@edu/api-client", () => ({
-  studentApi: { enrollment: vi.fn(), dropCheck: vi.fn(), dropEnrollment: vi.fn(), withdrawEnrollment: vi.fn() },
+  studentApi: { enrollment: vi.fn(), myEnrollments: vi.fn(), dropCheck: vi.fn(), dropEnrollment: vi.fn(), withdrawEnrollment: vi.fn() },
   meApi: { learningHistory: vi.fn() },
   agentApi: { courseProfile: vi.fn(), createCourseSession: vi.fn(), createTaskSession: vi.fn(), session: vi.fn(), messages: vi.fn(), sendMessage: vi.fn(), feedback: vi.fn(), decideToolCall: vi.fn() },
   fileApi: { createDownloadGrant: vi.fn() },
@@ -93,6 +93,37 @@ describe("课程与实验助手", () => {
     vi.mocked(agentApi.createTaskSession).mockResolvedValue({ ...session, task_id: "task-1" });
     vi.mocked(agentApi.session).mockResolvedValue(session);
     vi.mocked(agentApi.messages).mockResolvedValue(list([]));
+  });
+
+  it("首页助手仅允许选择已加入课程，切换课程后重新建立对应范围的对话", async () => {
+    vi.mocked(studentApi.myEnrollments).mockResolvedValue(list([
+      enrollment, { ...enrollment, public_id: "en-2", course_id: "course-2", course_title: "数据结构" },
+      { ...enrollment, public_id: "en-pending", course_id: "course-pending", course_title: "待审核课程", status: "PENDING" },
+    ]));
+    show(<StudentAgent />);
+    expect(studentApi.myEnrollments).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "学习助手" }));
+    const picker = await screen.findByRole("combobox", { name: "助手课程" });
+    expect(screen.queryByRole("option", { name: "待审核课程" })).not.toBeInTheDocument();
+    expect(agentApi.courseProfile).not.toHaveBeenCalled();
+    fireEvent.change(picker, { target: { value: "course-1" } });
+    fireEvent.click(await screen.findByRole("button", { name: "开始对话" }));
+    await screen.findByLabelText("向助手提问");
+    fireEvent.change(picker, { target: { value: "course-2" } });
+    expect(screen.queryByLabelText("向助手提问")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "开始对话" }));
+    await waitFor(() => expect(agentApi.createCourseSession).toHaveBeenLastCalledWith("course-2", "KNOWLEDGE_QA"));
+    expect(agentApi.createCourseSession).toHaveBeenNthCalledWith(1, "course-1", "KNOWLEDGE_QA");
+    expect(agentApi.courseProfile).toHaveBeenLastCalledWith("course-2");
+    expect(agentApi.createTaskSession).not.toHaveBeenCalled();
+  });
+
+  it("首页没有已加入课程时保留助手入口并显示加入课程提示", async () => {
+    vi.mocked(studentApi.myEnrollments).mockResolvedValue(list([]));
+    show(<StudentAgent />);
+    fireEvent.click(screen.getByRole("button", { name: "学习助手" }));
+    expect(await screen.findByText("先加入课程，再使用学习助手")).toBeInTheDocument();
+    expect(agentApi.courseProfile).not.toHaveBeenCalled();
   });
 
   it("USER COMPLETE 不视为回复完成，等待 ASSISTANT 后再允许继续提问", async () => {
