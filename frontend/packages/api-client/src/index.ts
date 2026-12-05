@@ -245,13 +245,16 @@ export const timetableApi = {
   teaching: (query?: { term_id?: string }) => request<TimetableData>("/teaching/timetable", { query }).then((r) => r.data),
   imports: () => request<TimetableImport[]>("/teaching/timetable-imports").then(toList),
   importJob: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}`).then((r) => r.data),
-  upload: (file: File, termId?: string) => {
+  setCalendar: (termId: string, calendar: import("./types").AcademicCalendar) =>
+    request<TimetableData>("/teaching/timetable/calendar", { method: "PUT", body: { term_id: termId, ...calendar } }).then((r) => r.data),
+  upload: (file: File, termId?: string, calendar?: import("./types").AcademicCalendar) => {
     const body = new FormData();
     body.append("file", file);
     if (termId) body.append("term_id", termId);
+    if (calendar) for (const [key, value] of Object.entries(calendar)) body.append(`academic_term.${key}`, String(value));
     return request<TimetableImport>("/teaching/timetable-imports", { method: "POST", body, idempotencyKey: newIdempotencyKey() }).then((r) => r.data);
   },
-  updateMapping: (jobId: string, mapping: Record<string, string>) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/mapping`, { method: "PUT", body: { mapping }, idempotencyKey: newIdempotencyKey() }).then((r) => r.data),
+  updateMapping: (jobId: string, mapping: Record<string, string>, calendar?: import("./types").AcademicCalendar) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/mapping`, { method: "PUT", body: { mapping, ...(calendar ? { academic_term: calendar } : {}) }, idempotencyKey: newIdempotencyKey() }).then((r) => r.data),
   confirm: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/confirm`, { method: "POST", body: {}, idempotencyKey: newIdempotencyKey() }).then((r) => r.data),
 };
 
@@ -320,7 +323,9 @@ export const teachingApi = {
   course: (courseId: string) =>
     request<TeachingCourseList["courses"][number]>(`/teaching/courses/${courseId}`).then((r) => r.data),
 
-  createCourse: (payload: Partial<Course> & { schedules?: Array<{ weekday: number; start_period: number; end_period: number; week_start: number; week_end: number; classroom: string }> }, reuseKey?: string) =>
+  deleteCourse: (courseId: string, ifMatch: string) => request<void>(`/teaching/courses/${courseId}`, { method: "DELETE", ifMatch }),
+
+  createCourse: (payload: Partial<Course> & { academic_term?: import("./types").AcademicCalendar; schedules?: Array<{ weekday: number; start_period: number; end_period: number; week_start: number; week_end: number; classroom: string }> }, reuseKey?: string) =>
     request<Course>("/teaching/courses", {
       method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(),
     }).then((r) => r.data),

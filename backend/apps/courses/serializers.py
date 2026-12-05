@@ -2,6 +2,7 @@ from typing import Any
 
 from rest_framework import serializers
 
+from .academic_calendar import AcademicCalendarSerializer
 from .models import Course, CourseStaff, CourseStaffGrant, Enrollment
 from .ports import Blocker
 
@@ -21,6 +22,7 @@ class CourseScheduleCreateSerializer(serializers.Serializer):
 
 
 class CourseCreateSerializer(serializers.Serializer):
+    academic_term = AcademicCalendarSerializer(required=False)
     schedules = CourseScheduleCreateSerializer(many=True, required=False, max_length=20)
     code = serializers.CharField(max_length=64, required=False, allow_blank=True)
     title = serializers.CharField(max_length=160)

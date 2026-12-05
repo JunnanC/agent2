@@ -38,6 +38,8 @@ export interface AgendaSlot {
   weekStart: number | null;
   weekEnd: number | null;
   parity: "ALL" | "ODD" | "EVEN";
+  startsOn?: string | null;
+  endsOn?: string | null;
 }
 
 export interface AgendaTodo { href: string; label: string; meta: string; count: string; key: string }
@@ -89,9 +91,11 @@ function useAgendaDate(term: AgendaTerm, today: string) {
   const bounds = term.calendar ? { first: dateOf(term.calendar.starts_on), last: dateOf(term.calendar.ends_on) } : null;
   const clamp = (date: Date) => bounds ? new Date(Math.min(Math.max(+date, +bounds.first), +bounds.last)) : date;
   const currentDate = dateOf(today);
-  const selected = clamp(dateOf(dates[term.id] ?? today));
+  const savedDate = dates[term.id];
+  const selected = savedDate ? clamp(dateOf(savedDate)) : currentDate;
   const firstDay = mondayOf(selected);
-  const week = bounds ? Math.round((+firstDay - +mondayOf(bounds.first)) / (7 * dayMs)) + 1 : undefined;
+  const week = bounds && selected >= bounds.first && selected <= bounds.last
+    ? Math.round((+firstDay - +mondayOf(bounds.first)) / (7 * dayMs)) + 1 : undefined;
   const selectDate = (value: Date) => setDates((previous) => ({ ...previous, [term.id]: iso(clamp(value)) }));
   return {
     bounds, selected, firstDay, week, selectDate,
@@ -123,7 +127,8 @@ function AgendaWeek({ title = "教学课表", date, slots, classes, periods, tod
   });
   const sessions = slots.filter((slot) => {
     const day = days[slot.weekday]?.date;
-    return day && (!bounds || (day >= bounds.first && day <= bounds.last)) && inWeek(slot, week);
+    return day && (!bounds || (day >= bounds.first && day <= bounds.last)) && inWeek(slot, week) &&
+      (!slot.startsOn || iso(day) >= slot.startsOn) && (!slot.endsOn || iso(day) <= slot.endsOn);
   });
   const range = `${shortDate(firstDay)} – ${shortDate(advance(firstDay, 6))}`;
   const tone = (course: AgendaClass) => ["blue", "teal", "slate"][classes.findIndex(({ id }) => id === course.id) % 3] ?? "blue";
@@ -162,10 +167,11 @@ export function ClassAgendaWeek(props: { term: AgendaTerm; slots: AgendaSlot[]; 
 }
 
 export function TeachingAgenda({ term, terms, classes, slots, todos, today, periods = defaultPeriods, onTerm, onImport, onEnvironments,
-  classActions, scheduleState, classesState, todosState }: {
+  classActions, scheduleState, classesState, todosState, onCalendar }: {
   term: AgendaTerm; terms: AgendaTerm[]; classes: AgendaClass[]; slots: AgendaSlot[]; todos: AgendaTodo[]; today: string;
   periods?: AgendaPeriod[]; onTerm: (id: string) => void; onImport: () => void; onEnvironments: () => void;
   classActions?: ReactNode; scheduleState?: ReactNode; classesState?: ReactNode; todosState?: ReactNode;
+  onCalendar?: () => void;
 }) {
   const date = useAgendaDate(term, today);
   const { selected, firstDay, bounds, week } = date;
@@ -191,7 +197,8 @@ export function TeachingAgenda({ term, terms, classes, slots, todos, today, peri
     })}
   </div>;
   const weekControls = <WeekButtons date={date} onDate={chooseDay} />;
-  const lessons = slots.filter((slot) => slot.weekday === weekday && inWeek(slot, week))
+  const lessons = slots.filter((slot) => slot.weekday === weekday && inWeek(slot, week) &&
+    (!slot.startsOn || iso(selected) >= slot.startsOn) && (!slot.endsOn || iso(selected) <= slot.endsOn))
     .sort((a, b) => a.start - b.start || a.end - b.end);
   return <>
     <header className="page-heading"><h1>教学日程</h1><div className="heading-actions">
@@ -199,6 +206,7 @@ export function TeachingAgenda({ term, terms, classes, slots, todos, today, peri
         {!terms.length && <option value={term.id}>{term.label}</option>}
         {terms.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
       </select>
+      {onCalendar && <button type="button" className="btn" disabled={!term.id} onClick={onCalendar}>设置学期时间</button>}
       <button type="button" className="btn" onClick={onEnvironments}><TeacherIcon name="terminal" />实验环境</button>
       <button type="button" className="btn primary" disabled={!term.id} onClick={onImport}><TeacherIcon name="upload" />导入课表</button>
     </div></header>

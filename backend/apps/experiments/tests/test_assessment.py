@@ -31,6 +31,18 @@ from .helpers import context, create_domain, create_draft_publication, create_en
 
 
 class AssessmentTests(TestCase):
+    def test_deleted_course_keeps_task_facts_but_blocks_student_assessment_access(self) -> None:
+        from apps.courses.models import Course
+
+        from ..models import ExperimentTask
+
+        Course.objects.filter(pk=self.course.pk).update(
+            deleted_at=timezone.now(), status="ARCHIVED",
+        )
+        with self.assertRaises(ResourceNotFound):
+            assessment_data(actor=self.student, task_id=self.task.public_id)
+        assert ExperimentTask.objects.filter(pk=self.task.pk).exists()
+
     def setUp(self) -> None:
         self.owner, self.course, version, rubric = create_domain(suffix="assessment")
         self.enrollment = create_enrollment(self.course)

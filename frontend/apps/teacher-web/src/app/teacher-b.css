@@ -314,7 +314,13 @@ html:has(.teacher-b) { scrollbar-gutter: auto; }
 .teacher-b .profile-menu[open] > summary { color: var(--accent); }
 .teacher-b .profile-menu summary { cursor: pointer; list-style: none; }
 .teacher-b .profile-menu summary::-webkit-details-marker { display: none; }
-.teacher-b .profile-menu > button { position: absolute; z-index: 2; inset: 100% 0 auto auto; background: var(--paper); color: var(--accent); border: 1px solid var(--control); }
+  .teacher-b .profile-menu-actions { position: absolute; z-index: 2; inset: 100% 0 auto auto; display: grid; min-width: 132px; padding: 6px; background: var(--paper); border: 1px solid var(--control); border-radius: 6px; }
+  .teacher-b .profile-menu-actions .btn { white-space: nowrap; border: 0; justify-content: start; color: var(--accent); }
+  .teacher-b .teacher-profile { max-width: 720px; }
+  .teacher-b .academic-calendar-fields { min-width: 0; margin: 16px 0; padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
+  .teacher-b .academic-calendar-fields legend { padding: 0 4px; font-weight: 600; }
+  .teacher-b .academic-calendar-fields .lab-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+  .teacher-b .academic-calendar-fields .subtle { margin: 10px 0 0; }
 .teacher-b .week-step > span { padding-inline: 4px; white-space: nowrap; }
 .teacher-b .class-management { display: inline-flex; margin-top: 10px; }
 .teacher-b .subpage { padding-top: 18px; }

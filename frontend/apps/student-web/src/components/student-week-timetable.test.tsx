@@ -18,6 +18,8 @@ it("按学期边界、周次范围和单双周筛选；无校历时保留常规�
   expect(occursOn({ ...slot, week_end: 4 }, date("2026-11-30"), term)).toBe(false);
   expect(occursOn(slot, date("2026-10-26"), term)).toBe(false);
   expect(occursOn(slot, date("2026-12-03"), term)).toBe(false);
+  expect(occursOn({ ...slot, ends_on: "2026-11-20" }, date("2026-11-30"), term)).toBe(false);
+  expect(occursOn({ ...slot, starts_on: "2026-12-01" }, date("2026-11-30"), term)).toBe(false);
   expect(occursOn({ ...slot, week_parity: "EVEN" }, date("2026-11-30"))).toBe(true);
 });
 

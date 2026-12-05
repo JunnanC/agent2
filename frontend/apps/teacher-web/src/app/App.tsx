@@ -19,6 +19,7 @@ import { Publishing } from "@/pages/publishing";
 import { Students } from "@/pages/students";
 import { LegacyReviewLink, Reviews } from "@/pages/reviews";
 import { Notifications } from "@/pages/notifications";
+import { Profile } from "@/pages/profile";
 
 export function App(): JSX.Element {
   return (
@@ -39,6 +40,7 @@ export function App(): JSX.Element {
             <Route path="/courses/:courseId/students/:studentId" element={<StudentDetail />} />
             <Route path="/courses/:courseId/publishing/:publicationId/reviews" element={<Reviews />} />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/profile" element={<Profile />} />
             <Route path="/courses/:courseId/enrollments" element={<CourseOverview />} />
             <Route path="/courses/:courseId/templates" element={<CourseOverview />} />
             <Route path="/courses/:courseId/templates/:templateId/edit" element={<TemplateEditor />} />

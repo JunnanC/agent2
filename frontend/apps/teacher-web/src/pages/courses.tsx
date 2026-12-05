@@ -1,9 +1,11 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { teachingApi, timetableApi } from "@edu/api-client";
+import { teachingApi, timetableApi, type Course } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Button, Modal, PageHeader, Panel, RequestStateView, useToast } from "@edu/ui";
+import { Button, ConfirmDialog, Modal, PageHeader, Panel, RequestStateView, useToast } from "@edu/ui";
+import { AcademicCalendarFields } from "@/components/academic-calendar-fields";
+import { calendarValid, defaultCalendar, resolvedCalendar } from "@/lib/academic-calendar";
 import { CourseInvitation } from "@/components/course-invitation";
 import { COURSE_STATUS_LABEL, apiErrorMessage } from "@/lib/format";
 import { allPages } from "@/lib/all-pages";
@@ -11,6 +13,9 @@ import { allPages } from "@/lib/all-pages";
 export function Courses() {
   const toast = useToast();
   const navigate = useNavigate();
+  const client = useQueryClient();
+  const [calendar, setCalendar] = useState(() => defaultCalendar());
+  const [deleteTarget, setDeleteTarget] = useState<Course | null>(null);
   const [search, setSearch] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -68,16 +73,29 @@ export function Courses() {
     (left?.startsOn ?? "").localeCompare(right?.startsOn ?? ""));
 
   const create = useMutation({
-    mutationFn: () => teachingApi.createCourse({ title: title.trim(), summary: summary.trim(), visibility, enrollment_mode: "APPROVAL", schedules: scheduled ? [slot] : [] }),
+    mutationFn: () => teachingApi.createCourse({ title: title.trim(), summary: summary.trim(), visibility, enrollment_mode: "APPROVAL", academic_term: resolvedCalendar(calendar, slot.week_end), schedules: scheduled ? [slot] : [] }),
     onSuccess: (course) => {
       toast.notify(`课程「${course.title}」已创建`);
       setCreateOpen(false);
       setTitle(""); setSummary("");
       void courses.refetch();
+      void client.invalidateQueries({ queryKey: keys.teachingTimetable() });
       navigate(`/courses/${course.public_id}`);
     },
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
+
+  const remove = useMutation({
+    mutationFn: (course: Course) => teachingApi.deleteCourse(course.public_id, course.row_version),
+    onSuccess: () => {
+      toast.notify("课程已删除"); setDeleteTarget(null);
+      void client.invalidateQueries({ queryKey: keys.teachingCourses() });
+      void client.invalidateQueries({ queryKey: keys.teachingTimetable() });
+    },
+    onError: (error) => { toast.notify(apiErrorMessage(error), "error"); void courses.refetch(); },
+  });
+  const validSchedule = !scheduled || (slot.start_period >= 1 && slot.end_period >= slot.start_period && slot.end_period <= 24 &&
+    slot.week_start >= 1 && slot.week_end >= slot.week_start && slot.week_end <= 60);
 
   return (
     <>
@@ -110,7 +128,7 @@ export function Courses() {
               <h3>{course.title}</h3>
               <p>{course.active_enrollment_count} 名学生</p>
               <CourseInvitation courseId={course.public_id} />
-              <footer><Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link><Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link></footer>
+              <footer><Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link><Button size="sm" onClick={() => setDeleteTarget(course)}>删除课程</Button><Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link></footer>
             </article>)}</div>
           </section>)}
         </RequestStateView>
@@ -121,7 +139,7 @@ export function Courses() {
         actions={(
           <>
             <Button onClick={() => setCreateOpen(false)}>取消</Button>
-            <Button variant="primary" disabled={!title.trim() || create.isPending} onClick={() => create.mutate()}>
+            <Button variant="primary" disabled={!title.trim() || !validSchedule || !calendarValid(resolvedCalendar(calendar, slot.week_end)) || create.isPending} onClick={() => create.mutate()}>
               {create.isPending ? "创建中…" : "创建课程"}
             </Button>
           </>
@@ -131,6 +149,7 @@ export function Courses() {
         <p className="subtle">课程代码在创建后自动生成。</p>
         <label className="form-label" htmlFor="c-summary">课程简介 <span>选填</span></label>
         <textarea id="c-summary" className="field" rows={3} value={summary} onChange={(event) => setSummary(event.target.value)} />
+        <AcademicCalendarFields value={calendar} onChange={setCalendar} weekEnd={slot.week_end} disabled={create.isPending} />
         <label className="form-label"><input type="checkbox" checked={scheduled} onChange={event => setScheduled(event.target.checked)} /> 设置上课时间</label>
         {scheduled && <div className="lab-fields">
           <label>星期<select className="field" value={slot.weekday} onChange={e => setSlot({ ...slot, weekday: Number(e.target.value) })}>{["一", "二", "三", "四", "五", "六", "日"].map((day, index) => <option value={index + 1} key={day}>星期{day}</option>)}</select></label>
@@ -143,6 +162,10 @@ export function Courses() {
         </select>
         <p className="subtle">教师邀请直接加入；学生使用邀请码申请，需教师审核。</p>
       </Modal>
+      <ConfirmDialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)}
+        onConfirm={() => { if (deleteTarget) remove.mutate(deleteTarget); }} busy={remove.isPending}
+        title="删除课程？" confirmLabel="删除课程" tone="danger"
+        description={<p>将从课程列表和课表移除「{deleteTarget?.title}」。历史作答、报告和审计记录保留。</p>} />
     </>
   );
 }

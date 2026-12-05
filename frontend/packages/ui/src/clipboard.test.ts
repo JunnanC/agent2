@@ -57,6 +57,21 @@ it("supports ARIA dialogs and restores the original input selection", async () =
   expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([2, 8, "backward"]);
 });
 
+it("copies in a nested activation dialog inside the top layer on HTTP", async () => {
+  const native = document.createElement("dialog"); native.open = true;
+  const nested = document.createElement("div"); nested.setAttribute("role", "dialog");
+  const button = document.createElement("button"); nested.append(button); native.append(nested);
+  document.body.append(native); button.focus();
+  legacyCopy(() => {
+    const helper = document.activeElement as HTMLTextAreaElement;
+    expect(helper.parentElement).toBe(nested);
+    expect(helper.value.slice(helper.selectionStart, helper.selectionEnd)).toBe("ACT-2026-完整激活码");
+    return true;
+  });
+  expect(await copyText("ACT-2026-完整激活码")).toBe(true);
+  expect(document.activeElement).toBe(button);
+});
+
 it("uses the last open dialog when no control inside one has focus", async () => {
   const first = document.createElement("dialog");
   const last = document.createElement("dialog");

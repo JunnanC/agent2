@@ -30,6 +30,10 @@
 .assessment-workbench--programming > .assessment-program-view { flex: 1 0 27rem; }
 .assessment-program-content { flex: 1; gap: 8px; }
 .assessment-program-content > p { margin: 0; }
+.assessment-workbench--programming > .course-agent-floating { position: relative; right: auto; bottom: auto; flex: none; align-self: flex-end; }
+.assessment-workbench--programming > .course-agent-floating > div { position: absolute; right: 0; bottom: calc(100% + 8px); }
+.assessment-workbench--programming .course-agent-launcher { flex-direction: row; gap: 6px; min-height: 32px; padding: 4px 8px; }
+.assessment-workbench--programming .course-agent-launcher-icon { width: 20px; height: 20px; }
 
 .assessment-header {
   display: flex;
@@ -194,7 +198,7 @@
 .assessment-run-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
 .assessment-run-actions { margin-inline-start: auto; }
 
-.assessment-run-panel { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 36%; border-top: 1px solid var(--line); background: var(--surface-soft); }
+.assessment-run-panel { display: flex; flex: 0 0 auto; flex-direction: column; min-height: 0; border-top: 1px solid var(--line); background: var(--surface-soft); }
 .assessment-run-panel > header { display: flex; flex: none; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 12px; }
 .assessment-run-panel > header h3 { font-size: 14px; }
 /*
@@ -420,7 +424,12 @@
 }
 
 @media (min-width: 961px) {
-  .assessment-workbench--programming { overflow: hidden; }
-  .assessment-workbench--programming > .assessment-program-view { flex: 1 1 0; }
-  .assessment-programming { flex: 1 1 0; }
+  .assessment-workbench--programming { height: auto; min-height: 100dvh; overflow: visible; gap: 8px; padding: 10px 14px 14px; }
+  .assessment-workbench--programming .assessment-header h1 { font-size: 24px; }
+  .assessment-workbench--programming > .assessment-program-view { flex: 1 0 auto; }
+  .assessment-programming { flex: none; align-items: start; }
+  .assessment-statement { max-height: calc(100dvh - 200px); padding: 16px; }
+  .assessment-editor-pane { flex: none; height: clamp(300px, 40dvh, 560px); }
+  .assessment-run-body { max-height: min(24dvh, 240px); }
+  .assessment-run-panel[data-open="false"] .assessment-run-body { display: none; }
 }

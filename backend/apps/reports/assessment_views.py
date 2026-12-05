@@ -186,6 +186,11 @@ class TeachingReportView(APIView):
                         {**item, "text": item["text"][:300]} for item in rows[:300]
                     ]
                 except Exception:
+                    import logging
+
+                    logging.getLogger(__name__).exception(
+                        "Word paragraph preview failed for report %s", report.pk
+                    )
                     result["paragraphs_unavailable"] = True
         return _response(request, result)
 

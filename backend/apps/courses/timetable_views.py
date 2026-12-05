@@ -5,12 +5,14 @@ from django.db.models import Q, QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformPortal, IsTeachingPortal, IsUserPortal
+from apps.core.concurrency import compare_and_swap
 from apps.core.errors import ResourceNotFound
 from apps.core.pagination import PageSpec
 from apps.courses.models import (
@@ -30,6 +32,7 @@ from apps.courses.selectors import (
     visible_courses,
 )
 
+from .academic_calendar import AcademicCalendarSerializer, calendar_term
 from .errors import ContentStateConflict
 from .tasks import run_timetable_import
 from .timetable_serializers import (
@@ -88,6 +91,12 @@ def _class_data(course: Course) -> dict[str, str]:
 
 def _schedule_data(item: CourseSchedule) -> dict[str, Any]:
     return {
+        "starts_on": timezone.localdate(item.course.teaching_start).isoformat()
+        if item.course.teaching_start
+        else None,
+        "ends_on": timezone.localdate(item.course.teaching_end).isoformat()
+        if item.course.teaching_end
+        else None,
         **_class_data(item.course),
         "source": "PLATFORM",
         "class_type": "TEACHING",
@@ -131,6 +140,7 @@ class TimetableImportCollectionView(APIView):
             filename=uploaded.name,
             content=uploaded.read(),
             term_id=serializer.validated_data.get("term_id", ""),
+            academic_term=serializer.validated_data.get("academic_term"),
         )
         return _response(request, timetable_import_data(job), status=201)
 
@@ -165,6 +175,7 @@ class TimetableImportDetailView(APIView):
             actor=request.user,
             kind=self.kind,
             mapping=serializer.validated_data["mapping"],
+            academic_term=serializer.validated_data.get("academic_term"),
         )
         return _response(request, timetable_import_data(job))
 
@@ -203,7 +214,20 @@ class TeachingTimetableImportConfirmView(TeachingTimetableImportDetailView):
 def _term_timetable(
     courses: QuerySet[Course], term: AcademicTerm, page: PageSpec | None = None
 ) -> dict[str, Any]:
-    courses = courses.filter(term=term).select_related("owner").order_by("title", "pk")
+    available_terms = (
+        AcademicTerm.objects.filter(
+            Q(courses__in=courses.filter(deleted_at__isnull=True))
+            | Q(is_current=True)
+            | Q(pk=term.pk)
+        )
+        .distinct()
+        .order_by("-starts_at", "pk")
+    )
+    courses = (
+        courses.filter(term=term, deleted_at__isnull=True)
+        .select_related("owner")
+        .order_by("title", "pk")
+    )
     total = courses.count() if page else None
     class_rows = list(courses[page.offset : page.offset + page.page_size] if page else courses)
     schedules = (
@@ -213,11 +237,22 @@ def _term_timetable(
     )
     return {
         "term": _term_data(term),
-        "terms": [_term_data(item) for item in AcademicTerm.objects.order_by("-starts_at", "pk")],
+        "terms": [_term_data(item) for item in available_terms],
         "classes": [_class_data(course) for course in class_rows],
         **({"total": total} if page else {}),
         "schedules": [_schedule_data(item) for item in schedules],
     }
+
+
+def _selected_term(courses: QuerySet[Course], ref: str | None) -> AcademicTerm:
+    if ref:
+        return term_for_ref(ref)
+    terms = AcademicTerm.objects.filter(
+        courses__in=courses.filter(deleted_at__isnull=True)
+    ).distinct()
+    now = timezone.now()
+    dated = terms.exclude(code__startswith="LEGACY-").filter(starts_at__lte=now, ends_at__gte=now)
+    return dated.order_by("-starts_at", "pk").first() or term_for_ref("current")
 
 
 class UserTimetableView(APIView):
@@ -228,10 +263,10 @@ class UserTimetableView(APIView):
         responses={200: TermTimetableResponseSerializer},
     )
     def get(self, request: HttpRequest) -> Response:
-        term = term_for_ref(request.query_params.get("term_id") or "current")
         courses = Course.objects.select_related("owner").filter(
             enrollments__student=request.user, enrollments__status=Enrollment.Status.ACTIVE
         )
+        term = _selected_term(courses, request.query_params.get("term_id"))
         return _response(request, _term_timetable(courses, term))
 
 
@@ -243,9 +278,77 @@ class TeachingTimetableView(APIView):
         responses={200: TermTimetableResponseSerializer},
     )
     def get(self, request: HttpRequest) -> Response:
-        term = term_for_ref(request.query_params.get("term_id") or "current")
         courses = visible_courses(actor=request.user, portal="TEACHING")
+        term = _selected_term(courses, request.query_params.get("term_id"))
         return _response(request, _term_timetable(courses, term))
+
+
+class TeachingCalendarWriteSerializer(AcademicCalendarSerializer):
+    term_id = serializers.CharField(max_length=26)
+
+
+class TeachingTimetableCalendarView(APIView):
+    permission_classes = [IsTeachingPortal]
+
+    @extend_schema(
+        request=TeachingCalendarWriteSerializer, responses={200: TermTimetableResponseSerializer}
+    )
+    @transaction.atomic
+    def put(self, request: HttpRequest) -> Response:
+        serializer = TeachingCalendarWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        source = term_for_ref(data["term_id"])
+        courses = list(
+            Course.objects.select_for_update()
+            .filter(
+                owner=request.user,
+                term=source,
+                deleted_at__isnull=True,
+            )
+            .exclude(status__in=(Course.Status.CLOSED, Course.Status.ARCHIVED))
+        )
+        if not courses:
+            raise ContentStateConflict(detail={"calendar": "没有可调整日期的自有课程"})
+        term = calendar_term(data)
+        from .selectors import require_owner
+        from .services import _audit
+        from .views import _context
+
+        try:
+            with transaction.atomic():
+                for course in courses:
+                    require_owner(course=course, actor=request.user)
+                    compare_and_swap(
+                        Course,
+                        pk=course.pk,
+                        expected_version=course.row_version,
+                        changes={
+                            "term": term,
+                            "teaching_start": term.starts_at,
+                            "teaching_end": term.ends_at,
+                        },
+                    )
+                    _audit(
+                        _context(request),
+                        action="course.calendar",
+                        target_type="course",
+                        target_ref=course.public_id,
+                        course_ref=course.public_id,
+                        before={"term_id": source.public_id},
+                        after={"term_id": term.public_id},
+                    )
+        except IntegrityError as exc:
+            raise ContentStateConflict(
+                detail={"calendar": "目标学期已有相同班号，请先删除重复课程"}
+            ) from exc
+        return _response(
+            request,
+            _term_timetable(
+                visible_courses(actor=request.user, portal="TEACHING"),
+                term,
+            ),
+        )
 
 
 class TeachingCourseTimetableView(APIView):

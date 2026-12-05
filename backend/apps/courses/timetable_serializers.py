@@ -1,13 +1,17 @@
 from rest_framework import serializers
 
+from .academic_calendar import AcademicCalendarSerializer
+
 
 class TimetableUploadSerializer(serializers.Serializer):
     file = serializers.FileField()
     term_id = serializers.CharField(max_length=26, required=False, allow_blank=True)
+    academic_term = AcademicCalendarSerializer(required=False)
 
 
 class TimetableMappingSerializer(serializers.Serializer):
     mapping = serializers.DictField(child=serializers.CharField())
+    academic_term = AcademicCalendarSerializer(required=False)
 
 
 class AdministrativeClassWriteSerializer(serializers.Serializer):
@@ -46,6 +50,8 @@ class TimetableClassSerializer(serializers.Serializer):
 
 
 class TimetableScheduleSerializer(TimetableClassSerializer):
+    starts_on = serializers.DateField(allow_null=True)
+    ends_on = serializers.DateField(allow_null=True)
     source = serializers.ChoiceField(choices=["PLATFORM"])
     class_type = serializers.ChoiceField(choices=["TEACHING"])
     term_id = serializers.CharField()

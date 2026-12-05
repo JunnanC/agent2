@@ -64,6 +64,7 @@ from .services import (
     archive_check,
     archive_course,
     close_course,
+    delete_course,
     drop_enrollment,
     enrollment_exit_check,
     grant_course_capability,
@@ -517,6 +518,9 @@ class TeachingCourseListView(APIView):
         @transaction.atomic
         def operation() -> StoredResponse:
             data = serializer.validated_data
+            from .academic_calendar import calendar_term
+
+            term = calendar_term(data["academic_term"]) if data.get("academic_term") else None
             value = create_course_service(
                 actor=request.user,
                 code="",
@@ -531,6 +535,7 @@ class TeachingCourseListView(APIView):
                 teaching_start=data.get("teaching_start"),
                 teaching_end=data.get("teaching_end"),
                 context=_context(request),
+                term=term,
             )
             from .models import CourseSchedule
 
@@ -551,6 +556,16 @@ class TeachingCourseListView(APIView):
 
 class TeachingCourseDetailView(APIView):
     permission_classes = [IsTeachingPortal]
+
+    @extend_schema(request=None, responses={204: None}, tags=["teaching-courses"])
+    def delete(self, request: HttpRequest, course_id: str) -> Response:
+        delete_course(
+            course_id=course_id,
+            actor=request.user,
+            expected_version=parse_if_match(request.headers.get("If-Match")),
+            context=_context(request),
+        )
+        return Response(status=204, headers={"Cache-Control": "private, no-store"})
 
     @extend_schema(
         operation_id="teaching_courses_retrieve",

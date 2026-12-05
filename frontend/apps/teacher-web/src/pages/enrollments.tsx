@@ -220,7 +220,6 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
           <DataTable rows={(roster.data ?? []).filter(row => !search.trim() || `${row.student_name} ${row.student_number ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()))} rowKey={(row: Enrollment) => row.public_id} columns={[
             { key: "name", header: "姓名", render: (row: Enrollment) => <strong>{row.student_name}</strong> },
             { key: "number", header: "学号", render: (row: Enrollment) => row.student_number || "—" },
-            { key: "class", header: "专业班级", render: (row: Enrollment) => row.administrative_class || "—" },
             { key: "joined", header: "入班时间", render: (row: Enrollment) => formatDateTime(row.activated_at) },
             { key: "action", header: "操作", align: "right", render: (row: Enrollment) =>
               <button type="button" className="text-button" onClick={() => setRemoveTarget(row)}>移除</button> },
@@ -302,7 +301,7 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
         description={(
           <>
             <p>将移除 <strong>{removeTarget?.student_name}</strong> 的选课记录。</p>
-            <p className="subtle">若学生仍有进行中的实验任务，后端会返回检查失败原因，不会静默删除。</p>
+            <p className="subtle">即使有未完成的实验也可移除。移除后学生不能继续参与本班实验，已有作答与报告保留。</p>
           </>
         )}
       />

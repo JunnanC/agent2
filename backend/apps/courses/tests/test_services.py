@@ -34,6 +34,7 @@ from ..services import (
     enrollment_exit_check,
     grant_course_capability,
     publish_course,
+    remove_enrollment,
     review_enrollment,
     transfer_course_ownership,
 )
@@ -41,6 +42,33 @@ from .helpers import create_draft_course, create_teacher
 
 
 class CourseServiceTests(TestCase):
+    def test_teacher_can_remove_student_with_unfinished_experiment(self) -> None:
+        student = create_user(email="remove-task@example.edu", username="remove-task")
+        enrollment = Enrollment.objects.create(
+            course=self.course,
+            student=student,
+            cycle_no=1,
+            status="ACTIVE",
+            applied_at=timezone.now(),
+        )
+        register_enrollment_blocker(lambda _enrollment: [Blocker("UNFINISHED_TASK", 1)])
+        result = remove_enrollment(
+            course_id=self.course.public_id,
+            enrollment_id=enrollment.public_id,
+            actor=self.owner,
+            expected_version=enrollment.row_version,
+            reason="教师调整名单",
+            context=self.context,
+        )
+        assert result.status == Enrollment.Status.REMOVED
+        assert result.ended_at and result.end_reason == "教师调整名单"
+        assert EnrollmentEvent.objects.filter(
+            enrollment=result, reason_code="TEACHER_REMOVED"
+        ).exists()
+        assert AuditLog.objects.filter(
+            target_ref=result.public_id, action="enrollment.remove"
+        ).exists()
+
     def setUp(self) -> None:
         self.owner = create_teacher()
         self.course = create_draft_course(self.owner, capacity=1)

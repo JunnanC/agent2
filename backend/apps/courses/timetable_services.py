@@ -111,10 +111,20 @@ def _read_workbook(content: bytes, filename: str) -> tuple[list[str], list[dict[
 
 @transaction.atomic
 def create_timetable_import_job(
-    *, actor: User, kind: str, filename: str, content: bytes, term_id: str = ""
+    *,
+    actor: User,
+    kind: str,
+    filename: str,
+    content: bytes,
+    term_id: str = "",
+    academic_term: dict[str, Any] | None = None,
 ) -> TimetableImportJob:
     headers, rows = _read_workbook(content, filename)
-    if term_id:
+    if academic_term:
+        from .academic_calendar import calendar_term
+
+        term = calendar_term(academic_term)
+    elif term_id:
         try:
             term = AcademicTerm.objects.get(public_id=term_id)
         except AcademicTerm.DoesNotExist as exc:
@@ -281,7 +291,12 @@ def _validate_rows(
 
 @transaction.atomic
 def update_timetable_import_mapping(
-    *, job_id: str, actor: User, kind: str, mapping: dict[str, str]
+    *,
+    job_id: str,
+    actor: User,
+    kind: str,
+    mapping: dict[str, str],
+    academic_term: dict[str, Any] | None = None,
 ) -> TimetableImportJob:
     try:
         job = TimetableImportJob.objects.select_for_update().get(
@@ -294,18 +309,24 @@ def update_timetable_import_mapping(
         TimetableImportJob.Status.READY,
     }:
         raise ContentStateConflict(detail={"status": job.status})
-    _, errors = _validate_rows(job, mapping)
+    if academic_term:
+        from .academic_calendar import calendar_term
+
+        job.term = calendar_term(academic_term)
+    normalized, errors = _validate_rows(job, mapping)
     return compare_and_swap(
         TimetableImportJob,
         pk=job.pk,
         expected_version=job.row_version,
         changes={
+            "term": job.term,
             "mapping": mapping,
             "row_errors": errors,
             "summary": {
                 "total": len(job.source_rows),
                 "valid": len(job.source_rows) - len(errors),
                 "errors": len(errors),
+                "week_end": max((item["week_end"] for item in normalized), default=0),
             },
             "status": TimetableImportJob.Status.READY,
         },

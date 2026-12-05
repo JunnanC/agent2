@@ -49,7 +49,8 @@ export function asAgendaSlots(schedules: TimetableSchedule[], classes: AgendaCla
     const classLabel = course.title.match(/^(.+?)\s*·\s*(.+班)$/);
     const lesson = classLabel ? { ...course, lessonTitle: classLabel[1], group: classLabel[2] } : course;
     return [{ id: `${course.id}-${index}`, course: lesson, weekday: slot.weekday - 1, start: slot.start_period, end: slot.end_period,
-      classroom: slot.classroom, weekStart: slot.week_start, weekEnd: slot.week_end, parity: slot.week_parity }];
+      classroom: slot.classroom, weekStart: slot.week_start, weekEnd: slot.week_end, parity: slot.week_parity,
+      startsOn: slot.starts_on, endsOn: slot.ends_on }];
   });
 }
 

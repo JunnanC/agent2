@@ -57,7 +57,7 @@ it("shows the authorized term's report and new enrollment todos and keeps the te
   fireEvent.change(screen.getByRole("combobox", { name: "学期" }), { target: { value: "spring" } });
   expect(await screen.findByText("?term=spring")).toBeInTheDocument();
   expect(await screen.findByRole("link", { name: /往期课程/ })).toBeInTheDocument();
-  expect(screen.getByText("第 16 周")).toBeInTheDocument();
+  expect(screen.getByText("本学期还没有排课。")).toBeInTheDocument();
   expect(screen.queryByText("批阅实验报告")).not.toBeInTheDocument();
   client.clear();
 });
@@ -86,8 +86,9 @@ it("restores the viewed week per term and distinguishes selected day from today 
   expect(screen.getByText("所选教学周没有排课。")).toBeInTheDocument();
   rerender(view(second));
   expect(screen.getByRole("button", { name: "下一周" })).toBeDisabled();
-  expect(screen.getByText("6/18").parentElement).toHaveClass("selected");
+  expect(screen.getByText("11/24").parentElement).toHaveClass("selected");
   expect(screen.queryByRole("button", { name: "本周" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /第 3–4 节/ })).not.toBeInTheDocument();
   rerender(view(first));
   expect(screen.getByText("第 11 周")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "本周" }));

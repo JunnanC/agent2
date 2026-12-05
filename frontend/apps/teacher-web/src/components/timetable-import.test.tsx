@@ -47,13 +47,15 @@ describe("课表导入", () => {
     const workbook = new File(["xlsx"], "schedule.xlsx");
     fireEvent.change(screen.getByLabelText(/导入教学班课表/), { target: { files: [workbook] } });
     fireEvent.click(screen.getByRole("button", { name: "上传课表" }));
-    await waitFor(() => expect(timetableApi.upload).toHaveBeenCalledWith(workbook, "term-1"));
+    await waitFor(() => expect(timetableApi.upload).toHaveBeenCalledWith(workbook, "term-1", expect.objectContaining({ academic_year: expect.any(Number), starts_on: expect.any(String), ends_on: expect.any(String) })));
     await screen.findByLabelText("课程名称 *");
     fireEvent.change(screen.getByLabelText("课程名称 *"), { target: { value: "名称" } });
+    fireEvent.change(screen.getByLabelText("学期开始日期"), { target: { value: "2026-09-07" } });
     expect(screen.getByRole("button", { name: "确认导入" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "保存并检查" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "确认导入" })).toBeEnabled());
-    expect(timetableApi.updateMapping).toHaveBeenCalledWith("job-1", { ...job.mapping, course_title: "名称" });
+    expect(timetableApi.updateMapping).toHaveBeenCalledWith("job-1", { ...job.mapping, course_title: "名称" },
+      expect.objectContaining({ starts_on: "2026-09-07", ends_on: "2026-12-27" }));
     // The worker completes on the next polling read.
     vi.mocked(timetableApi.importJob).mockResolvedValue({ ...job, status: "COMPLETED", summary: { courses: 1, schedules: 1 } });
     fireEvent.click(screen.getByRole("button", { name: "确认导入" }));

@@ -1533,7 +1533,7 @@ def request_extension(
             ExperimentTask.objects
             .select_for_update()
             .select_related("publication", "course", "student")
-            .get(public_id=task_id, student=actor)
+            .get(public_id=task_id, student=actor, course__deleted_at__isnull=True)
         )
     except ExperimentTask.DoesNotExist as exc:
         raise ResourceNotFound() from exc

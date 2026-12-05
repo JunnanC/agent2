@@ -14,6 +14,7 @@ export function occursOn(slot: TimetableSchedule, date: Date, term?: TimetableTe
   const calendar = term?.calendar;
   const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   return (!calendar || (key >= calendar.starts_on && key <= calendar.ends_on)) &&
+    (!slot.starts_on || key >= slot.starts_on) && (!slot.ends_on || key <= slot.ends_on) &&
     (week == null || ((slot.week_start == null || week >= slot.week_start) &&
       (slot.week_end == null || week <= slot.week_end) &&
       (slot.week_parity === "ALL" || slot.week_parity === (week % 2 === 0 ? "EVEN" : "ODD"))));

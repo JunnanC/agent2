@@ -42,7 +42,7 @@ export function Experiments() {
 
   return (
     <>
-      <PageHeader title="我的实验" />
+      <PageHeader title="我的实验" actions={<Link className="btn" to="/courses">返回教学班</Link>} />
       <Panel>
         <FilterBar
           search={{ value: search, onChange: setSearch, label: "搜索实验任务", placeholder: "按名称搜索" }}
