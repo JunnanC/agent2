@@ -25,9 +25,9 @@ from .authentication import (
 from .errors import InvalidCredentials, PortalAccessDenied
 from .metrics import PORTAL_LOGIN_TOTAL
 from .models import IdentityVerification, PlatformAdminAssignment, TeacherQualification, User
+from .password_reset import complete_password_reset, request_password_reset, resend_password_reset
 from .permissions import IsAuthenticatedAccount, IsPlatformPortal, IsUserPortal
 from .registration import complete_registration, resend_registration_code, start_registration
-from .password_reset import complete_password_reset, request_password_reset, resend_password_reset
 from .security import (
     check_login_rate_limit,
     check_registration_rate_limit,
@@ -286,7 +286,9 @@ class PasswordResetRequestView(APIView):
         enforce_csrf(request)
         serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        check_registration_rate_limit(email=serializer.validated_data["email"], ip_address=client_ip(request))
+        check_registration_rate_limit(
+            email=serializer.validated_data["email"], ip_address=client_ip(request)
+        )
         request_password_reset(email=serializer.validated_data["email"])
         return _response(request, {"status": "email_sent_if_available"}, status=202)
 
@@ -299,7 +301,9 @@ class PasswordResetResendView(APIView):
         enforce_csrf(request)
         serializer = PasswordResetResendSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        check_registration_rate_limit(email=serializer.validated_data["email"], ip_address=client_ip(request))
+        check_registration_rate_limit(
+            email=serializer.validated_data["email"], ip_address=client_ip(request)
+        )
         resend_password_reset(email=serializer.validated_data["email"])
         return _response(request, {"status": "email_sent_if_available"}, status=202)
 

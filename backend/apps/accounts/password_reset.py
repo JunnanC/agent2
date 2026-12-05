@@ -33,18 +33,18 @@ def _digest(email: str, code: str) -> str:
 def _send(challenge: PasswordResetChallenge) -> None:
     now = timezone.now()
     if challenge.last_sent_at:
-        remaining = settings.REGISTRATION_CODE_COOLDOWN_SECONDS - (now - challenge.last_sent_at).total_seconds()
+        remaining = (
+            settings.REGISTRATION_CODE_COOLDOWN_SECONDS
+            - (now - challenge.last_sent_at).total_seconds()
+        )
         if remaining > 0:
-            raise RateLimited(detail={"retry_after": math.ceil(remaining)}, message="验证码发送过于频繁，请稍后重试")
+            raise RateLimited(
+                detail={"retry_after": math.ceil(remaining)},
+                message="验证码发送过于频繁，请稍后重试",
+            )
     code = f"{secrets.randbelow(1_000_000):06d}"
     while hmac.compare_digest(challenge.token_hash, _digest(challenge.email, code)):
         code = f"{secrets.randbelow(1_000_000):06d}"
-    old = {
-        "token_hash": challenge.token_hash,
-        "expires_at": challenge.expires_at,
-        "last_sent_at": challenge.last_sent_at,
-        "failed_attempts": challenge.failed_attempts,
-    }
     challenge.token_hash = _digest(challenge.email, code)
     challenge.expires_at = now + timedelta(seconds=settings.REGISTRATION_CODE_TTL_SECONDS)
     challenge.last_sent_at = now
@@ -53,7 +53,9 @@ def _send(challenge: PasswordResetChallenge) -> None:
     try:
         sent = send_mail(
             "平台注册密码重置验证码",
-            f"您的密码重置验证码是：{code}\n有效时间为 {settings.REGISTRATION_CODE_TTL_SECONDS} 秒。\n如非本人操作，请忽略此邮件。",
+            f"您的密码重置验证码是：{code}\n"
+            f"有效时间为 {settings.REGISTRATION_CODE_TTL_SECONDS} 秒。\n"
+            "如非本人操作，请忽略此邮件。",
             settings.DEFAULT_FROM_EMAIL,
             [challenge.email],
             fail_silently=False,
@@ -61,11 +63,7 @@ def _send(challenge: PasswordResetChallenge) -> None:
         if sent != 1:
             raise EmailServiceUnavailable()
     except Exception as exc:
-        challenge.token_hash = old["token_hash"]
-        challenge.expires_at = old["expires_at"]
-        challenge.last_sent_at = old["last_sent_at"]
-        challenge.failed_attempts = old["failed_attempts"]
-        challenge.save(update_fields=list(old))
+        # The enclosing transaction restores the previous challenge on failure.
         raise EmailServiceUnavailable() from exc
 
 
@@ -90,31 +88,38 @@ def resend_password_reset(*, email: str) -> None:
         _send(challenge)
 
 
-@transaction.atomic
 def complete_password_reset(*, email: str, code: str, new_password: str) -> None:
     validate_new_password(new_password)
     email = normalize_email(email)
-    challenge = PasswordResetChallenge.objects.select_for_update().filter(email=email).first()
-    if challenge is None or challenge.expires_at <= timezone.now():
-        raise PasswordResetInvalid()
-    if challenge.failed_attempts >= settings.REGISTRATION_CODE_MAX_ATTEMPTS:
-        raise PasswordResetAttemptsExceeded()
-    if not hmac.compare_digest(challenge.token_hash, _digest(email, code)):
-        challenge.failed_attempts += 1
-        challenge.save(update_fields=["failed_attempts"])
+    # Commit failed attempts before raising, as in email registration verification.
+    error: PasswordResetInvalid | PasswordResetAttemptsExceeded
+    with transaction.atomic():
+        challenge = PasswordResetChallenge.objects.select_for_update().filter(email=email).first()
+        if challenge is None or challenge.expires_at <= timezone.now():
+            raise PasswordResetInvalid()
         if challenge.failed_attempts >= settings.REGISTRATION_CODE_MAX_ATTEMPTS:
             raise PasswordResetAttemptsExceeded()
-        raise PasswordResetInvalid()
-    user = User.objects.select_for_update().filter(email=email).first()
-    if user is None:
-        raise PasswordResetInvalid()
-    compare_and_swap(
-        User,
-        pk=user.pk,
-        expected_version=user.row_version,
-        changes={
-            "password": make_password(new_password),
-            "security_version": user.security_version + 1,
-        },
-    )
-    challenge.delete()
+        if not hmac.compare_digest(challenge.token_hash, _digest(email, code)):
+            challenge.failed_attempts += 1
+            challenge.save(update_fields=["failed_attempts"])
+            error = (
+                PasswordResetAttemptsExceeded()
+                if challenge.failed_attempts >= settings.REGISTRATION_CODE_MAX_ATTEMPTS
+                else PasswordResetInvalid()
+            )
+        else:
+            user = User.objects.select_for_update().filter(email=email).first()
+            if user is None:
+                raise PasswordResetInvalid()
+            compare_and_swap(
+                User,
+                pk=user.pk,
+                expected_version=user.row_version,
+                changes={
+                    "password": make_password(new_password),
+                    "security_version": user.security_version + 1,
+                },
+            )
+            challenge.delete()
+            return
+    raise error
