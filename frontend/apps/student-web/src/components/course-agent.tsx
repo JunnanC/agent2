@@ -1,19 +1,17 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentApi, fileApi, studentApi } from "@edu/api-client";
-import type { AgentFeedback, AgentMessage, AgentMode, AgentSession, AgentToolCall } from "@edu/api-client";
+import type { AgentFeedback, AgentMessage, AgentMode, AgentToolCall } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
-import { Button, EmptyState, Icon, Panel, RequestStateView, useToast } from "@edu/ui";
+import { Button, EmptyState, Icon, Markdown, Panel, RequestStateView, useToast } from "@edu/ui";
+import "./course-agent.css";
 
-const modeLabels: Record<AgentMode, string> = {
-  KNOWLEDGE_QA: "课程问答", SOCRATIC_HINT: "启发提示", DEBUG_ASSIST: "调试辅助",
-  REPORT_COACH: "报告指导", CODE_ASSIST: "工作区助手",
-};
 const toolStates: Record<string, string> = {
   PENDING_APPROVAL: "等待确认", QUEUED: "排队中", RUNNING: "执行中", SUCCEEDED: "已完成",
   FAILED: "执行失败", REJECTED: "已拒绝", DENIED: "禁止执行", EXPIRED: "已过期",
 };
+const noMessages: AgentMessage[] = [];
 
 // POST acknowledges a USER message; the ASSISTANT reply arrives asynchronously.
 function agentReplyPending(messages: AgentMessage[]): boolean {
@@ -57,14 +55,16 @@ function EnrolledCourseAgent() {
   const selectedCourse = courses.find((course) => course.course_id === courseId);
   return <RequestStateView loading={enrollments.isLoading} error={enrollments.error} onRetry={() => void enrollments.refetch()}
     empty={!courses.length} emptyState={<EmptyState title="先加入课程，再使用学习助手" />}>
-    <label className="form-label">助手课程<select className="field" value={selectedCourse?.course_id ?? ""}
+    {!selectedCourse && <label className="form-label">助手课程<select className="field" value=""
       onChange={(event) => setCourseId(event.target.value)}>
       <option value="">请选择课程</option>
       {courses.map((course) => <option key={course.course_id} value={course.course_id}>
         {course.course_title || course.course_code || course.course_id}
       </option>)}
-    </select></label>
-    {selectedCourse ? <AgentConversation key={selectedCourse.course_id} courseId={selectedCourse.course_id} />
+    </select></label>}
+    {selectedCourse ? <><div className="agent-scope"><strong>{selectedCourse.course_title || selectedCourse.course_code}</strong>
+      <button className="btn sm" type="button" onClick={() => setCourseId("")}>切换课程</button></div>
+      <AgentConversation key={selectedCourse.course_id} courseId={selectedCourse.course_id} /></>
       : <p className="subtle">选择课程后，开始课程问答。</p>}
   </RequestStateView>;
 }
@@ -74,12 +74,11 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   const toast = useToast();
   const activeKey = keys.activeAgentSession(courseId, taskId);
   const [sessionId, setSessionId] = useState(() => client.getQueryData<string>(activeKey) ?? "");
-  const [mode, setMode] = useState<AgentMode | "">("");
   const [body, setBody] = useState("");
   const [feedbackSent, setFeedbackSent] = useState<Record<string, boolean>>({});
   const profile = useQuery({ queryKey: keys.agentProfile(courseId), queryFn: () => agentApi.courseProfile(courseId) });
   const modes = profile.data?.capabilities.modes ?? [];
-  const selectedMode = modes.includes(mode as AgentMode) ? mode as AgentMode : modes[0];
+  const selectedMode: AgentMode | undefined = modes.includes("KNOWLEDGE_QA") ? "KNOWLEDGE_QA" : modes[0];
   const session = useQuery({ queryKey: keys.agentSession(sessionId), queryFn: () => agentApi.session(sessionId), enabled: Boolean(sessionId) });
   const messages = useQuery({ queryKey: keys.agentMessages(sessionId), queryFn: () => agentApi.messages(sessionId), enabled: Boolean(sessionId),
     refetchInterval: (query) => {
@@ -87,24 +86,24 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
       return agentReplyPending(rows) || rows.some((message) => message.tool_calls.some((tool) => ["QUEUED", "RUNNING"].includes(tool.state?.status ?? ""))) ? 2000 : false;
     },
   });
-  const create = useMutation({
-    mutationFn: () => {
-      if (!selectedMode) throw new Error("当前课程未开放辅助模式");
-      return taskId ? agentApi.createTaskSession(taskId, selectedMode) : agentApi.createCourseSession(courseId, selectedMode);
-    },
-    onSuccess: (data: AgentSession) => {
-      client.setQueryData(keys.agentSession(data.public_id), data); client.setQueryData(activeKey, data.public_id);
-      setSessionId(data.public_id); setBody("");
-    }, onError: (error) => toast.notify(error.message, "error"),
-  });
   const send = useMutation({
-    mutationFn: () => agentApi.sendMessage(sessionId, body.trim()),
-    onSuccess: (message) => {
-      client.setQueryData(keys.agentMessages(sessionId), (previous: Awaited<ReturnType<typeof agentApi.messages>> | undefined) => {
+    mutationFn: async () => {
+      let id = sessionId;
+      if (!id) {
+        if (!selectedMode) throw new Error("当前课程尚未开放助手");
+        const data = await (taskId ? agentApi.createTaskSession(taskId, selectedMode) : agentApi.createCourseSession(courseId, selectedMode));
+        id = data.public_id;
+        client.setQueryData(keys.agentSession(id), data); client.setQueryData(activeKey, id);
+        setSessionId(id);
+      }
+      return { message: await agentApi.sendMessage(id, body.trim()), id };
+    },
+    onSuccess: ({ message, id }) => {
+      client.setQueryData(keys.agentMessages(id), (previous: Awaited<ReturnType<typeof agentApi.messages>> | undefined) => {
         const rows = [...(previous?.rows ?? []).filter((item) => item.public_id !== message.public_id), message];
         return { rows, page: 1, pageSize: rows.length, total: rows.length };
       });
-      setBody(""); void messages.refetch();
+      setBody(""); void client.invalidateQueries({ queryKey: keys.agentMessages(id) });
     }, onError: (error) => { toast.notify(error.message, "error"); void session.refetch(); },
   });
   const feedback = useMutation({ mutationFn: (input: { id: string; rating: AgentFeedback["rating"] }) => agentApi.feedback(input.id, { rating: input.rating }),
@@ -119,22 +118,44 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
     onSuccess: (grant) => { if (grant.download_path.startsWith("/files/") && !grant.download_path.includes("\\")) window.location.assign(grant.download_path); else toast.notify("下载地址无效", "error"); },
     onError: (error) => toast.notify(error.message, "error"),
   });
-  const rows = messages.data?.rows ?? [];
+  const rows = messages.data?.rows ?? noMessages;
   const waiting = agentReplyPending(rows);
+  const pendingId = waiting ? rows.findLast((message) => message.role === "USER")?.public_id : undefined;
+  const [streamed, setStreamed] = useState({ id: "", body: "" });
+  const log = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
+  useEffect(() => {
+    if (!sessionId || !pendingId || typeof EventSource === "undefined") return;
+    const source = new EventSource(`/api/v2/agent-sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(pendingId)}/stream`);
+    source.addEventListener("snapshot", (event) => {
+      try {
+        const value = JSON.parse((event as MessageEvent).data) as { body: unknown };
+        if (typeof value.body === "string") setStreamed({ id: pendingId, body: value.body });
+      } catch { /* The persisted message remains available through polling. */ }
+    });
+    source.addEventListener("done", () => { source.close(); void client.invalidateQueries({ queryKey: keys.agentMessages(sessionId) }); });
+    source.onerror = () => { source.close(); };
+    return () => source.close();
+  }, [sessionId, pendingId, client]);
+  const liveBody = pendingId === streamed.id ? streamed.body : "";
+  useEffect(() => {
+    if (log.current && followLatest.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [rows, liveBody]);
   return <RequestStateView loading={profile.isLoading} error={profile.error} onRetry={() => void profile.refetch()} empty={!modes.length} emptyState={<EmptyState title="当前课程尚未开放助手" />}>
-    <label className="form-label">辅助模式<select className="field" value={selectedMode ?? ""} disabled={create.isPending || send.isPending || waiting}
-      onChange={(event) => setMode(event.target.value as AgentMode)}>{modes.map((value) => <option key={value} value={value}>{modeLabels[value]}</option>)}</select></label>
-    <Button disabled={create.isPending || send.isPending || waiting || !selectedMode} onClick={() => create.mutate()}>{create.isPending ? "创建中…" : sessionId ? "开始新对话" : "开始对话"}</Button>
+    <div className="agent-conversation">
     {sessionId && <>
       <RequestStateView loading={session.isLoading} error={session.error} empty={false} onRetry={() => void session.refetch()}>
-        {session.data && <p className="subtle">当前对话 · {modeLabels[session.data.mode]}{session.data.status !== "ACTIVE" ? " · 已暂停，请开始新对话" : ""}</p>}
+        {session.data && session.data.status !== "ACTIVE" && <p role="status">当前对话已暂停，请稍后重试或联系教师。</p>}
       </RequestStateView>
       <RequestStateView loading={messages.isLoading} error={messages.error} onRetry={() => void messages.refetch()} empty={!rows.length} emptyState={<p className="subtle">输入你的课程或实验问题。</p>}>
-        <div aria-label="助手对话" style={{ maxHeight: 480, overflowY: "auto" }}>{rows.map((message) => <article className="section" key={message.public_id}>
-          <strong>{message.role === "USER" ? "我" : "助手"}</strong><p style={{ whiteSpace: "pre-wrap" }}>{message.body}</p>
+        <div ref={log} className="agent-messages" role="log" aria-label="助手对话" onScroll={() => {
+          const el = log.current; if (el) followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}>{rows.filter((message) => ["USER", "ASSISTANT"].includes(message.role)).map((message) => <article className={`agent-message ${message.role === "USER" ? "agent-message-user" : "agent-message-assistant"}`} key={message.public_id}>
+          <span className="agent-message-role">{message.role === "USER" ? "我" : "助手"}</span>
+          {message.role === "USER" ? <p className="agent-user-text">{message.body}</p> : <Markdown source={assistantText(message.body)} />}
           {message.status === "FAILED" && <p role="alert">回复生成失败，可重新提问。</p>}
-          {message.citations.map((citation) => <div className="item" key={citation.public_id}><div><strong>{citation.title}</strong><p>{citation.accessible ? citation.snippet : "引用内容暂不可访问"}</p></div>
-            {citation.accessible && citation.asset_id && <Button size="sm" disabled={download.isPending} onClick={() => download.mutate(citation.asset_id!)}>下载引用</Button>}</div>)}
+          {message.citations.length > 0 && <details className="agent-citations"><summary>课程资料来源（{message.citations.length}）</summary>{message.citations.map((citation) => <div className="item" key={citation.public_id}><div><strong>{citation.title}</strong><p>{citation.accessible ? citation.snippet : "引用内容暂不可访问"}</p></div>
+            {citation.accessible && citation.asset_id && <Button size="sm" disabled={download.isPending} onClick={() => download.mutate(citation.asset_id!)}>下载引用</Button>}</div>)}</details>}
           {message.tool_calls.map((tool) => <div className="section" key={tool.public_id}>
             <strong>{tool.tool_name}</strong><span> · {toolStates[tool.state?.status ?? ""] ?? tool.state?.status}</span>
             {tool.state?.status === "PENDING_APPROVAL" && <div className="page-actions"><span>该操作需要你确认（{tool.risk}）</span>
@@ -146,14 +167,22 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
             <Button size="sm" disabled={feedback.isPending || feedbackSent[message.public_id]} onClick={() => feedback.mutate({ id: message.public_id, rating: "USEFUL" })}>有帮助</Button>
             <Button size="sm" disabled={feedback.isPending || feedbackSent[message.public_id]} onClick={() => feedback.mutate({ id: message.public_id, rating: "NOT_USEFUL" })}>没有帮助</Button>
           </div>}
-        </article>)}</div>
+        </article>)}{waiting && <article className="agent-message agent-message-assistant agent-streaming" aria-label="助手正在回复">
+          <span className="agent-message-role">助手</span><Markdown source={assistantText(liveBody)} />
+          {!liveBody && <span className="subtle">正在思考…</span>}
+        </article>}</div>
       </RequestStateView>
-      {waiting && <p role="status">助手正在回复，完成后会自动更新。</p>}
-      <form onSubmit={(event) => { event.preventDefault(); if (body.trim() && !waiting && !send.isPending && session.data?.status === "ACTIVE") send.mutate(); }}>
+    </>}
+      <form className="agent-composer" onSubmit={(event) => { event.preventDefault(); if (body.trim() && !waiting && !send.isPending && (!sessionId || session.data?.status === "ACTIVE")) send.mutate(); }}>
         <label className="form-label" htmlFor={`agent-body-${taskId ?? courseId}`}>向助手提问</label>
         <textarea className="field" id={`agent-body-${taskId ?? courseId}`} rows={3} value={body} disabled={send.isPending} onChange={(event) => setBody(event.target.value)} />
-        <Button type="submit" variant="primary" disabled={!body.trim() || send.isPending || waiting || messages.isError || session.data?.status !== "ACTIVE"}>{send.isPending ? "发送中…" : "发送"}</Button>
+        <Button type="submit" variant="primary" disabled={!body.trim() || send.isPending || waiting || messages.isError || Boolean(sessionId && session.data?.status !== "ACTIVE")}>{send.isPending ? "发送中…" : "发送"}</Button>
       </form>
-    </>}
+    </div>
   </RequestStateView>;
+}
+
+function assistantText(value: string): string {
+  return value.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "")
+    .replace(/^(?:#{1,6}\s*|\*\*)?(?:导读|阅读导引|内容导读)(?:\*\*)?[^\n]*\n?[\s\S]*?(?=\n\n|\n#{1,6}\s|$)/gm, "").trim();
 }

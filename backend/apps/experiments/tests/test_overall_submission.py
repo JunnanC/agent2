@@ -95,6 +95,8 @@ class TestOverallSubmission(TestCase):
         assert edit.status_code == 409, edit.content
         task.refresh_from_db()
         assert task.status == "COMPLETED"
+        listing = self.student_client.get(self.path, **self.student_headers).json()["data"]
+        assert listing["submitted_at"]
 
     def test_report_is_private_until_overall_submission_including_file_grants(self):
         _, task, question = self.prepare()
@@ -167,6 +169,73 @@ class TestOverallSubmission(TestCase):
         assert data["sources"][0]["files"] == draft["files"]
         assert data["sections"][0]["questions"][0]["passed"] is False
         assert CodeDraft.objects.get(task=task).files == draft["files"]
+        assert data["parts"][0]["status"] == "SUBMITTED"
+        from apps.experiments.assessment_parts import grant_redo, part_scores
+
+        ended = timezone.now() - timedelta(minutes=1)
+        TaskPublication.objects.filter(pk=task.publication_id).update(window_end=ended)
+        task.refresh_from_db()
+        grant_redo(task=task, actor=self.owner, part="PROGRAMMING",
+                   redo_until=timezone.now() + timedelta(days=1), reason="补做未通过题目")
+        task.refresh_from_db()
+        assert next(part for part in part_scores(task) if part["kind"] == "PROGRAMMING")[
+            "status"
+        ] == "RETURNED"
+
+    def test_graded_report_can_be_ai_reviewed_and_manually_scored_grade_released_early(self):
+        from apps.agents.lab_agent import WordReview
+        from apps.experiments.grade_release import release_grades, release_status
+        from apps.reports.assessment_review import request_reviews, review_word_report
+
+        publication, task, question = self.prepare()
+        asset = ObjectAsset.objects.create(
+            bucket="test", object_key="graded-report", owner_type="ASSESSMENT_REPORT",
+            owner_ref=task.public_id, purpose="ASSESSMENT_REPORT", digest_sha256="b" * 64,
+            size_bytes=100, status="ACTIVE", scan_status="CLEAN",
+        )
+        report = ReportSubmission.objects.create(
+            task=task, asset=asset, submitted_at=timezone.now(), status="GRADED",
+            score="12.00", feedback="人工评语", graded_by=self.owner,
+        )
+        draft = self.student_client.get(
+            self.path + f"/questions/{question.public_id}/draft", **self.student_headers,
+        ).json()["data"]
+        assert self.post("/assessment/submit", {
+            "choices": {question.public_id: draft["row_version"]}, "programs": {},
+            "report_version": report.row_version, "confirm_incomplete": True,
+        }, "graded-report-hand-in").status_code == 200
+        with patch(
+            "apps.reports.assessment_review._queue",
+        ) as queue, self.captureOnCommitCallbacks(execute=True):
+            result = request_reviews(publication)
+        assert result["queued"] == 1 and queue.called
+        report.refresh_from_db()
+        with patch("apps.reports.assessment_review.asset_bytes", return_value=word_file()), patch(
+            "apps.reports.assessment_review.structured_lab_response",
+            return_value=WordReview(score="50", feedback="AI 建议", comments=[]),
+        ):
+            review_word_report(report.pk, report.asset_id, report.row_version)
+        report.refresh_from_db()
+        assert report.review_status == "READY" and report.status == "GRADED"
+        assert str(report.score) == "12.00" and report.feedback == "人工评语"
+        assert publication.window_end > timezone.now()
+        assert release_status(publication)["submission_closed"]
+        released = release_grades(publication, actor=self.owner)
+        assert released["grades_published_at"]
+        report.refresh_from_db()
+        assert str(report.score) == "12.00" and report.feedback == "人工评语"
+
+    def test_hidden_case_details_are_in_the_frozen_teacher_answer_only(self):
+        from apps.experiments.assessment_review_views import teacher_case_results
+
+        _, task, question = self.prepare(program=True)
+        rows = [{"number": 2, "passed": False, "actual_output": "wrong"}]
+        enriched = teacher_case_results(question, rows)
+        assert enriched[0]["input"] == "private fixture"
+        assert enriched[0]["expected_output"] == "private fixture"
+        assert enriched[0]["hidden"] and enriched[0]["actual_output"] == "wrong"
+        paper = self.student_client.get(self.path + "/assessment", **self.student_headers)
+        assert b"private fixture" not in paper.content
 
     def test_published_hidden_cases_are_teacher_only(self):
         publication, _, _ = self.prepare(program=True)
@@ -294,4 +363,5 @@ class TestOverallSubmission(TestCase):
         data = response.json()["data"]
         assert data["sources"][0]["files"] == files
         expected = results if not edit_code and run_language == "python" else []
-        assert data["sections"][0]["questions"][0]["case_results"] == expected
+        actual = data["sections"][0]["questions"][0]["case_results"]
+        assert [{key: row[key] for key in results[0]} for row in actual] == expected

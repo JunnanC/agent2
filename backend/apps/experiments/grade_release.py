@@ -57,9 +57,15 @@ def release_status(publication: TaskPublication) -> dict[str, Any]:
     effective = tasks.filter(
         assessmentsession__submitted_at__isnull=True,
     ).aggregate(latest=Max("effective_deadline"))["latest"]
+    deadline = max(publication.window_end, effective or publication.window_end)
+    unsubmitted = tasks.filter(enrollment__status="ACTIVE").exclude(
+        status__in=["WITHDRAWN", "CANCELLED", "FAILED", "ARCHIVING"],
+    ).filter(assessmentsession__submitted_at__isnull=True).count()
     return {
         "publication_id": publication.public_id,
-        "deadline": max(publication.window_end, effective or publication.window_end),
+        "deadline": deadline,
+        "unsubmitted_tasks": unsubmitted,
+        "submission_closed": timezone.now() >= deadline or bool(tasks.exists() and not unsubmitted),
         "grades_published_at": publication.grades_published_at,
         "pending_reports": ReportSubmission.objects.filter(
             task__in=tasks,
@@ -93,7 +99,7 @@ def release_grades(
     if publication.status not in {"PUBLISHED", "CLOSED"}:
         raise StateConflict(detail={"publication": "deadline_not_reached_or_unpublished"})
     status = release_status(publication)
-    if now < status["deadline"]:
+    if not status["submission_closed"]:
         raise StateConflict(detail={"publication": "deadline_not_reached_or_unpublished"})
     blockers = {name: status[name] for name in ("pending_reports", "pending_runs", "open_redos")}
     if any(blockers.values()):

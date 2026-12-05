@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 from django.db.models import Count, Q, Sum
-from django.http import HttpRequest
+from django.http import HttpRequest, StreamingHttpResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -308,6 +308,31 @@ class UserAgentMessagesView(AgentAPIView):
             )
 
         return _idempotent(request, payload=serializer.validated_data, operation=operation)
+
+
+class UserAgentMessageStreamView(AgentAPIView):
+    permission_classes = [IsUserPortal]
+
+    @extend_schema(exclude=True)
+    def get(
+        self, request: HttpRequest, session_id: str, message_id: str,
+    ) -> StreamingHttpResponse:
+        from apps.core.errors import ResourceNotFound
+
+        from .models import AgentMessage
+        from .streaming import message_events
+
+        session = session_for_user(actor=request.user, session_id=session_id)
+        if not AgentMessage.objects.filter(
+            session=session, public_id=message_id, role="USER",
+        ).exists():
+            raise ResourceNotFound()
+        response = StreamingHttpResponse(message_events(
+            actor=request.user, session_id=session_id, message_id=message_id,
+        ), content_type="text/event-stream")
+        response["Cache-Control"] = "private, no-store"
+        response["X-Accel-Buffering"] = "no"
+        return response
 
 
 class UserAgentToolDecisionView(AgentAPIView):

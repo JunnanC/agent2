@@ -149,9 +149,11 @@ def part_scores(task: ExperimentTask, *, student: bool = False) -> list[dict[str
         add("CHOICE", status, score)
     if programs:
         passed = ProgrammingSubmission.objects.filter(task=task).count()
+        session = session_for(task)
+        handed_in = bool(task.publication.direct_assessment and session and session.submitted_at)
         status = (
             "SUBMITTED"
-            if passed == programs
+            if passed == programs or handed_in and "PROGRAMMING" not in redos
             else "RETURNED"
             if "PROGRAMMING" in redos
             else ("IN_PROGRESS" if passed else "NOT_SUBMITTED")
@@ -191,7 +193,7 @@ def sync_workspace_progress(task: ExperimentTask) -> None:
         session = session_for(task)
         complete = bool(session and session.submitted_at)
     progress = 100 if complete else 0
-    if progress_part["kind"] == "PROGRAMMING":
+    if progress_part["kind"] == "PROGRAMMING" and not complete:
         progress = round(
             percentage(
                 progress_part["passed_questions"],
@@ -243,7 +245,7 @@ def grant_redo(
     state = next((row for row in part_scores(task) if row["kind"] == part), None)
     if state is None:
         raise ResourceNotFound()
-    if part == "PROGRAMMING" and state["status"] == "SUBMITTED":
+    if part == "PROGRAMMING" and state["passed_questions"] == state["total_questions"]:
         raise StateConflict(detail={"programming": "all_questions_already_submitted"})
     fields = {"redo_until": redo_until, "granted_by": actor, "reason": reason}
     grant = PartRedo.objects.filter(task=task, part=part).first()

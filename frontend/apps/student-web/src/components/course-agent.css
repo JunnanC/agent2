@@ -1,0 +1,25 @@
+.course-agent-floating > div { width: min(560px, calc(100vw - 32px)); overflow: visible; }
+.course-agent-floating > div > .panel { display: flex; flex-direction: column; max-height: calc(100dvh - 150px); overflow: hidden; }
+.course-agent-floating .panel-title, .agent-scope { flex-shrink: 0; }
+.agent-scope { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.agent-scope strong { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.agent-conversation { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
+.agent-messages { display: flex; flex: 1; flex-direction: column; gap: 20px; min-height: 70px; max-height: min(480px, 48dvh); overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 12px; }
+.agent-message { min-width: 0; max-width: 92%; font-size: 14px; overflow-wrap: anywhere; }
+.agent-message-user { align-self: flex-end; max-width: 85%; padding: 10px 14px; background: var(--surface-soft, #f1eeea); border-radius: 14px 14px 3px 14px; }
+.agent-message-assistant { align-self: flex-start; width: 100%; }
+.agent-message-role { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.agent-user-text { white-space: pre-wrap; margin: 0; }
+.agent-message .markdown-body { font-size: 14px; line-height: 1.7; }
+.agent-message .markdown-body > :first-child { margin-top: 0; }
+.agent-message .markdown-body > :last-child { margin-bottom: 0; }
+.agent-message pre { max-width: 100%; overflow-x: auto; white-space: pre; }
+.agent-message .page-actions { margin-top: 8px; }
+.agent-message .page-actions .btn { min-height: 28px; font-size: 12px; }
+.agent-composer { display: grid; flex-shrink: 0; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line, #ddd); }
+.agent-composer .field { width: 100%; resize: vertical; max-height: 160px; }
+.agent-composer > .btn { justify-self: end; }
+@media(max-width: 600px) {
+  .course-agent-floating { right: 12px; bottom: 12px; }
+  .agent-message { max-width: 96%; }
+}

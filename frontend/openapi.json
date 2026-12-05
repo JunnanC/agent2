@@ -23529,6 +23529,11 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "submitted_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
                     "progress": {
                         "type": "integer"
                     },
@@ -23594,6 +23599,7 @@
                     "runtime_type",
                     "status",
                     "student_id",
+                    "submitted_at",
                     "template_name",
                     "template_spec_digest",
                     "template_version_id",

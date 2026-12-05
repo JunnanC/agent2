@@ -80,7 +80,7 @@ export function studentTaskAccess(task: Task, now = Date.now()) {
     || (task.window_start && now < Date.parse(task.window_start))) {
     return { href: detail, label: "查看详情", taking: false };
   }
-  if (closed) return { href: detail, label: "查看答卷", taking: false };
+  if (closed || task.submitted_at) return { href: detail, label: "查看答卷", taking: false };
   if (task.blockers?.length) return { href: detail, label: "查看详情", taking: false };
   return {
     href: `${detail}/assessment`, taking: !complete,
@@ -93,6 +93,7 @@ export function studentTaskHref(task: Task, now = Date.now()): string {
 }
 
 export function studentTaskStatus(task: Task): string {
+  if (task.submitted_at) return "已提交";
   const deadline = task.effective_deadline || task.window_end;
   if (deadline && Date.parse(deadline) <= Date.now()
     && ["ASSIGNED", "PROVISIONING", "READY", "IN_PROGRESS", "REPORT_DRAFT", "EXPIRED"].includes(task.status)) {

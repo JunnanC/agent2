@@ -319,6 +319,7 @@ export interface Task {
   runtime_type?: string;
   report_required?: boolean;
   status: TaskStatus;
+  submitted_at?: Iso8601 | null;
   terminal_target?: string | null;
   progress: number;
   window_start?: Iso8601 | null;

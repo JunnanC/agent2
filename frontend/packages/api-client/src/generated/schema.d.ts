@@ -6578,6 +6578,8 @@ export interface components {
             report_required: boolean;
             status: components["schemas"]["TaskDataStatusEnum"];
             terminal_target: string | null;
+            /** Format: date-time */
+            submitted_at: string | null;
             progress: number;
             /** Format: date-time */
             window_start: string;

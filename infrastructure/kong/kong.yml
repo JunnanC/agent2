@@ -89,7 +89,11 @@ services:
     routes:
       - name: student-events
         hosts: [student.localhost, student.example.edu]
-        paths: [/api/v2/events/stream]
+        paths:
+          - /api/v2/events/stream
+          - '~^/api/v2/agent-sessions/[^/]+/messages/[^/]+/stream$'
+        response_buffering: false
+        request_buffering: false
         strip_path: false
         preserve_host: true
         plugins:

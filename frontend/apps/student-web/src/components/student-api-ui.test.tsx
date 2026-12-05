@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentApi, meApi, studentApi } from "@edu/api-client";
@@ -28,7 +28,7 @@ function show(content: ReactNode) {
   return client;
 }
 beforeEach(() => vi.resetAllMocks());
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); });
+afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.unstubAllGlobals(); });
 
 describe("学生课程接口入口", () => {
   it("显示退出阻塞原因并禁止提交", async () => {
@@ -93,6 +93,7 @@ describe("课程与实验助手", () => {
     vi.mocked(agentApi.createTaskSession).mockResolvedValue({ ...session, task_id: "task-1" });
     vi.mocked(agentApi.session).mockResolvedValue(session);
     vi.mocked(agentApi.messages).mockResolvedValue(list([]));
+    vi.mocked(agentApi.sendMessage).mockResolvedValue(message("user-1", "USER", "问题"));
   });
 
   it("首页助手仅允许选择已加入课程，切换课程后重新建立对应范围的对话", async () => {
@@ -107,11 +108,16 @@ describe("课程与实验助手", () => {
     expect(screen.queryByRole("option", { name: "待审核课程" })).not.toBeInTheDocument();
     expect(agentApi.courseProfile).not.toHaveBeenCalled();
     fireEvent.change(picker, { target: { value: "course-1" } });
-    fireEvent.click(await screen.findByRole("button", { name: "开始对话" }));
-    await screen.findByLabelText("向助手提问");
-    fireEvent.change(picker, { target: { value: "course-2" } });
-    expect(screen.queryByLabelText("向助手提问")).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "开始对话" }));
+    const input = await screen.findByLabelText("向助手提问");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText("辅助模式")).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "问题" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    await waitFor(() => expect(agentApi.createCourseSession).toHaveBeenCalledWith("course-1", "KNOWLEDGE_QA"));
+    fireEvent.click(screen.getByRole("button", { name: "切换课程" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "助手课程" }), { target: { value: "course-2" } });
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "问题" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
     await waitFor(() => expect(agentApi.createCourseSession).toHaveBeenLastCalledWith("course-2", "KNOWLEDGE_QA"));
     expect(agentApi.createCourseSession).toHaveBeenNthCalledWith(1, "course-1", "KNOWLEDGE_QA");
     expect(agentApi.courseProfile).toHaveBeenLastCalledWith("course-2");
@@ -133,12 +139,11 @@ describe("课程与实验助手", () => {
     vi.mocked(agentApi.feedback).mockResolvedValue({ public_id: "feedback-1", status: "OPEN" });
     show(<CourseAgent courseId="course-1" />);
     fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
-    fireEvent.click(await screen.findByRole("button", { name: "开始对话" }));
     const input = await screen.findByLabelText("向助手提问");
     fireEvent.change(input, { target: { value: "什么是函数？" } });
     vi.mocked(agentApi.messages).mockResolvedValue(list([user]));
     fireEvent.click(screen.getByRole("button", { name: "发送" }));
-    expect(await screen.findByText("助手正在回复，完成后会自动更新。")).toBeInTheDocument();
+    expect(await screen.findByLabelText("助手正在回复")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "发送" })).toBeDisabled();
     vi.mocked(agentApi.messages).mockResolvedValue(list([user, reply]));
     expect(await screen.findByText(reply.body, {}, { timeout: 4000 })).toBeInTheDocument();
@@ -154,10 +159,38 @@ describe("课程与实验助手", () => {
     vi.mocked(agentApi.decideToolCall).mockResolvedValue({ public_id: "state-1", status: "REJECTED", row_version: 8 });
     show(<CourseAgent courseId="course-1" taskId="task-1" />);
     fireEvent.click(screen.getByRole("button", { name: "实验助手" }));
-    fireEvent.click(await screen.findByRole("button", { name: "开始对话" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "检查代码" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
     fireEvent.click(await screen.findByRole("button", { name: "拒绝执行" }));
     await waitFor(() => expect(agentApi.decideToolCall).toHaveBeenCalledWith("tool-1", { decision: "REJECTED" }, 7));
     expect(agentApi.createTaskSession).toHaveBeenCalledWith("task-1", "KNOWLEDGE_QA");
     expect(agentApi.createCourseSession).not.toHaveBeenCalled();
+  });
+
+  it("完成消息前显示真实流式快照，过滤导读并渲染粗体，关闭时清理连接", async () => {
+    const listeners: Record<string, (event: MessageEvent) => void> = {};
+    const close = vi.fn();
+    const urls: string[] = [];
+    vi.stubGlobal("EventSource", class {
+      constructor(url: string) { urls.push(url); }
+      addEventListener(type: string, handler: (event: MessageEvent) => void) { listeners[type] = handler; }
+      close = close;
+    });
+    const user = message("user-stream", "USER", "解释栈");
+    vi.mocked(agentApi.sendMessage).mockResolvedValue(user);
+    vi.mocked(agentApi.messages).mockResolvedValue(list([user]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: user.body } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    await waitFor(() => expect(urls[0]).toContain("/session-1/messages/user-stream/stream"));
+    act(() => listeners.snapshot!(new MessageEvent("snapshot", { data: JSON.stringify({ body: "## 导读\n下面解释栈\n\n**栈**是后进先出的结构。" }) })));
+    expect(await screen.findByText("栈")).toHaveProperty("tagName", "STRONG");
+    expect(screen.queryByText("下面解释栈")).not.toBeInTheDocument();
+    expect(screen.getByText(user.body).closest("article")).toHaveClass("agent-message-user");
+    expect(screen.getByText("栈").closest("article")).toHaveClass("agent-message-assistant");
+    expect(screen.getByRole("button", { name: "发送" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "关闭助手" }));
+    expect(close).toHaveBeenCalled();
   });
 });

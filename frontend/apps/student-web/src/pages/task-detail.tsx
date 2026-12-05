@@ -47,7 +47,7 @@ export function TaskDetail() {
       {!review && action.href.endsWith("/assessment") && <Link className="btn primary" to={action.href}>{action.label}</Link>}
     </>} />
     <Panel>
-      <StatusBadge tone={taskStatusTone(current.status)}>{review ? "已截止" : studentTaskStatus(current)}</StatusBadge>
+      <StatusBadge tone={taskStatusTone(current.status)}>{current.submitted_at ? "已提交" : review ? "已截止" : studentTaskStatus(current)}</StatusBadge>
       <p>开放 {formatDateTime(current.window_start)} · 截止 {formatDateTime(current.effective_deadline)}</p>
       {!review && assessment.isFetching && action.label === "查看答卷" && <p role="status">正在载入答卷…</p>}
       {!review && assessment.isError && action.label === "查看答卷" && <ErrorState error={assessment.error}

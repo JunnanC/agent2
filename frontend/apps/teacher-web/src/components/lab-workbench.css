@@ -68,6 +68,7 @@
   .publication-title { grid-column: 1 / -1; }
   .publication-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
-.publication-actions .publication-file { flex-basis: 100%; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.publication-title .publication-file { margin-top: 5px; overflow-wrap: anywhere; }
+#experiment-grade-release { scroll-margin-top: 80px; }
 .lab-environment-test { display: contents; }
 .lab-environment-test > p { flex-basis: 100%; margin: 0; white-space: normal; text-align: left; }

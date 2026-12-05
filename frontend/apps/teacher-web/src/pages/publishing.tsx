@@ -155,6 +155,7 @@ function PublicationList({ courseId }: { courseId: string }) {
                         ?? (chapters.isPending ? "所属章节读取中" : chapters.isError ? "所属章节读取失败" : "原所属章节已不可用")
                       : "未分配章节"}</small>
                     {row.template_name && <small>{row.template_name}{row.version_no ? ` · v${row.version_no}` : ""}</small>}
+                    {row.report_template && <small className="publication-file" title={row.report_template.file_name}>报告模板：{row.report_template.file_name}</small>}
                   </div>
                   <div className="publication-window" aria-label="时间窗口">
                     {row.window_start ? <>
@@ -191,7 +192,6 @@ function PublicationList({ courseId }: { courseId: string }) {
                           if (file) templateUpload.mutate({ publication: row, file });
                         }} />
                     </label>}
-                    {row.report_template && <span className="subtle publication-file" title={row.report_template.file_name}>{row.report_template.file_name}</span>}
                     {!direct && row.status === "DRAFT" ? (
                       <button type="button" className="btn sm" disabled={runPrecheck.isPending}
                         onClick={() => row.template_version_id && runPrecheck.mutate(row.template_version_id)}>

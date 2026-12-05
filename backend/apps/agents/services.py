@@ -755,6 +755,8 @@ def enqueue_agent_message(
     body = body.strip()
     if not body:
         raise StateConflict(detail={"body": "required"})
+    if session.messages.filter(role="USER", replies__isnull=True).exists():
+        raise StateConflict(detail={"message": "reply_pending"})
     budget = session.budget_snapshot or {}
     minute_start = timezone.now() - timedelta(minutes=1)
     requests_per_minute = int(budget.get("requests_per_minute", 30))
@@ -849,12 +851,31 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     authorized = _authorized_candidates(session=session, candidates=candidates)
     safe_candidates = [candidate for candidate, _version in authorized]
     gateway = ApprovedModelGateway()
+    from .streaming import write_snapshot
+
+    streamed = ""
+    last_snapshot = 0.0
+
+    def on_delta(delta: str) -> None:
+        nonlocal streamed, last_snapshot
+        streamed += delta
+        if time.monotonic() - last_snapshot >= 0.1:
+            write_snapshot(user_message.public_id, streamed)
+            last_snapshot = time.monotonic()
+
+    write_snapshot(user_message.public_id, "")
+    history = list(session.messages.filter(
+        pk__lt=user_message.pk, role__in=["USER", "ASSISTANT"], status="COMPLETE",
+    ).order_by("-pk")[:10])
     reply = gateway.complete(
         mode=session.mode,
         prompt=user_message.body,
         context=safe_candidates,
         model_route=session.model_route,
         token_budget=int(session.budget_snapshot.get("max_tokens", 2048)),
+        on_delta=on_delta,
+        history=[{"role": item.role.lower(), "content": item.body[:4000]}
+                 for item in reversed(history)],
     )
     assistant = AgentMessage.objects.create(
         session=session,

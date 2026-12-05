@@ -492,6 +492,8 @@ interface SavedLabDesign {
 }
 
 export interface GradeRelease {
+  unsubmitted_tasks?: number;
+  submission_closed?: boolean;
   grades_published_at: string | null;
   deadline: string;
   pending_reports: number;

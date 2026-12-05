@@ -50,7 +50,7 @@ export function ReleasedGradeBoard({ courseId }: { courseId: string }) {
       </label>)}
     </fieldset>}
     <RequestStateView loading={report.isLoading} error={report.error} onRetry={() => void report.refetch()}
-      empty={!data?.experiments.length && !data?.awaiting_confirmation.length} emptyState={<div className="released-grade-empty"><EmptyState title="暂无已发布成绩" hint="完成实验评审并发布成绩后，可查看实验得分、学生总评和名次。" action={<Link className="btn" to={`/courses/${courseId}/publishing`}>查看实验列表</Link>} /></div>}>
+      empty={!data?.experiments.length && !data?.awaiting_confirmation.length} emptyState={<div className="released-grade-empty"><EmptyState title="暂无已发布成绩" hint="完成实验评审并发布成绩后，可查看实验得分、学生总评和名次。" action={<Link className="btn" to={`/courses/${courseId}`}>查看实验列表</Link>} /></div>}>
       {data && <>
         <div className="metrics">
           <div><span className="small">已发布实验</span><strong>{data.experiments.length}</strong></div>

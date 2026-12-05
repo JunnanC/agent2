@@ -13,8 +13,6 @@ import { Analytics } from "@/pages/analytics";
 import { Enrollments } from "@/pages/enrollments";
 import { Students } from "@/pages/students";
 import { Publishing } from "@/pages/publishing";
-import { Templates } from "@/pages/templates";
-import { Courses } from "@/pages/courses";
 import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { isReportPublication, reviewLink, schoolDateTime, useAgendaPublications, usePublicationReports } from "@/lib/teaching-agenda";
 
@@ -26,10 +24,8 @@ const courseActions = [
 const courseTools = [
   { label: "实验进度", icon: "chart", hint: "查看本班学生的完成情况", View: Students },
   { label: "实验发布", icon: "flask", hint: "安排实验、查看发布状态", View: Publishing },
-  { label: "实验模板", icon: "terminal", hint: "管理可复用的实验模板", View: Templates },
   { label: "课程公告", icon: "bell", hint: "向本班学生发送通知", View: CourseAnnouncements },
   { label: "章节资料", icon: "brand", hint: "编辑课程章节和学习材料", View: CourseMaterials },
-  { label: "管理教学班", icon: "users", hint: "查看我的课程与邀请码", View: Courses },
 ] as const;
 
 type CourseAction = typeof courseActions[number]["label"] | typeof courseTools[number]["label"];
@@ -43,8 +39,7 @@ export function CourseLayout({ children, home = "/" }: { children: ReactNode; ho
   const publications = useAgendaPublications(courseId);
   const base = `/courses/${courseId}`;
   const linkedAction = pathname === base + "/enrollments" ? (hash === "#course-invitation" ? "课程邀请码" : "学生名单") :
-    pathname === base + "/analytics" ? "成绩分析" :
-    pathname === base + "/templates" ? "实验模板" : null;
+    pathname === base + "/analytics" ? "成绩分析" : null;
   const action = selection?.location === key ? selection.action : linkedAction;
   const setAction = (action: CourseAction | null) => setSelection({ action, location: key });
   const tool = courseTools.find(entry => entry.label === action);
@@ -56,7 +51,7 @@ export function CourseLayout({ children, home = "/" }: { children: ReactNode; ho
     <header className="course-overview-heading">
       <Link className="back" to={home}><TeacherIcon name="left" />返回教师工作台</Link>
       <h1>{course.data?.title ?? "课程教学空间"}</h1>
-      {(course.data || publications.data) && <ul className="course-heading-meta" role="list" aria-label="课程概况">
+      {(course.data || publications.data) && <ul className="course-heading-meta" aria-label="课程概况">
         {course.data?.term_name && <li>{course.data.term_name === "Legacy Current Term" ? "当前学期" : course.data.term_name}</li>}
         {course.data && <li><strong>{course.data.active_enrollment_count}</strong> 名学生</li>}
         {publications.data && <li><strong>{publications.data.length}</strong> 个实验</li>}
@@ -103,6 +98,11 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
   const experiments = publications.data ?? [];
   const reports = usePublicationReports(courseId, experiments);
   const now = usePublicationClock(experiments);
+  const publishExperiment = useMutation({
+    mutationFn: (publication: typeof experiments[number]) => teachingApi.publishPublication(courseId, publication.public_id, publication.row_version),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: keys.publications(courseId) }); toast.notify("实验已发布"); },
+    onError: (error) => toast.notify(error.message, "error"),
+  });
   const publish = useMutation({
     mutationFn: () => teachingApi.publishCourse(courseId, String(course.data?.row_version ?? "")),
     onSuccess: () => { void client.invalidateQueries({ queryKey: keys.teachingCourses() }); toast.notify("课程已发布，学生可申请加入"); },
@@ -120,8 +120,11 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
       status: status.label, note: released ? "成绩已发布" : undefined,
       tone: status.tone === "blue" ? "info" : status.tone === "warn" || status.tone === "good" ? status.tone : undefined,
       submitted: isReportPublication(publication) && count != null ? `${count}${queue?.length === 500 ? "+" : ""} / ${publication.audience_count ?? "—"}` : "—",
-      href: published || released ? reviewLink(courseId, publication.public_id) : `/courses/${courseId}/publishing`,
-      action: released ? "查看结果" : "查看实验",
+      href: published || released ? reviewLink(courseId, publication.public_id) :
+        `/courses/${courseId}/experiments/${publication.public_id}/edit`,
+      action: released ? "查看结果" : published ? "查看实验" : "编辑草稿",
+      extraAction: publication.allowed_actions?.includes("publish") ? <button type="button" className="btn sm"
+        disabled={publishExperiment.isPending} onClick={() => publishExperiment.mutate(publication)}>发布</button> : undefined,
     };
   });
   return <>

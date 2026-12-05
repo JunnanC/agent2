@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.db.models import Max, Q
 from django.http import HttpRequest
 from drf_spectacular.utils import extend_schema
@@ -14,8 +16,26 @@ from apps.reviews.selectors import teaching_course
 from .assessment import choice_review_data, report_review_status, review_programming, section_result
 from .assessment_parts import part_scores, require_teaching_submission, session_for
 from .assessment_views import AssessmentResponseSerializer
-from .models import AssessmentSection, ExperimentTask, ProgrammingSubmission
+from .models import AssessmentSection, ExperimentTask, ProgrammingSubmission, PublicationTask
 from .views import IDEMPOTENCY_KEY, IF_MATCH, _body, _idempotent, _response
+
+
+def teacher_case_results(
+    question: PublicationTask, rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Enrich stored outcomes from the immutable publication, only on teaching APIs."""
+    samples = question.question_spec.get("samples", [])
+    cases = samples + question.marking_spec.get("hidden_cases", [])
+    result = []
+    for row in rows:
+        index = row["number"] - 1
+        case = cases[index] if 0 <= index < len(cases) else None
+        result.append({
+            **row,
+            **({"input": case["input"], "expected_output": case["output"],
+                "hidden": index >= len(samples)} if case else {}),
+        })
+    return result
 
 
 class AssessmentReviewWriteSerializer(serializers.Serializer):
@@ -163,7 +183,8 @@ class AssessmentTeachingView(APIView):
                     "description": question.description, "instructions": question.instructions,
                     "language": submission.code_snapshot.language,
                     "samples": question.question_spec.get("samples", [])[:2],
-                    "passed": True, "case_results": submission.case_results,
+                    "passed": True,
+                    "case_results": teacher_case_results(question, submission.case_results),
                 })
             session = session_for(task)
             for source in session.submission_snapshot.get("sources", []) if session else []:
@@ -184,7 +205,8 @@ class AssessmentTeachingView(APIView):
                     "description": question.description, "instructions": question.instructions,
                     "language": source["language"], "passed": False,
                     "samples": question.question_spec.get("samples", []),
-                    "case_results": latest.case_results if latest else [],
+                    "case_results": teacher_case_results(question, latest.case_results)
+                    if latest else [],
                 })
             section_rows.append({
                 **program_part, "questions": program_questions,

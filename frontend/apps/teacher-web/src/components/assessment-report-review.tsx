@@ -20,6 +20,7 @@ export function AssessmentReportReview({
   const rows = (reports.data ?? []).filter((row) =>
     `${row.student_name} ${row.title}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
   );
+  const selectedTask = rows.some((row) => row.task_id === taskId) ? taskId : rows[0]?.task_id ?? "";
   return <div className="assessment-review-workspace">
     <aside className="assessment-review-queue" aria-label="报告列表">
       <section className="assessment-review-queue-panel">
@@ -30,8 +31,8 @@ export function AssessmentReportReview({
         {reports.isError && <p role="alert">报告列表载入失败。 <button className="btn sm" onClick={() => void reports.refetch()}>重试</button></p>}
         {reports.isSuccess && !rows.length && <EmptyState title={search ? "没有匹配的报告" : "暂无已提交报告"} />}
         <div className="assessment-review-queue-list">
-          {rows.map((row) => <button className={`assessment-review-queue-row${taskId === row.task_id ? " active" : ""}`}
-            type="button" key={row.task_id} aria-pressed={taskId === row.task_id} onClick={() => setTaskId(row.task_id)}>
+          {rows.map((row) => <button className={`assessment-review-queue-row${selectedTask === row.task_id ? " active" : ""}`}
+            type="button" key={row.task_id} aria-pressed={selectedTask === row.task_id} onClick={() => setTaskId(row.task_id)}>
             <span className="assessment-review-queue-student">{row.student_name}</span>
             <strong>{row.title}</strong>
             <small>{partStatus[row.status]} · {formatDateTime(row.submitted_at)}
@@ -40,8 +41,8 @@ export function AssessmentReportReview({
         </div>
       </section>
     </aside>
-    {taskId
-      ? <ReportDetail key={taskId} courseId={courseId} taskId={taskId} direct={direct} />
+    {selectedTask
+      ? <ReportDetail key={selectedTask} courseId={courseId} taskId={selectedTask} direct={direct} />
       : <Panel><EmptyState title="选择一份实验报告" /></Panel>}
   </div>;
 }
@@ -81,7 +82,8 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
   const displayedFeedback = feedback ?? (data?.status === "GRADED" ? data.feedback : data?.ai_review?.feedback) ?? "";
   const displayedComments = comments ?? (data?.status === "GRADED" ? data.comments : data?.ai_review?.comments) ?? [];
   const eligible = (parts.data?.parts ?? []).filter((item) =>
-    item.kind !== "PROGRAMMING" || item.status !== "SUBMITTED",
+    item.kind !== "PROGRAMMING" || (item.total_questions != null
+      ? item.passed_questions !== item.total_questions : item.status !== "SUBMITTED"),
   );
 
   async function save(action: "grade" | "redo") {
@@ -154,6 +156,9 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
       </div>
       {data.feedback && <p>已保存评语 · {data.feedback}</p>}
       {direct && data.review_status && <p role="status">{reviewLabel[data.review_status]}</p>}
+      {direct && data.review_status === "FAILED" && <p>AI 批阅失败，可在上方重试批阅，也可直接人工评分后发布。</p>}
+      {direct && data.ai_review?.score != null && !data.released_at && <button className="btn" type="button"
+        onClick={() => { setScore(data.ai_review!.score ?? ""); setFeedback(data.ai_review!.feedback ?? ""); setComments(data.ai_review!.comments ?? []); }}>采用 AI 建议填入评分</button>}
       {data.released_at && <p>已发布 · {data.signer} · {formatDateTime(data.released_at)}</p>}
       {data.released_at && data.comments?.map((comment, index) => <p key={index}>第 {comment.paragraph} 段 · {comment.text}</p>)}
       {data.status !== "RETURNED" && !data.released_at && <form className="assessment-review-fields" onSubmit={(event) => { event.preventDefault(); void save("grade"); }}>
@@ -189,7 +194,9 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
               paragraph: paragraphs.data?.paragraphs?.[0]?.paragraph ?? 1, text: "",
             }])}>添加批注</button>
         </fieldset>}
-        <button className="btn primary" type="submit" disabled={busy}>保存评分</button>
+        <div className="page-actions"><button className="btn primary" type="submit" disabled={busy}>保存评分</button>
+          {direct && <a className="btn" href="#experiment-grade-release">发布实验成绩</a>}</div>
+        {direct && data.status === "GRADED" && <p role="status">评分已保存。请在上方“整次实验成绩”中发布，学生才能看到成绩与批阅结果。</p>}
       </form>}
     </section>}
     {parts.data?.redo_available && eligible.length > 0 && <form className="assessment-review-fields section"
