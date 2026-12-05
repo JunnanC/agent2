@@ -407,6 +407,19 @@ html:root {
 .admin-console .student-import-submit {
   margin-left: 0;
 }
+.admin-console .student-import-password {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-console .student-import-password label {
+  font-size: 14px;
+}
+.admin-console .student-import-password .field {
+  width: min(100%, 320px);
+  min-width: 0;
+}
 .admin-console .student-import-hint,
 .admin-console .student-import-error {
   margin: 0;
@@ -430,6 +443,8 @@ html:root {
 }
 .admin-console .student-import-result .table-wrap {
   margin-top: 4px;
+  max-height: 360px;
+  overflow: auto;
 }
 @media (max-width: 720px) {
   .admin-console .student-import > summary,

@@ -25161,11 +25161,18 @@
                         "type": "string",
                         "writeOnly": true,
                         "maxLength": 1048576
+                    },
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "writeOnly": true
+                    },
+                    "initial_password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 256
                     }
-                },
-                "required": [
-                    "csv"
-                ]
+                }
             },
             "StudentImportResponse": {
                 "type": "object",
@@ -25190,6 +25197,9 @@
                         "type": "integer"
                     },
                     "student_number": {
+                        "type": "string"
+                    },
+                    "display_name": {
                         "type": "string"
                     },
                     "status": {

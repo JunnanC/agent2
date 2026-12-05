@@ -1,4 +1,5 @@
 import { TeacherCourses } from "./TeacherCourses";
+import { StudentImport } from "./StudentImport";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -394,7 +395,7 @@ function PageContent({
       </div>
     );
   else if (current === "students") {
-    content = <List rows={people.students}
+    content = <><StudentImport onComplete={refresh} /><List rows={people.students}
       text={(u) => `${u.display_name} ${u.student_number ?? ""} ${u.username} ${u.email} ${u.public_id}`}
       states={accountStates} state={(u) => u.account_status}
       placeholder="搜索学生姓名、学号、用户名或邮箱" storageKey="admin-student-accounts"
@@ -402,12 +403,12 @@ function PageContent({
       render={(u) => <tr key={u.public_id}>
         <td data-label="学生"><div className="roster-identity"><strong>{u.display_name}</strong><span className="mono muted">{u.username}</span></div></td>
         <td data-label="学号" className="mono">{u.student_number || "—"}</td>
-        <td data-label="邮箱">{u.email}</td><td data-label="账号状态"><Status value={u.account_status} /></td>
+        <td data-label="邮箱">{u.email.endsWith("@students.invalid") ? "未绑定邮箱" : u.email}</td><td data-label="账号状态"><Status value={u.account_status} /></td>
         <td data-label="操作" className="actions">
           {action("详情", () => open({ kind: "person", account: u, teacher: false }))}
           {action(u.account_status === "ACTIVE" ? "禁用账号" : "恢复账号", () => open({ kind: "account", account: u }), u.account_status === "ACTIVE")}
         </td>
-      </tr>} />;
+      </tr>} /></>;
   } else if (current === "teachers") {
     const teacher = people.teachers.find((user) => user.public_id === teacherId);
     content = teacherId ? (teacher ? <TeacherCourses teacher={teacher} courses={allCourses} refresh={refresh}

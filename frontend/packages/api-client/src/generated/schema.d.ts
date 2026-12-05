@@ -6963,7 +6963,10 @@ export interface components {
             rows: components["schemas"]["StudentImportRow"][];
         };
         StudentImportInput: {
-            csv: string;
+            csv?: string;
+            /** Format: binary */
+            file?: string;
+            initial_password?: string;
         };
         StudentImportResponse: {
             data: components["schemas"]["StudentImportData"];
@@ -6974,6 +6977,7 @@ export interface components {
         StudentImportRow: {
             row_number: number;
             student_number: string;
+            display_name?: string;
             status: components["schemas"]["StudentImportRowStatusEnum"];
             user_id?: string;
             error?: string;

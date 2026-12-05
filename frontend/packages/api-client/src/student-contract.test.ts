@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Vitest must bypass a generated sibling index.js in this checkout; production imports use the package entrypoint.
 // @ts-expect-error Vitest resolves the TypeScript source directly.
-import { agentApi, meApi, oidcApi, studentApi, timetableApi } from "./index.ts";
+import { agentApi, meApi, oidcApi, platformApi, studentApi, timetableApi } from "./index.ts";
 
 const envelope = (data: unknown) => ({ data, meta: { trace_id: "trace-1" } });
 
@@ -55,6 +55,18 @@ describe("student API contracts", () => {
     expect((init.body as FormData).get("term_id")).toBe("term-1");
     expect(new Headers(init.headers).get("Content-Type")).toBeNull();
     expect(new Headers(init.headers).get("Idempotency-Key")).toBeTruthy();
+  });
+
+  it("uploads student files with the batch password and a stable idempotency key", async () => {
+    const file = new File(["学号,姓名\n001234,张三"], "students.csv");
+    await platformApi.importStudentFile(file, "Secret-2026!abc", "batch-once");
+    const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    expect(String(url)).toContain("/platform/student-imports");
+    expect(init?.body).toBeInstanceOf(FormData);
+    expect((init?.body as FormData).get("file")).toBe(file);
+    expect((init?.body as FormData).get("initial_password")).toBe("Secret-2026!abc");
+    expect(new Headers(init?.headers).get("Content-Type")).toBeNull();
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBe("batch-once");
   });
 
   it("supports OIDC start and callback wrappers", async () => {

@@ -579,9 +579,18 @@ export const teachingApi = {
 export interface StudentImportRow {
   row_number: number; student_number: string; status: "CREATED" | "FAILED";
   user_id?: string; error?: string;
+  display_name?: string;
 }
 
 export const platformApi = {
+  importStudentFile: (file: File, initialPassword: string, idempotencyKey: string) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("initial_password", initialPassword);
+    return request<{ rows: StudentImportRow[] }>("/platform/student-imports", {
+      method: "POST", body, idempotencyKey,
+    }).then((r) => r.data);
+  },
   importStudents: (csv: string, idempotencyKey: string) =>
     request<{ rows: StudentImportRow[] }>("/platform/student-imports", {
       method: "POST", body: { csv }, idempotencyKey,
