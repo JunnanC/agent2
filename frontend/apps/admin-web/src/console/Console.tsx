@@ -82,6 +82,12 @@ const accountStates: [string, string][] = [
   ["ACTIVE", "正常"],
   ["DISABLED", "已禁用"],
 ];
+const qualificationStates: [string, string][] = [
+  ["PENDING", "待审核"], ["ACTIVE", "已通过"], ["REJECTED", "已拒绝"],
+  ["SUSPENDED", "已暂停"], ["REVOKED", "已撤销"],
+];
+const qualificationLabel = (status?: string) =>
+  qualificationStates.find(([value]) => value === status)?.[1] ?? "未提供";
 function formatCores(millicores: number): string {
   return String(Number((millicores / 1000).toFixed(2)));
 }
@@ -92,6 +98,7 @@ function formatMemory(megabytes: number): string {
 }
 type Dialog =
   | { kind: "account"; account: Account }
+  | { kind: "teacher-review"; account: Account; qualification: Role; approve: boolean; key: string }
   | { kind: "person"; account: Account; teacher: boolean }
   | { kind: "image"; image: Image }
   | { kind: "image-form" }
@@ -233,6 +240,7 @@ function PageContent({
     [error, setError] = useState(""),
     [toast, setToast] = useState("");
   const [params, setParams] = useSearchParams();
+  const [teacherAccountFilter, setTeacherAccountFilter] = useState("");
   const resourceTab = params.get("tab") === "health" ? "health" : "usage";
   const teacherId = params.get("teacher") ?? params.get("person") ?? "";
   const [from, setFrom] = useState(""),
@@ -257,6 +265,8 @@ function PageContent({
     roles.data ?? [],
     admins.data ?? [],
   );
+  const qualificationByUser = new Map((roles.data ?? []).map((role) => [role.user_id, role]));
+  const pendingTeachers = (roles.data ?? []).filter((role) => role.status === "PENDING");
   const allCourses = courses.data ?? [],
     allImages = images.data ?? [];
   const allProfiles = useMemo(
@@ -277,6 +287,11 @@ function PageContent({
       detail?: string;
       action: () => void;
     }> = [];
+    const pending = (roles.data ?? []).filter((role) => role.status === "PENDING");
+    if (pending.length) items.push({
+      key: "teacher-review", kind: "教师审核", label: `${pending.length} 位教师待审核`,
+      detail: "审核通过后可登录教师门户", action: () => go("teachers", undefined, { qualification: "PENDING" }),
+    });
     for (const alert of overview.data?.alerts ?? []) {
       items.push({
         key: `alert-${alert.code}`,
@@ -310,7 +325,7 @@ function PageContent({
       });
     }
     return items;
-  }, [overview.data, allRuntimes, allAudits, users.data, go]);
+  }, [overview.data, allRuntimes, allAudits, users.data, roles.data, go]);
   const userName = (id: string) =>
     users.data?.find((u) => u.public_id === id)?.display_name ?? id;
   const open = (value: Dialog) => {
@@ -398,16 +413,31 @@ function PageContent({
     content = teacherId ? (teacher ? <TeacherCourses teacher={teacher} courses={allCourses} refresh={refresh}
       onAccount={(id) => { const account = users.data?.find((user) => user.public_id === id); if (account) open({ kind: "account", account }); }} />
       : <div className="empty">未找到此教师。<button className="link" onClick={() => setParams({})}>返回教师列表</button></div>)
-      : <List rows={people.teachers}
+      : <List key={params.get("qualification") ?? "teachers"}
+        rows={people.teachers.filter((u) => !teacherAccountFilter || u.account_status === teacherAccountFilter)}
         text={(u) => `${u.display_name} ${u.public_id} ${u.email} ${u.username}`}
-        states={accountStates} state={(u) => u.account_status} placeholder="搜索教师姓名、账号 ID 或邮箱"
-        headings={["教师 / ID", "邮箱", "授课数量", "账号状态", "操作"]}
+        states={qualificationStates} state={(u) => qualificationByUser.get(u.public_id)?.status ?? ""}
+        initialState={params.get("qualification") ?? ""} placeholder="搜索教师姓名、账号 ID 或邮箱"
+        extra={<><select aria-label="教师账号状态筛选" value={teacherAccountFilter}
+          onChange={(event) => setTeacherAccountFilter(event.target.value)}>
+          <option value="">全部账号状态</option>
+          {accountStates.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select><span className="muted">待审核 {pendingTeachers.length} 位</span></>}
+        tableClassName="teacher-accounts-table"
+        headings={["教师 / ID", "邮箱", "授课数量", "资格状态", "账号状态", "操作"]}
         render={(u) => <tr key={u.public_id}>
           <td data-label="教师 / ID"><button className="link course-title" onClick={() => setParams({ teacher: u.public_id })}>{u.display_name}</button><span className="mono muted">{u.public_id}</span></td>
           <td data-label="邮箱">{u.email}</td>
           <td className="num" data-label="授课数量">{allCourses.filter((c) => taughtBy(c, u.public_id)).length}</td>
+          <td data-label="资格状态"><span className={`status ${qualificationByUser.get(u.public_id)?.status === "ACTIVE" ? "" : "off"}`}>{qualificationLabel(qualificationByUser.get(u.public_id)?.status)}</span></td>
           <td data-label="账号状态"><Status value={u.account_status} /></td>
           <td className="actions" data-label="操作">
+            {qualificationByUser.get(u.public_id)?.status === "PENDING" && <>
+              {action("通过审核", () => open({ kind: "teacher-review", account: u,
+                qualification: qualificationByUser.get(u.public_id)!, approve: true, key: crypto.randomUUID() }))}
+              {action("拒绝申请", () => open({ kind: "teacher-review", account: u,
+                qualification: qualificationByUser.get(u.public_id)!, approve: false, key: crypto.randomUUID() }), true)}
+            </>}
             {action("查看课程", () => setParams({ teacher: u.public_id }))}
             {action(u.account_status === "ACTIVE" ? "禁用" : "恢复", () => open({ kind: "account", account: u }), u.account_status === "ACTIVE")}
           </td>
@@ -864,6 +894,33 @@ function PageContent({
           )}
         </>
       );
+    } else if (dialog.kind === "teacher-review") {
+      const { account: u, qualification, approve, key } = dialog;
+      title = approve ? "通过教师审核" : "拒绝教师申请";
+      wide = false;
+      body = <form onSubmit={(event) => {
+        event.preventDefault();
+        const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+        if (!reason) { setError("请填写审核原因"); return; }
+        void mutate(() => approve
+          ? request(`/platform/users/${u.public_id}/teacher-qualification`, {
+            method: "POST", ifMatch: String(qualification.user_row_version ?? u.row_version),
+            idempotencyKey: key, body: { reason },
+          })
+          : request(`${rolesPath}/${qualification.public_id}`, {
+            method: "PATCH", ifMatch: String(qualification.row_version),
+            body: { status: "REJECTED", reason },
+          }), approve ? "教师资格已通过，可登录教师门户" : "教师申请已拒绝");
+      }}>
+        <p>{u.display_name} <span className="muted">{u.email}</span></p>
+        <p className="muted">{approve ? "通过后该账号获得教师门户访问资格。" : "拒绝后该账号仍无法登录教师门户，账号资料保留。"}</p>
+        <label className="form-row">审核原因<textarea name="reason" required maxLength={255} /></label>
+        <p className="form-error" role="alert">{error}</p>
+        <div className="dialog-actions">
+          <button type="button" disabled={busy} onClick={close}>取消</button>
+          <button className="primary" disabled={busy}>{busy ? "正在提交…" : approve ? "确认通过" : "确认拒绝"}</button>
+        </div>
+      </form>;
     } else if (dialog.kind === "account") {
       const u = dialog.account,
         disabling = u.account_status === "ACTIVE";

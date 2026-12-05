@@ -15,6 +15,9 @@ export interface Role {
   user_id: string;
   display_name: string;
   status: string;
+  row_version: number;
+  user_row_version?: number;
+  reason?: string;
 }
 export interface Course {
   public_id: string;

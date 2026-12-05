@@ -1107,6 +1107,12 @@ html:root {
 .admin-console .import-history { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:20px 0; }
 .admin-console .activation-code { overflow-wrap:anywhere; white-space:normal; max-width:270px; }
 .admin-console .teacher-courses-table td:first-child { width:35%; }
+.admin-console .teacher-accounts-table .actions { white-space: normal; }
+@media (max-width: 760px) {
+  .admin-console .teacher-accounts-table td.actions { display: block; }
+  .admin-console .teacher-accounts-table td.actions::before { display: block; margin-bottom: 6px; }
+  .admin-console .teacher-accounts-table td.actions button { min-height: 44px; }
+}
 .admin-console .course-import-result table { margin-top:16px; }
 @media(max-width:760px) {
   .admin-console .teacher-courses-table td:first-child { width:100%; }

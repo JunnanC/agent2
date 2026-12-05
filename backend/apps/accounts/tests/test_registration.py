@@ -220,6 +220,68 @@ class RegistrationTests(TestCase):
         self.assertEqual(self._login(self._client("USER"), "USER", email), 403)
         self.assertEqual(self._login(client, "TEACHING", email), 403)
 
+    def test_admin_reviews_registered_teacher_via_api_then_teacher_can_log_in(self) -> None:
+        for approve in (True, False):
+            with self.subTest(approve=approve):
+                email = f"review-{approve}@example.edu".lower()
+                teacher_client = self._client("TEACHING")
+                code = self._register(teacher_client, "TEACHING", email)
+                self.assertEqual(
+                    self._post(
+                        teacher_client,
+                        "TEACHING",
+                        "/api/v2/auth/verify-email",
+                        {"email": email, "code": code},
+                    ).status_code,
+                    200,
+                )
+                self.assertEqual(self._login(teacher_client, "TEACHING", email), 403)
+                admin = create_user(
+                    email=f"admin-{approve}@example.edu".lower(),
+                    username=f"admin-{approve}".lower(),
+                )
+                grant_admin(admin)
+                admin_client = self._client("PLATFORM")
+                self.assertEqual(self._login(admin_client, "PLATFORM", admin.email), 200)
+                listing = admin_client.get(
+                    "/api/v2/platform/teacher-qualifications?status=PENDING",
+                    HTTP_X_PORTAL="PLATFORM",
+                    **PROXY_HEADERS,
+                )
+                self.assertEqual(listing.status_code, 200)
+                user = User.objects.get(email=email)
+                application = next(
+                    row for row in listing.json()["data"] if row["user_id"] == user.public_id
+                )
+                self.assertEqual(application["status"], "PENDING")
+                if approve:
+                    response = self._post(
+                        admin_client,
+                        "PLATFORM",
+                        f"/api/v2/platform/users/{user.public_id}/teacher-qualification",
+                        {"reason": "已核实教师资料"},
+                        HTTP_IF_MATCH=f'"{application["user_row_version"]}"',
+                        HTTP_IDEMPOTENCY_KEY="approve-teacher-test",
+                    )
+                    self.assertEqual(response.status_code, 201)
+                else:
+                    response = admin_client.patch(
+                        f"/api/v2/platform/teacher-qualifications/{application['public_id']}",
+                        {"status": "REJECTED", "reason": "资料未通过核验"},
+                        content_type="application/json",
+                        HTTP_X_PORTAL="PLATFORM",
+                        HTTP_X_CSRFTOKEN=admin_client.cookies["csrftoken"].value,
+                        HTTP_IF_MATCH=f'"{application["row_version"]}"',
+                        **PROXY_HEADERS,
+                    )
+                    self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.json()["data"]["status"], "ACTIVE" if approve else "REJECTED"
+                )
+                self.assertEqual(
+                    self._login(teacher_client, "TEACHING", email), 200 if approve else 403
+                )
+
     def test_mail_failure_does_not_keep_pending_registration(self) -> None:
         client = self._client("USER")
         with (

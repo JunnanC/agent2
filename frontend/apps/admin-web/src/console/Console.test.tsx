@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { request } from "@edu/auth-client";
+import { request, ApiError } from "@edu/auth-client";
 import Console from "./Console";
 
 vi.mock("../app/session", () => ({ useSession: () => ({ me: { display_name: "管理" } }) }));
@@ -15,8 +15,12 @@ vi.mock("@edu/auth-client", async (original) => {
       { public_id: "student-1", display_name: "学生甲", student_number: "20260001", username: "student-one", email: "one@example.edu", account_status: "ACTIVE", row_version: 4 },
       { public_id: "student-2", display_name: "学生乙", student_number: "20260002", username: "student-two", email: "two@example.edu", account_status: "DISABLED", row_version: 2 },
       { public_id: "teacher-1", display_name: "教师甲", username: "teacher", email: "teacher@example.edu", account_status: "ACTIVE" },
+      { public_id: "teacher-pending", display_name: "待审教师", username: "pending", email: "pending@example.edu", account_status: "ACTIVE", row_version: 9 },
     ];
-    if (path === "/platform/teacher-qualifications") data = [{ user_id: "teacher-1", status: "ACTIVE" }];
+    if (path === "/platform/teacher-qualifications") data = [
+      { public_id: "qual-1", user_id: "teacher-1", status: "ACTIVE", row_version: 2 },
+      { public_id: "qual-pending", user_id: "teacher-pending", status: "PENDING", row_version: 3, user_row_version: 9 },
+    ];
     if (path === "/platform/courses") data = [
       { public_id: "course-1", title: "数据结构", code: "CS-A", status: "PUBLISHED", owner_id: "teacher-1", teaching_staff_ids: ["teacher-1"], active_enrollment_count: 1, term_name: "2026 秋", term_id: "term-1" },
       { public_id: "course-2", title: "高级语言程序设计", code: "CS-B", status: "PUBLISHED" },
@@ -88,6 +92,62 @@ it("opens a teacher course roster directly from its URL", async () => {
   const client = show("/teachers?teacher=teacher-1&course=course-1");
   expect(await screen.findByText("学生甲")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "数据结构" })).toBeInTheDocument();
+  client.clear();
+});
+
+it("shows pending qualification separately and approves with user version and idempotency", async () => {
+  const client = show("/teachers");
+  expect(await screen.findByText("待审核 1 位")).toBeInTheDocument();
+  expect(screen.getByText("待审核", { selector: "span.status" })).toBeInTheDocument();
+  expect(screen.getByText("已通过", { selector: "span.status" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "通过审核" }));
+  fireEvent.change(screen.getByLabelText("审核原因"), { target: { value: "已核实教师信息" } });
+  fireEvent.click(screen.getByRole("button", { name: "确认通过" }));
+  await waitFor(() => expect(vi.mocked(request)).toHaveBeenCalledWith(
+    "/platform/users/teacher-pending/teacher-qualification", expect.objectContaining({
+      method: "POST", ifMatch: "9", idempotencyKey: expect.any(String), body: { reason: "已核实教师信息" },
+    }),
+  ));
+  expect(await screen.findByText("教师资格已通过，可登录教师门户")).toBeInTheDocument();
+  client.clear();
+});
+
+it("filters pending teachers and rejects using the qualification version", async () => {
+  const client = show("/teachers?qualification=PENDING");
+  expect(await screen.findByRole("button", { name: "待审教师" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "教师甲" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "拒绝申请" }));
+  fireEvent.change(screen.getByLabelText("审核原因"), { target: { value: "资料不完整" } });
+  fireEvent.click(screen.getByRole("button", { name: "确认拒绝" }));
+  await waitFor(() => expect(vi.mocked(request)).toHaveBeenCalledWith(
+    "/platform/teacher-qualifications/qual-pending", expect.objectContaining({
+      method: "PATCH", ifMatch: "3", body: { status: "REJECTED", reason: "资料不完整" },
+    }),
+  ));
+  expect(await screen.findByText("教师申请已拒绝")).toBeInTheDocument();
+  client.clear();
+});
+
+it("links the overview pending reminder to the review queue", async () => {
+  const client = show("/");
+  await screen.findByText("1 位教师待审核");
+  fireEvent.click(screen.getByRole("button", { name: "查看" }));
+  expect(await screen.findByRole("button", { name: "通过审核" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "教师甲" })).not.toBeInTheDocument();
+  client.clear();
+});
+
+it("keeps a failed review pending and preserves its reason for retry", async () => {
+  const client = show("/teachers?qualification=PENDING");
+  fireEvent.click(await screen.findByRole("button", { name: "通过审核" }));
+  fireEvent.change(screen.getByLabelText("审核原因"), { target: { value: "已核实教师资料" } });
+  vi.mocked(request).mockRejectedValueOnce(new ApiError({ status: 412, url: "review", method: "POST",
+    kind: "conflict", payload: { code: "ROW_VERSION_CONFLICT", message: "数据已变更" },
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "确认通过" }));
+  expect(await screen.findByText("数据已被其他操作更新，请关闭弹窗并刷新列表后重试")).toBeInTheDocument();
+  expect(screen.getByLabelText("审核原因")).toHaveValue("已核实教师资料");
+  expect(screen.getByText("待审核", { selector: "span.status" })).toBeInTheDocument();
   client.clear();
 });
 
