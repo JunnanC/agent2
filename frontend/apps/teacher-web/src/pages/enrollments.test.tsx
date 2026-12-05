@@ -47,31 +47,27 @@ it("shows semester and counts as separate items without the course description",
   client.clear();
 });
 
-it("keeps the course experiment list behind the templates and course management dialogs", async () => {
+it("removes templates and course management entries while keeping the experiment list", async () => {
   const client = renderEnrollments();
   fireEvent.click(await screen.findByRole("button", { name: "教学班管理" }));
-  fireEvent.click(screen.getByRole("button", { name: /实验模板/ }));
-  const templates = screen.getByRole("dialog", { name: "实验模板" });
-  expect(within(templates).getByRole("searchbox", { name: "搜索模板" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /实验模板/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /管理教学班/ })).not.toBeInTheDocument();
+  const tools = screen.getByRole("dialog", { name: "教学班管理" });
+  expect(within(tools).getByRole("button", { name: /实验发布/ })).toBeVisible();
   expect(screen.getByText("实验列表")).toBeInTheDocument();
   expect(screen.getByLabelText("当前地址")).toHaveTextContent(/^\/courses\/c$/);
-  fireEvent.click(within(templates).getByRole("button", { name: "返回教学班管理" }));
-  fireEvent.click(screen.getByRole("button", { name: /管理教学班/ }));
-  const courses = screen.getByRole("dialog", { name: "管理教学班" });
-  expect(within(courses).getByRole("heading", { name: "我的课程" })).toBeVisible();
-  fireEvent.click(within(courses).getByRole("button", { name: "关闭" }));
+  fireEvent.click(within(tools).getByRole("button", { name: "关闭" }));
   expect(screen.getByText("实验列表")).toBeVisible();
   expect(screen.getByLabelText("当前地址")).toHaveTextContent(/^\/courses\/c$/);
   client.clear();
 });
 
-it("opens the templates dialog from its saved address and closes it back to the experiment list", async () => {
+it("old templates addresses show the experiment list without restoring the removed dialog", async () => {
   const client = renderEnrollments("/courses/c/templates");
-  const templates = await screen.findByRole("dialog", { name: "实验模板" });
+  await screen.findByRole("heading", { name: "课程", level: 1 });
   expect(screen.getByText("实验列表")).toBeInTheDocument();
-  fireEvent.click(within(templates).getByRole("button", { name: "关闭" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("当前地址")).toHaveTextContent(/^\/courses\/c$/);
+  expect(screen.getByLabelText("当前地址")).toHaveTextContent(/^\/courses\/c\/templates$/);
   client.clear();
 });
 

@@ -215,6 +215,7 @@ class TaskDataSerializer(serializers.Serializer):
     report_required = serializers.BooleanField()
     status = serializers.ChoiceField(choices=ExperimentTask.Status.choices)
     terminal_target = serializers.CharField(allow_null=True)
+    submitted_at = serializers.DateTimeField(allow_null=True)
     progress = serializers.IntegerField()
     window_start = serializers.DateTimeField()
     window_end = serializers.DateTimeField()
@@ -478,6 +479,7 @@ def task_data(
         "report_required": item.publication.report_required,
         "status": item.status,
         "terminal_target": item.terminal_target,
+        "submitted_at": item.submitted_at,
         "progress": item.progress,
         "window_start": item.publication.window_start,
         "window_end": item.publication.window_end,

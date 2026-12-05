@@ -9,6 +9,30 @@ from apps.core.files import FileDownloadView
 
 
 class FilePreviewTests(TestCase):
+    def test_merged_word_table_preserves_columns_and_vertical_spans(self):
+        from zipfile import ZipFile
+
+        from apps.reports.docx_preview import preview_html
+        from apps.reports.word_review import WORD
+
+        content = BytesIO()
+        with ZipFile(content, "w") as archive:
+            archive.writestr("[Content_Types].xml", "<Types/>")
+            archive.writestr("word/document.xml", f'''<w:document xmlns:w="{WORD}">
+              <w:body><w:tbl><w:tblGrid><w:gridCol w:w="1000"/>
+                <w:gridCol w:w="3000"/><w:gridCol w:w="4000"/></w:tblGrid>
+                <w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/>
+                  <w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>宽正文</w:t>
+                  </w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>第三列</w:t></w:r></w:p>
+                </w:tc></w:tr><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/>
+                  <w:vMerge/></w:tcPr><w:p/></w:tc><w:tc><w:p><w:r>
+                  <w:t>第二行</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>''')
+        html = preview_html(content.getvalue(), "合并表格")
+        assert '<td colspan="2" rowspan="2">' in html
+        assert html.count("<td ") == 3
+        assert 'width:12.500%' in html and 'width:37.500%' in html
+        assert 'width:50.000%' in html and "宽正文" in html
+
     def response(self, media_type, preview):
         request = APIRequestFactory().get("/files/token", {"preview": "1"} if preview else {})
         request = FileDownloadView().initialize_request(request)

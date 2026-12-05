@@ -811,7 +811,8 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         && <p role="status">正在准备实验环境…</p>}
       {workspaceFlow && workspace.status === "FAILED" && <p role="alert">实验环境准备失败。
         <button className="btn sm" onClick={() => void workspace.entry.refetch()}>重试准备</button></p>}
-      {workspaceFlow && programmingState?.status === "SUBMITTED" && <p role="status">全部编程题已通过。{data.submitted_at ? "实验已整体提交。" : "请检查其他部分并整体提交实验。"}</p>}
+      {workspaceFlow && programmingState?.status === "SUBMITTED" && <p role="status">{programs.every((item) => item.submitted)
+        ? "全部编程题已通过。" : "编程题已按当前作答提交。"}{data.submitted_at ? "实验已整体提交。" : "请检查其他部分并整体提交实验。"}</p>}
       {selectedQuestion && <CodeAnswer key={`${selectedQuestion.id}:${language}`} taskId={taskId} question={selectedQuestion}
         language={language} register={register} disabled={disabled || Boolean(selectedQuestion.submitted)}
         navigation={programNavigation} guidance={data.direct_assessment && data.guidance ? <details className="assessment-program-guide">

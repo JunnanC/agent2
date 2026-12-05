@@ -67,7 +67,8 @@ export function AppShell({
             aria-controls="collapsible-primary-nav" onClick={toggleSidebar}>
             <PlatformMark size={26} />
           </button> : <span className="brand-mark" aria-hidden="true"><PlatformMark size={26} /></span>}
-          <span className="brand-name">{brand}</span>
+          <a className="brand-name" href="/" aria-label={`${brand}，返回概览`}
+            onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate("/"); } }}>{brand}</a>
           <span className="context-dot" aria-hidden="true" />
           <span className="context-label">{domainLabel}</span>
         </div>

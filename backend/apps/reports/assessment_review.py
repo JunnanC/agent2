@@ -49,7 +49,7 @@ def request_reviews(publication: TaskPublication) -> dict[str, int]:
         })
     reports = list(
         ReportSubmission.objects.select_for_update()
-        .filter(task__publication=publication, status="SUBMITTED",
+        .filter(task__publication=publication, status__in=["SUBMITTED", "GRADED"],
                 task__assessmentsession__submitted_at__isnull=False)
         .order_by("pk"),
     )
@@ -78,7 +78,7 @@ def request_reviews(publication: TaskPublication) -> dict[str, int]:
             ),
         )
         queued += 1
-    return {"queued": queued, "submitted": len(reports)}
+    return {"queued": queued, "submitted": len(reports), "already_reviewed": len(reports) - queued}
 
 
 @shared_task(acks_late=True)
@@ -87,7 +87,7 @@ def review_word_report(report_pk: int, asset_id: int, row_version: int) -> None:
         pk=report_pk,
         asset_id=asset_id,
         row_version=row_version,
-        status="SUBMITTED",
+        status__in=["SUBMITTED", "GRADED"],
     )
     if not target.filter(review_status="QUEUED").update(
         review_status="RUNNING",

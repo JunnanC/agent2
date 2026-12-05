@@ -4,6 +4,6 @@ import { LabDesignDialog } from "@/components/lab-design";
 export function ExperimentDesign() {
   const { courseId = "", publicationId = "" } = useParams();
   const navigate = useNavigate(); const client = useQueryClient();
-  const back = () => navigate(`/courses/${courseId}/publishing`);
+  const back = () => navigate(`/courses/${courseId}`);
   return <LabDesignDialog courseId={courseId} publicationId={publicationId} onClose={back} onSaved={() => { void client.invalidateQueries(); back(); }} />;
 }

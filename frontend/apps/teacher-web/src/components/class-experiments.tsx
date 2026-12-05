@@ -12,6 +12,7 @@ export interface ExperimentRow {
   submitted: string;
   href: string;
   action: string;
+  extraAction?: ReactNode;
 }
 
 export function ClassExperiments({ rows, actions, state }: { rows: ExperimentRow[]; actions: ReactNode; state?: ReactNode }) {
@@ -23,7 +24,7 @@ export function ClassExperiments({ rows, actions, state }: { rows: ExperimentRow
         <th scope="col" className="num">报告提交</th><th scope="col" className="row-actions">操作</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.id}><td><strong>{row.title}</strong></td><td>{row.deadline}</td>
         <td><span className={`pill ${row.tone ?? ""}`}>{row.status}</span>{row.note && <small className="muted"> · {row.note}</small>}</td><td className="num">{row.submitted}</td>
-        <td className="row-actions"><Link className="text-button" to={row.href}>{row.action}</Link></td></tr>)}</tbody>
+        <td className="row-actions"><Link className="text-button" to={row.href}>{row.action}</Link> {row.extraAction}</td></tr>)}</tbody>
     </table></TeacherScrollFrame> : !state && <p className="empty">这个教学班还没有实验。</p>}
   </section>;
 }
