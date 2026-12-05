@@ -4,12 +4,32 @@ import json
 from pathlib import Path
 import unittest
 
+from mail_config import mail_environment
+
 spec = importlib.util.spec_from_file_location('deploy', Path(__file__).with_name('deploy-three-node.py'))
 deploy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deploy)
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_api_release_receives_mail_secret_while_existing_manifest_is_unchanged(self):
+        mail = mail_environment({
+            'EMAIL_HOST_PASSWORD': 'fake-smtp-code', 'EMAIL_HOST': 'smtp.163.com',
+            'EMAIL_HOST_USER': 'sender@example.test', 'DEFAULT_FROM_EMAIL': 'sender@example.test',
+            'EMAIL_PORT': '465', 'EMAIL_USE_SSL': 'true', 'EMAIL_USE_TLS': 'false',
+        })
+        manifest = {'services': {
+            'django': {'image': 'old', 'environment': {'EMAIL_HOST_PASSWORD_FILE': '/old'}},
+            'mysql': {'image': 'existing-data'},
+        }}
+        result = deploy.render_release(manifest, 'A', 'new', '/new', {'backend': 'new'}, mail=mail)
+        env = result['services']['django']['environment']
+        self.assertEqual(env['EMAIL_HOST_PASSWORD'], 'fake-smtp-code')
+        self.assertEqual(env['EMAIL_USE_SSL'], 'true')
+        self.assertNotIn('EMAIL_HOST_PASSWORD_FILE', env)
+        self.assertNotIn('environment', result['services']['mysql'])
+        self.assertEqual(manifest['services']['django']['environment'], {'EMAIL_HOST_PASSWORD_FILE': '/old'})
+
     def test_resolved_release_mounts_follow_new_source_and_secret(self):
         old = '/opt/agent2-cd/releases/old'
         volumes = [{'type':'bind','source':old,'target':'/workspace'},

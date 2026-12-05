@@ -51,8 +51,14 @@ PY
 # Keep the runtime network and all other release variables available on recovery.
 printf '\nGIT_REVISION=%s\nLOCAL_RUNTIME_IMAGE=%s\n' "$GIT_REVISION" "$LOCAL_RUNTIME_IMAGE" >> "$release/.env"
 printf 'DOCKER_SOCKET_GID=%s\nCELERY_CONCURRENCY=1\nRUNTIME_WORKER_CONCURRENCY=1\n' "$DOCKER_SOCKET_GID" >> "$release/.env"
+# GitHub production secrets are supplied only to this step; write a private release overlay.
+# With no SMTP secret configured, preserve the server's existing mail configuration.
+python3 scripts/cd/mail_config.py "$release/mail.json"
+# The base Compose environment is shared by workers; only the API overlay receives the new secret.
+unset EMAIL_HOST_PASSWORD EMAIL_HOST_PASSWORD_FILE
 compose=(docker compose --project-directory "$release" --env-file "$release/.env" -p edu-platform
-  -f "$release/docker-compose.dev.yml" -f "$release/server.yml" -f "$release/images.json")
+  -f "$release/docker-compose.dev.yml" -f "$release/server.yml" -f "$release/images.json"
+  -f "$release/mail.json")
 "${compose[@]}" --profile runtime config --format json > "$release/resolved.json"
 python3 "$release/scripts/cd/check-portal-origins.py" "$release/.env" "$release/resolved.json"
 python3 "$release/scripts/cd/check-existing-networks.py" "$release/resolved.json"

@@ -12,6 +12,8 @@ import tempfile
 import time
 import uuid
 
+from mail_config import apply_mail_environment, mail_environment
+
 ROLE_FILE = '/etc/agent2-cd/role.production.compose.json'
 BACKENDS = {'django', 'celery', 'migrate', 'core-check', 'runtime-worker',
             'workspace-storage-worker', 'workspace-gateway', 'log-ingest'}
@@ -83,7 +85,7 @@ for name in ['mysql','redis','mongodb','minio']:
     return manifests
 
 
-def render_release(manifest, role, revision, release, images):
+def render_release(manifest, role, revision, release, images, mail=None):
     """Change executable images/paths, preserving frozen runtime adapter images."""
     result = json.loads(json.dumps(manifest))
     for name, service in result['services'].items():
@@ -112,6 +114,7 @@ def render_release(manifest, role, revision, release, images):
             for volume in service.get('volumes', []):
                 if volume['target'] == '/kong/declarative/kong.yml':
                     volume['source'] = release + '/infrastructure/kong/kong.yml'
+    apply_mail_environment(result, mail)
     return result
 
 
@@ -186,6 +189,7 @@ def main():
     if set(inventory['nodes']) != {'A', 'B', 'C'} or inventory['nodes']['B']['ssh']:
         raise SystemExit('Run the single coordinator on B')
     nodes = {name: Node(name, config) for name, config in inventory['nodes'].items()}
+    mail = mail_environment(os.environ)
     lock = open('/opt/agent2-cd/deploy.lock', 'a')
     deadline = time.monotonic() + 30
     while True:
@@ -219,7 +223,7 @@ def main():
     for role, node in nodes.items():
         node.python('from pathlib import Path\np=Path(DATA);p.mkdir(parents=True,mode=0o755);p.chmod(0o755)\n', release)
         subprocess.run(node.command(['bash', '-c', 'umask 022; exec tar -xf - -C "$1"', 'agent2-extract', release]), input=archive, check=True)
-        candidate = render_release(manifests[role], role, revision, release, images)
+        candidate = render_release(manifests[role], role, revision, release, images, mail=mail)
         candidates[role] = release + '/node.compose.json'
         node.python('''
 from pathlib import Path

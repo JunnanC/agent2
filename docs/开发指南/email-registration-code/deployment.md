@@ -26,6 +26,16 @@ REGISTRATION_CODE_MAX_ATTEMPTS=5
 
 后端与 Compose 已透传这些变量。Swarm 支持现有 `EMAIL_HOST_PASSWORD_FILE=/run/secrets/email_host_password`，通过 secret 注入授权码，不在部署文件中写明文。
 
+## GitHub 自动部署密钥
+
+授权码已上传至 GitHub 仓库 `production` 环境的 Actions secret `EMAIL_HOST_PASSWORD`，同一环境配置 `EMAIL_HOST`、`EMAIL_PORT`、`EMAIL_HOST_USER`、`EMAIL_USE_SSL`、`EMAIL_USE_TLS`、`DEFAULT_FROM_EMAIL` 变量。密钥值由 GitHub 加密存储，源码和 PR 只包含引用。
+
+`.github/workflows/cd.yml` 在 production 部署步骤注入这些值。单机 Compose 部署生成仅服务器可读的 `mail.json` 发布覆盖文件；三节点部署将配置注入 API 节点的私有发布清单。只有 Django API 服务接收邮件授权码，数据与运行时服务不接收。未配置该 secret 的部署继续沿用服务器现有 SMTP 配置。
+
+密钥上传不代表已经发布到运行中的服务器。合并代码后，需按现有 CI/CD 流程完成部署，服务器容器才使用此配置；本次没有触发部署或重启线上服务。
+
+更换授权码时，在 GitHub 仓库 Settings → Environments → production → Environment secrets 更新 `EMAIL_HOST_PASSWORD`，之后重新部署。服务器发布配置按原有策略限制访问并包含敏感信息，不得提交回仓库或打印完整配置。
+
 ## 本机使用
 
 根 `.env` 已配置本次选定的发件邮箱和 SMTP 参数。Compose 在启动时读取根 `.env`，Django 本机直接运行时需由启动进程加载环境；`settings.local` 在显式设置 `EMAIL_BACKEND` 时使用指定后端，未设置时继续输出邮件到控制台。
