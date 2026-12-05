@@ -42,6 +42,46 @@ def workbook_bytes(headers: list[str], values: list[str]) -> bytes:
 
 
 class TimetableImportTests(TestCase):
+    def test_mapping_can_update_calendar_before_confirming_an_uploaded_workbook(self) -> None:
+        from ..academic_calendar import AcademicCalendarSerializer
+
+        job = self._job(
+            kind=TimetableImportJob.Kind.TEACHER,
+            filename="calendar.xlsx",
+            headers=[
+                "教务教学班编号", "课程名称", "星期", "开始节次", "结束节次", "开始周", "结束周",
+            ],
+            values=["CAL-1", "算法课程", "周一", "1", "2", "1", "8"],
+        )
+        serializer = AcademicCalendarSerializer(
+            data={
+                "academic_year": 2026,
+                "semester": "第一学期",
+                "starts_on": "2026-09-07",
+                "ends_on": "2026-11-01",
+            }
+        )
+        assert serializer.is_valid(), serializer.errors
+        job = update_timetable_import_mapping(
+            job_id=job.public_id,
+            actor=self.teacher,
+            kind=job.kind,
+            mapping=job.mapping,
+            academic_term=serializer.validated_data,
+        )
+        assert job.row_errors == []
+        assert job.summary["week_end"] == 8
+        assert job.term_id != self.term.pk
+        job = start_timetable_import(job_id=job.public_id, actor=self.teacher, kind=job.kind)
+        execute_timetable_import(
+            job_id=job.public_id,
+            actor=self.teacher,
+            kind=job.kind,
+            context=ActorContext(self.teacher.public_id, "TEACHING", "d" * 32),
+        )
+        course = Course.objects.get(owner=self.teacher, timetable_code="CAL-1")
+        assert timezone.localdate(course.teaching_end).isoformat() == "2026-11-01"
+
     def setUp(self) -> None:
         self.teacher = create_teacher(suffix="timetable-teacher")
         self.student = create_user(

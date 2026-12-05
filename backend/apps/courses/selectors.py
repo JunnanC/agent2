@@ -140,6 +140,8 @@ def has_course_capability(*, course: Course, actor: User, capability: str) -> bo
 
 
 def require_course_capability(*, course: Course, actor: User, capability: str) -> CourseStaff:
+    if course.deleted_at:
+        raise ResourceNotFound()
     staff = active_staff(course=course, actor=actor)
     if staff is None or not _staff_has_capability(staff, capability):
         raise CourseGrantRequired(detail={"course_id": course.public_id, "capability": capability})
@@ -158,6 +160,8 @@ def require_enrollment_manager(*, course: Course, actor: User, portal: str) -> N
 
 
 def require_owner(*, course: Course, actor: User) -> CourseStaff:
+    if course.deleted_at:
+        raise ResourceNotFound()
     staff = active_staff(course=course, actor=actor)
     if staff is None or staff.role != CourseStaff.Role.OWNER:
         raise CourseGrantRequired(detail={"course_id": course.public_id, "capability": "OWNER"})
@@ -177,7 +181,7 @@ def active_enrollment(*, course: Course, student: User) -> Enrollment | None:
 
 
 def visible_courses(*, actor: User, portal: str) -> QuerySet[Course]:
-    queryset = Course.objects.select_related("owner", "term")
+    queryset = Course.objects.select_related("owner", "term").filter(deleted_at__isnull=True)
     if portal == "USER":
         return queryset.filter(
             Q(status=Course.Status.PUBLISHED, visibility=Course.Visibility.PUBLIC)

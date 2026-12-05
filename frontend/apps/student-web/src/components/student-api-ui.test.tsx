@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentApi, meApi, studentApi } from "@edu/api-client";
 import type { AgentMessage, Enrollment } from "@edu/api-client";
 import { ToastProvider } from "@edu/ui";
+import { keys } from "@edu/query-keys";
+import { ApiError } from "@edu/auth-client";
 import { EnrollmentExit } from "./enrollment-exit";
 import { LearningHistory } from "./learning-history";
 import { CourseAgent, StudentAgent } from "./course-agent";
@@ -86,6 +88,30 @@ describe("学生课程接口入口", () => {
 });
 
 describe("课程与实验助手", () => {
+  it("教师更换配置后可重新建立实验对话", async () => {
+    const client = show(<CourseAgent courseId="course-1" taskId="task-1" />);
+    client.setQueryData(keys.activeAgentSession("course-1", "task-1"), "old-session");
+    vi.mocked(agentApi.session).mockResolvedValue({ public_id: "old-session", course_id: "course-1", enrollment_id: "en-1", task_id: "task-1",
+      mode: "KNOWLEDGE_QA", status: "ACTIVE", profile_id: "retired-profile", profile_version: 1, row_version: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "实验助手" }));
+    fireEvent.click(await screen.findByRole("button", { name: "开始新对话" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "检查新代码" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    await waitFor(() => expect(agentApi.createTaskSession).toHaveBeenCalledWith("task-1", "KNOWLEDGE_QA"));
+    expect(agentApi.sendMessage).toHaveBeenCalledWith("session-1", "检查新代码");
+  });
+
+  it("未开放时提示联系教师，重新检查后恢复当前实验提问", async () => {
+    vi.mocked(agentApi.courseProfile).mockRejectedValueOnce(new ApiError({ status: 404, url: "", method: "GET", kind: "not-found",
+      payload: { code: "RESOURCE_NOT_FOUND", message: "资源不存在" } }));
+    show(<CourseAgent courseId="course-1" taskId="task-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "实验助手" }));
+    expect(await screen.findByText(/请联系教师在课程页“开发助手”中开启/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "重新检查开放状态" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "如何检查代码" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    await waitFor(() => expect(agentApi.createTaskSession).toHaveBeenCalledWith("task-1", "KNOWLEDGE_QA"));
+  });
   beforeEach(() => {
     vi.mocked(agentApi.courseProfile).mockResolvedValue({ course_id: "course-1", enrollment_id: "en-1", profile: { public_id: "profile-1", modes: ["KNOWLEDGE_QA"], status: "ACTIVE", version_no: 1, row_version: 1 }, capabilities: { modes: ["KNOWLEDGE_QA"], tool_risk: null } });
     const session = { public_id: "session-1", course_id: "course-1", enrollment_id: "en-1", task_id: null, mode: "KNOWLEDGE_QA" as const, status: "ACTIVE", profile_id: "profile-1", profile_version: 1, row_version: 1 };

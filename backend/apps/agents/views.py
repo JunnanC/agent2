@@ -494,6 +494,9 @@ class TeachingAgentOptionsView(AgentAPIView):
     @extend_schema(tags=["teaching-agents"])
     def get(self, request: HttpRequest, course_id: str) -> Response:
         course = teaching_course(actor=request.user, course_id=course_id)
+        from .services import configured_model_route
+
+        configured_model_route()
         routes = ModelRoute.objects.filter(status=ModelRoute.Status.ACTIVE).order_by(
             "key", "-version_no"
         )

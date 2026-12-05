@@ -8960,6 +8960,32 @@
                 "x-portals": [
                     "TEACHING"
                 ]
+            },
+            "delete": {
+                "operationId": "api_v2_teaching_courses_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "teaching-courses"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
             }
         },
         "/api/v2/teaching/courses/{course_id}/{resource}": {
@@ -18305,6 +18331,51 @@
                     "TEACHING"
                 ]
             }
+        },
+        "/api/v2/teaching/timetable/calendar": {
+            "put": {
+                "operationId": "api_v2_teaching_timetable_calendar_update",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TeachingCalendarWrite"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TeachingCalendarWrite"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TeachingCalendarWrite"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TermTimetableResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -19592,6 +19663,9 @@
             "CourseCreate": {
                 "type": "object",
                 "properties": {
+                    "academic_term": {
+                        "$ref": "#/components/schemas/AcademicCalendar"
+                    },
                     "schedules": {
                         "type": "array",
                         "items": {
@@ -25161,11 +25235,18 @@
                         "type": "string",
                         "writeOnly": true,
                         "maxLength": 1048576
+                    },
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "writeOnly": true
+                    },
+                    "initial_password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 256
                     }
-                },
-                "required": [
-                    "csv"
-                ]
+                }
             },
             "StudentImportResponse": {
                 "type": "object",
@@ -25190,6 +25271,9 @@
                         "type": "integer"
                     },
                     "student_number": {
+                        "type": "string"
+                    },
+                    "display_name": {
                         "type": "string"
                     },
                     "status": {
@@ -26466,6 +26550,9 @@
                         "additionalProperties": {
                             "type": "string"
                         }
+                    },
+                    "academic_term": {
+                        "$ref": "#/components/schemas/AcademicCalendar"
                     }
                 },
                 "required": [
@@ -26486,6 +26573,16 @@
                     },
                     "instructor_name": {
                         "type": "string"
+                    },
+                    "starts_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
                     },
                     "source": {
                         "$ref": "#/components/schemas/SourceEnum"
@@ -26527,9 +26624,11 @@
                     "course_id",
                     "course_title",
                     "end_period",
+                    "ends_on",
                     "instructor_name",
                     "source",
                     "start_period",
+                    "starts_on",
                     "term_id",
                     "week_end",
                     "week_parity",
@@ -26575,6 +26674,9 @@
                     "term_id": {
                         "type": "string",
                         "maxLength": 26
+                    },
+                    "academic_term": {
+                        "$ref": "#/components/schemas/AcademicCalendar"
                     }
                 },
                 "required": [
@@ -27133,6 +27235,74 @@
                     "language",
                     "row_version"
                 ]
+            },
+            "TeachingCalendarWrite": {
+                "type": "object",
+                "properties": {
+                    "academic_year": {
+                        "type": "integer",
+                        "maximum": 2200,
+                        "minimum": 1900
+                    },
+                    "semester": {
+                        "$ref": "#/components/schemas/SemesterEnum"
+                    },
+                    "starts_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "term_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    }
+                },
+                "required": [
+                    "academic_year",
+                    "ends_on",
+                    "semester",
+                    "starts_on",
+                    "term_id"
+                ]
+            },
+            "AcademicCalendar": {
+                "type": "object",
+                "properties": {
+                    "academic_year": {
+                        "type": "integer",
+                        "maximum": 2200,
+                        "minimum": 1900
+                    },
+                    "semester": {
+                        "$ref": "#/components/schemas/SemesterEnum"
+                    },
+                    "starts_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "academic_year",
+                    "ends_on",
+                    "semester",
+                    "starts_on"
+                ]
+            },
+            "SemesterEnum": {
+                "enum": [
+                    "第一学期",
+                    "第二学期",
+                    "短学期"
+                ],
+                "type": "string",
+                "description": "* `第一学期` - 第一学期\n* `第二学期` - 第二学期\n* `短学期` - 短学期"
             }
         },
         "securitySchemes": {

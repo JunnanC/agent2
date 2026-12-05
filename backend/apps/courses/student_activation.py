@@ -6,7 +6,7 @@ from django.core.signing import BadSignature, Signer
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts.errors import InvalidVerificationToken
+from apps.accounts.errors import InvalidVerificationToken, PortalAccessDenied
 from apps.accounts.models import User
 from apps.accounts.security import validate_new_password
 from apps.accounts.services import ActorContext, _audit
@@ -48,6 +48,9 @@ def renew_activation(
     *, job_id: str, course_id: str, actor: User, row_no: int, portal: str = "TEACHING"
 ) -> None:
     from .selectors import require_enrollment_manager
+
+    if portal != "PLATFORM":
+        raise PortalAccessDenied()
 
     item = (
         EnrollmentImportItem.objects.select_for_update()

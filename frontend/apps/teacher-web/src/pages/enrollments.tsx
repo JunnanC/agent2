@@ -11,20 +11,19 @@ import {
 import { DirectInvite } from "@/components/direct-invite";
 import { ENROLLMENT_STATUS_LABEL, apiErrorMessage, formatDateTime } from "@/lib/format";
 import { allPages } from "@/lib/all-pages";
-import { copyText } from "@/lib/clipboard";
 
 const sections = [
   ["roster", "已入班"], ["requests", "入班申请"], ["add", "添加学生"], ["stats", "入班统计"],
 ] as const;
 
 const importErrors: Record<string, string> = {
-  USER_NOT_FOUND: "未找到对应学生账号",
+  USER_NOT_FOUND: "学生账号不存在，请联系管理员创建后重新导入",
   STUDENT_UNAVAILABLE: "账号不可用或不是学生账号",
   IDENTITY_REQUIRED: "缺少学号、邮箱或用户名",
   IDENTITY_MISMATCH: "学号、邮箱或用户名不一致",
   INVALID_STUDENT_NUMBER: "学号格式不正确",
   DUPLICATE_STUDENT_NUMBER: "名单中学号重复",
-  STUDENT_NAME_REQUIRED: "创建学生账号需要有效姓名",
+  STUDENT_NAME_REQUIRED: "学生信息不完整，请联系管理员核实",
   ENROLLMENT_CAPACITY_FULL: "课程名额已满",
 };
 
@@ -135,9 +134,6 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
   const executeImport = useMutation({ mutationFn: () => teachingApi.imports.execute(courseId, importJobId!),
     onSuccess: () => { setSubmittedJobId(importJobId); void importJob.refetch(); },
     onError: (error) => toast.notify(apiErrorMessage(error), "error") });
-  const renewCode = useMutation({ mutationFn: (rowNo: number) => teachingApi.imports.renewActivation(courseId, importJobId!, rowNo),
-    onSuccess: () => { void importJob.refetch(); toast.notify("新激活码已生成"); },
-    onError: (error) => toast.notify(apiErrorMessage(error), "error") });
   const job = importJob.data;
   const jobStatus = job?.status;
   const prechecking = runImportPrecheck.isPending || importJob.isLoading ||
@@ -224,7 +220,6 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
           <DataTable rows={(roster.data ?? []).filter(row => !search.trim() || `${row.student_name} ${row.student_number ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()))} rowKey={(row: Enrollment) => row.public_id} columns={[
             { key: "name", header: "姓名", render: (row: Enrollment) => <strong>{row.student_name}</strong> },
             { key: "number", header: "学号", render: (row: Enrollment) => row.student_number || "—" },
-            { key: "class", header: "专业班级", render: (row: Enrollment) => row.administrative_class || "—" },
             { key: "joined", header: "入班时间", render: (row: Enrollment) => formatDateTime(row.activated_at) },
             { key: "action", header: "操作", align: "right", render: (row: Enrollment) =>
               <button type="button" className="text-button" onClick={() => setRemoveTarget(row)}>移除</button> },
@@ -240,7 +235,7 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
       <DirectInvite courseId={courseId} onAdded={refreshMembers} />
       <Panel title={<h2>学生导入</h2>} actions={<Button size="sm" disabled={prechecking || importing}
         onClick={() => fileInputRef.current?.click()}>选择文件</Button>}>
-        <p className="subtle">支持 .xlsx 或 UTF-8 CSV。学生注册时填写并绑定学号，导入已有账号只需提供“学号”列。提供姓名和学号可为未注册的学生建号并入班。</p>
+        <p className="subtle">支持 .xlsx 或 UTF-8 CSV，提供“学号”列即可导入已有学生账号。学生账号统一由管理员创建；学号不存在时，请联系管理员创建后重新导入。</p>
         {Boolean(importHistory.data?.length) && <label className="form-label">最近的名单导入
           <select className="field" value={importJobId ?? ""} disabled={prechecking || importing}
             onChange={event => setImportJobId(event.target.value || null)}>
@@ -254,25 +249,10 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
         {(jobStatus === "FAILED" || jobStatus === "PRECHECK_FAILED") && <p role="alert">名单处理失败，请重新选择文件。</p>}
         {jobStatus === "READY" && !importing && <>
           <p>共 {job?.summary?.total ?? 0} 人，可导入 {job?.summary?.valid ?? 0} 人。</p>
-          {job?.summary?.create != null && <p>已有账号 {job.summary.existing ?? 0} 人，待创建账号 {job.summary.create} 人。</p>}
           <Button disabled={!job?.summary?.valid} onClick={() => executeImport.mutate()}>确认导入有效学生</Button>
         </>}
         {jobStatus === "COMPLETED" && <p role="status">导入结束：成功 {job?.summary?.succeeded ?? 0} 人，失败 {job?.summary?.failed ?? 0} 人。 <Button size="sm" onClick={() => { setSection("roster"); setSearch(""); }}>查看已入班</Button></p>}
-        {jobStatus === "COMPLETED" && Boolean(job?.summary?.created) && <details>
-          <summary>新建 {job?.summary?.created} 个账号 · 查看激活码</summary>
-          <p className="subtle">请单独发给对应学生，不要转发整份名单。激活码有效期为 7 天。</p>
-          <ul>{job?.items?.filter(item => item.activation_expires_at).map(item => <li key={item.row_no}>
-            {item.student_name} · {item.student_number}{" "}
-            {item.activation_code ? <Button size="sm" aria-label={`复制 ${item.student_name} 的激活码`} onClick={async () => {
-              const copied = await copyText(item.activation_code!);
-              toast.notify(copied ? "激活码已复制" : "复制失败，请手动选中激活码复制", copied ? "default" : "error");
-            }}>复制激活码</Button> : item.activation_can_renew ? <Button size="sm" disabled={renewCode.isPending}
-              onClick={() => renewCode.mutate(item.row_no)}>重新生成激活码</Button> : <small>已使用或已失效</small>}
-            {item.activation_code && <div><code style={{ overflowWrap: "anywhere" }}>{item.activation_code}</code>
-              <small> · {formatDateTime(item.activation_expires_at)} 到期</small></div>}
-          </li>)}</ul>
-        </details>}
-        {importRows.some(item => item.error_code === "USER_NOT_FOUND") && <p>未匹配到账号的学生，请检查学号和姓名后重新上传。</p>}
+        {importRows.some(item => item.error_code === "USER_NOT_FOUND") && <p>未匹配到账号的学生，请联系管理员创建账号后重新上传名单。</p>}
         {importRows.length > 0 && <details><summary>查看 {importRows.length} 条未通过记录</summary>
           <ul>{importRows.map(item => <li key={item.row_no}>第 {item.row_no} 行：{importErrors[item.error_code ?? ""] ?? item.error_code}</li>)}</ul>
         </details>}
@@ -321,7 +301,7 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
         description={(
           <>
             <p>将移除 <strong>{removeTarget?.student_name}</strong> 的选课记录。</p>
-            <p className="subtle">若学生仍有进行中的实验任务，后端会返回检查失败原因，不会静默删除。</p>
+            <p className="subtle">即使有未完成的实验也可移除。移除后学生不能继续参与本班实验，已有作答与报告保留。</p>
           </>
         )}
       />

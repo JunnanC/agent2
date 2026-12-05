@@ -3,12 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "@edu/ui";
-import { teachingApi } from "@edu/api-client";
+import { teachingApi, teachingAgentApi } from "@edu/api-client";
 import type { ImportJob, Invitation } from "@edu/api-client";
 import { CourseLayout } from "@/app/course-layout";
 
 const writeText = vi.fn(async () => {});
-vi.mock("@edu/api-client", () => ({ teachingApi: {
+vi.mock("@edu/api-client", () => ({ teachingAgentApi: { profiles: vi.fn(async () => []), options: vi.fn(async () => ({ model_routes: [] })) }, teachingApi: {
   enrollments: vi.fn(async () => ({ rows: [], total: 0 })), course: vi.fn(async () => ({ title: "课程", summary: "课程详细说明", term_name: "Legacy Current Term", active_enrollment_count: 1 })),
   publications: vi.fn(async () => ({ rows: [], total: 0 })),
   templates: vi.fn(async () => ({ rows: [], total: 0 })),
@@ -36,6 +36,16 @@ function renderEnrollments(path = "/courses/c") {
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   return client;
 }
+
+it("opens the course development assistant without leaving the experiment list", async () => {
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "开发助手" }));
+  const dialog = within(screen.getByRole("dialog", { name: "开发助手" }));
+  expect(await dialog.findByText("尚未开放")).toBeVisible();
+  expect(teachingAgentApi.profiles).toHaveBeenCalledWith("c");
+  expect(teachingAgentApi.options).toHaveBeenCalledWith("c");
+  client.clear();
+});
 
 it("shows semester and counts as separate items without the course description", async () => {
   const client = renderEnrollments();
@@ -151,7 +161,7 @@ it("polls roster precheck and execution, then refreshes the roster and shows fai
   expect(await dialog.findByText("正在预检名单…")).toBeVisible();
   expect(await dialog.findByText("共 2 人，可导入 1 人。", {}, { timeout: 4000 })).toBeVisible();
   fireEvent.click(dialog.getByText("查看 1 条未通过记录"));
-  expect(dialog.getByText("第 3 行：未找到对应学生账号")).toBeVisible();
+  expect(dialog.getByText("第 3 行：学生账号不存在，请联系管理员创建后重新导入")).toBeVisible();
 
   vi.mocked(teachingApi.imports.get).mockResolvedValueOnce(ready);
   fireEvent.click(dialog.getByRole("button", { name: "确认导入有效学生" }));
@@ -164,3 +174,27 @@ it("polls roster precheck and execution, then refreshes the roster and shows fai
   expect(dialog.getByRole("heading", { name: "已入班学生" })).toBeVisible();
   client.clear();
 }, 10000);
+
+it.each(["READY", "COMPLETED"] as const)("never exposes account creation or activation actions for a legacy %s import", async (status) => {
+  const legacy: ImportJob = {
+    job_id: "legacy-import", public_id: "legacy-import", status,
+    summary: { total: 1, valid: 1, create: 1, created: 1, succeeded: 1, failed: 0 },
+    items: [{ row_no: 2, status: "SUCCEEDED", student_name: "学生甲", student_number: "20240001",
+      activation_code: "legacy-activation-secret", activation_expires_at: "2026-12-12T10:00:00Z", activation_can_renew: true }],
+  };
+  vi.mocked(teachingApi.imports.list).mockResolvedValueOnce([{ public_id: "legacy-import", filename: "旧名单.xlsx", status }]);
+  vi.mocked(teachingApi.imports.get).mockResolvedValue(legacy);
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "学生名单" }));
+  const dialog = within(screen.getByRole("dialog", { name: "学生名单" }));
+  fireEvent.click(dialog.getByRole("button", { name: "添加学生" }));
+  expect(dialog.getByText(/学生账号统一由管理员创建/)).toBeVisible();
+  await dialog.findByRole("option", { name: "旧名单.xlsx" });
+  fireEvent.change(dialog.getByRole("combobox"), { target: { value: "legacy-import" } });
+  await waitFor(() => expect(teachingApi.imports.get).toHaveBeenCalledWith("c", "legacy-import"));
+  if (status === "READY") expect(await dialog.findByText("共 1 人，可导入 1 人。")).toBeVisible();
+  else expect(await dialog.findByText(/导入结束：成功 1 人，失败 0 人/)).toBeVisible();
+  expect(dialog.queryByText(/待创建账号|查看激活码|新建 1 个账号|legacy-activation-secret/)).not.toBeInTheDocument();
+  expect(dialog.queryByRole("button", { name: /复制.*激活码|重新生成激活码/ })).not.toBeInTheDocument();
+  client.clear();
+});

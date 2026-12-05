@@ -59,6 +59,7 @@ it("opens health and usage tabs from overview and supports the browser URL", asy
 it("searches student accounts and submits a versioned disable action", async () => {
   const client = show("/students");
   expect(await screen.findByText("学生甲")).toBeInTheDocument();
+  expect(screen.getByText("按文件批量创建学生账号")).toBeInTheDocument();
   expect(screen.getByText("学生乙")).toBeInTheDocument();
   expect(screen.queryByText("批量创建学生账号")).not.toBeInTheDocument();
   expect(screen.queryByText("班级甲")).not.toBeInTheDocument();

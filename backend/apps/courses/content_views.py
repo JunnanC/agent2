@@ -813,7 +813,12 @@ class TeachingImportDetailView(APIView):
             raise ResourceNotFound() from exc
         require_enrollment_manager(course=job.course, actor=request.user, portal=request.portal)
         return _response(
-            request, _data(job, include_activation=job.created_by_id == request.user.pk)
+            request, _data(
+                job,
+                include_activation=(
+                    request.portal == "PLATFORM" and job.created_by_id == request.user.pk
+                ),
+            )
         )
 
     @extend_schema(

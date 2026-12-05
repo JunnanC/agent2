@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+import logging
 from collections.abc import Callable, Iterator
 from typing import Any
 from urllib.parse import quote
@@ -214,9 +215,13 @@ class FileDownloadView(APIView):
             try:
                 html = preview_html(asset_bytes(asset), asset.original_name or "Word 文档")
             except Exception:
+                logging.getLogger(__name__).exception(
+                    "Word preview failed for asset %s", getattr(asset, "public_id", "unknown")
+                )
                 response = HttpResponse(
                     "无法预览此 Word 文档，请下载原稿查看。",
-                    status=422, content_type="text/plain; charset=utf-8",
+                    status=422,
+                    content_type="text/plain; charset=utf-8",
                 )
                 response["Cache-Control"] = "private, no-store"
                 response["X-Content-Type-Options"] = "nosniff"

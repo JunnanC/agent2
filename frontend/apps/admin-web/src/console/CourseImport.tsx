@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { newIdempotencyKey, request } from "@edu/auth-client";
 import type { ImportJob } from "@edu/api-client";
+import { copyText } from "@edu/ui";
 import { ErrorState, Table } from "./ui";
 
 const statusText: Record<string, string> = {
@@ -29,6 +30,7 @@ export function CourseImport({ courseId, onComplete }: { courseId: string; onCom
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState("");
   const [error, setError] = useState("");
+  const [copiedRow, setCopiedRow] = useState<number | null>(null);
   const completed = useRef("");
   const client = useQueryClient();
   const path = `/platform/courses/${courseId}/enrollment-imports`;
@@ -47,6 +49,7 @@ export function CourseImport({ courseId, onComplete }: { courseId: string; onCom
   }, [data?.status, jobId, onComplete, client, path]);
   const selectJob = (id: string) => {
     setError("");
+    setCopiedRow(null);
     setParams((current) => { const next = new URLSearchParams(current); if (id) next.set("job", id); else next.delete("job"); return next; });
   };
   const pending = busy || Boolean(jobId && (job.isPending ||
@@ -84,6 +87,13 @@ export function CourseImport({ courseId, onComplete }: { courseId: string; onCom
     finally { setBusy(false); }
   }
 
+  async function copyActivation(rowNo: number, code: string) {
+    setError("");
+    setCopiedRow(null);
+    if (await copyText(code)) setCopiedRow(rowNo);
+    else setError("浏览器未允许复制，请选中激活码手动复制");
+  }
+
   return <details className="panel course-import" open={Boolean(jobId)}>
     <summary><strong>批量导入课程学生</strong></summary>
     <div className="course-import-body">
@@ -105,6 +115,7 @@ export function CourseImport({ courseId, onComplete }: { courseId: string; onCom
         <option value="">请选择导入记录</option>{history.data?.map((entry) => <option key={entry.public_id} value={entry.public_id}>{entry.filename} · {statusText[entry.status] || entry.status}</option>)}
       </select></label>}
       {error && <p role="alert" className="form-error">{error}</p>}
+      {copiedRow != null && <p role="status">第 {copiedRow} 行激活码已复制</p>}
       {jobId && (job.error ? <ErrorState error={job.error} retry={() => void job.refetch()} /> : <div className="course-import-result">
         <p role="status">{job.isPending ? "正在加载导入任务" : statusText[data?.status ?? ""] || "正在处理"}</p>
         {data?.status === "READY" && <>
@@ -121,7 +132,14 @@ export function CourseImport({ courseId, onComplete }: { courseId: string; onCom
           {data?.items?.map((row) => <tr key={row.row_no}>
             <td data-label="文件行" className="num">{row.row_no}</td><td data-label="学号" className="mono">{row.student_number || "—"}</td><td data-label="姓名">{row.student_name || "—"}</td>
             <td data-label="结果">{row.error_code ? errorText[row.error_code] || row.error_code : row.status === "SUCCEEDED" ? "已入班" : "可导入"}</td>
-            <td data-label="激活码" className="activation-code">{row.activation_code || "—"}{row.activation_can_renew && <button className="link" disabled={busy} onClick={() => void renew(row.row_no)}>重新生成激活码</button>}</td>
+            <td data-label="激活码" className="activation-code"><div className="activation-code-value">
+              <span>{row.activation_code || "—"}</span>
+              {(row.activation_code || row.activation_can_renew) && <div className="activation-code-actions">
+                {row.activation_code && <button type="button" className="link" aria-label={`复制 ${row.student_name || row.student_number || `第 ${row.row_no} 行`} 的激活码`}
+                  onClick={() => void copyActivation(row.row_no, row.activation_code!)}>复制激活码</button>}
+                {row.activation_can_renew && <button className="link" disabled={busy} onClick={() => void renew(row.row_no)}>重新生成激活码</button>}
+              </div>}
+            </div></td>
           </tr>)}
         </Table>}
       </div>)}

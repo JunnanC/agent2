@@ -21,6 +21,126 @@ PROXY_HEADERS = {
 class CourseApiTests(TestCase):
     password = "ValidPassword!234"
 
+    def test_calendar_changes_only_owned_courses_and_student_timetable_follows(self) -> None:
+        from .helpers import create_draft_course, create_teacher
+
+        mine = create_draft_course(self.teacher, code="CAL-MINE")
+        colleague = create_draft_course(create_teacher(suffix="calendar-other"), code="CAL-OTHER")
+        CourseSchedule.objects.create(
+            course=mine, weekday=2, start_period=1, end_period=2, week_start=1, week_end=8
+        )
+        Enrollment.objects.create(
+            course=mine,
+            student=self.student,
+            cycle_no=1,
+            status="ACTIVE",
+            applied_at=timezone.now(),
+        )
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        response = client.put(
+            "/api/v2/teaching/timetable/calendar",
+            {
+                "term_id": mine.term.public_id,
+                "academic_year": 2026,
+                "semester": "第一学期",
+                "starts_on": "2026-09-07",
+                "ends_on": "2026-11-01",
+            },
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+            HTTP_X_PORTAL="TEACHING",
+            **PROXY_HEADERS,
+        )
+        assert response.status_code == 200, response.content
+        mine.refresh_from_db()
+        colleague.refresh_from_db()
+        assert mine.term_id != colleague.term_id
+        assert response.json()["data"]["term"]["calendar"]["ends_on"] == "2026-11-01"
+        student = Client()
+        self._login(student, portal="USER", identifier=self.student.email)
+        response = student.get(
+            "/api/v2/me/timetable",
+            {"term_id": mine.term.public_id},
+            HTTP_X_PORTAL="USER",
+            **PROXY_HEADERS,
+        )
+        assert response.status_code == 200
+        assert response.json()["data"]["schedules"][0]["ends_on"] == "2026-11-01"
+
+    def test_course_delete_requires_owner_and_version_and_preserves_records(self) -> None:
+        from .helpers import create_draft_course
+
+        course = create_draft_course(self.teacher)
+        CourseSchedule.objects.create(course=course, weekday=1, start_period=1, end_period=2)
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        path = f"/api/v2/teaching/courses/{course.public_id}"
+        response = client.delete(
+            path,
+            HTTP_X_CSRFTOKEN=csrf,
+            HTTP_X_PORTAL="TEACHING",
+            HTTP_IF_MATCH='"999"',
+            **PROXY_HEADERS,
+        )
+        assert response.status_code == 412
+        response = client.delete(
+            path,
+            HTTP_X_CSRFTOKEN=csrf,
+            HTTP_X_PORTAL="TEACHING",
+            HTTP_IF_MATCH=f'"{course.row_version}"',
+            **PROXY_HEADERS,
+        )
+        assert response.status_code == 204, response.content
+        course.refresh_from_db()
+        assert course.deleted_at and course.status == "ARCHIVED"
+        assert course.weekly_schedules.count() == 1
+        assert client.get(path, HTTP_X_PORTAL="TEACHING", **PROXY_HEADERS).status_code == 404
+        response = client.get(
+            "/api/v2/teaching/timetable", HTTP_X_PORTAL="TEACHING", **PROXY_HEADERS
+        )
+        assert response.json()["data"]["classes"] == []
+
+    def test_create_course_with_calendar_and_multipart_calendar_validation(self) -> None:
+        from django.http import QueryDict
+
+        from ..timetable_serializers import TimetableUploadSerializer
+
+        calendar = {
+            "academic_year": 2026,
+            "semester": "第一学期",
+            "starts_on": "2026-09-07",
+            "ends_on": "2026-12-27",
+        }
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        response = client.post(
+            "/api/v2/teaching/courses",
+            {
+                "title": "学期课程",
+                "visibility": "UNLISTED",
+                "academic_term": calendar,
+            },
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+            HTTP_X_PORTAL="TEACHING",
+            HTTP_IDEMPOTENCY_KEY="calendar-course",
+            **PROXY_HEADERS,
+        )
+        assert response.status_code == 201, response.content
+        course = Course.objects.get(public_id=response.json()["data"]["public_id"])
+        assert course.term.name == "2026-2027 学年第一学期"
+        assert timezone.localdate(course.teaching_end).isoformat() == "2026-12-27"
+        data = QueryDict("", mutable=True)
+        for key, value in calendar.items():
+            data[f"academic_term.{key}"] = str(value)
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        data["file"] = SimpleUploadedFile("schedule.xlsx", b"xlsx")
+        serializer = TimetableUploadSerializer(data=data)
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.validated_data["academic_term"]["ends_on"].isoformat() == "2026-12-27"
+
     def test_course_creation_saves_weekly_schedule(self) -> None:
         client = Client(enforce_csrf_checks=True)
         csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)

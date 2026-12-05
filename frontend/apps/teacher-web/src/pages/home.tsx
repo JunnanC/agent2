@@ -1,9 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { teachingApi, timetableApi } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { TimetableImport } from "@/components/timetable-import";
+import { AcademicCalendarFields } from "@/components/academic-calendar-fields";
+import { calendarValid, defaultCalendar, resolvedCalendar } from "@/lib/academic-calendar";
+import { Button, useToast } from "@edu/ui";
 import { LabEnvironments } from "@/components/lab-environments";
 import { TeacherDialog } from "@/components/teacher-b";
 import { TeachingAgenda, type AgendaClass, type AgendaTodo } from "@/components/teaching-agenda";
@@ -19,7 +22,11 @@ function queryState(loading: boolean, error: unknown, label: string, retry: () =
 export function Home() {
   const [params, setParams] = useSearchParams();
   const termParam = params.get("term") || undefined;
-  const [modal, setModal] = useState<"import" | "environments" | null>(null);
+  const [modal, setModal] = useState<"import" | "environments" | "calendar" | null>(null);
+  const [calendar, setCalendar] = useState(() => defaultCalendar());
+  const [weekEnd, setWeekEnd] = useState(16);
+  const client = useQueryClient();
+  const toast = useToast();
   const [environmentCourse, setEnvironmentCourse] = useState("");
   const timetable = useQuery({
     queryKey: keys.teachingTimetable(termParam),
@@ -86,12 +93,21 @@ export function Home() {
     setParams(next);
   }
   const selectedEnvironment = classes.find(({ id }) => id === environmentCourse);
+  const saveCalendar = useMutation({
+    mutationFn: () => timetableApi.setCalendar(term.id, resolvedCalendar(calendar, weekEnd)),
+    onSuccess: (result) => {
+      void client.invalidateQueries({ queryKey: keys.teachingTimetable() });
+      void client.invalidateQueries({ queryKey: keys.teachingCourses() });
+      selectTerm(result.term.public_id); setModal(null); toast.notify("学期时间已保存，课表已同步");
+    }, onError: (error) => toast.notify(error.message, "error"),
+  });
 
   return <>
     <TeachingAgenda term={term}
       terms={(timetable.data?.terms ?? []).map((item) => ({ id: item.public_id, label: item.name }))}
       classes={classes} slots={asAgendaSlots(data?.schedules ?? [], classes)} todos={todos} today={schoolToday()}
       onTerm={selectTerm} onImport={() => setModal("import")} onEnvironments={() => { setEnvironmentCourse(""); setModal("environments"); }}
+      onCalendar={() => { setCalendar(defaultCalendar(selectedTerm)); setWeekEnd(Math.max(1, ...((data?.schedules ?? []).map(slot => slot.week_end || 16)))); setModal("calendar"); }}
       classActions={<Link className="text-button class-management" to="/courses">管理教学班</Link>}
       scheduleState={queryState(timetable.isPending || timetable.isPlaceholderData, timetable.error, "课表", () => void timetable.refetch())}
       classesState={queryState(courses.isPending || timetable.isPending || timetable.isPlaceholderData, courses.error ?? timetable.error, "教学班", () => { void courses.refetch(); if (timetable.isError) void timetable.refetch(); })}
@@ -100,7 +116,13 @@ export function Home() {
         () => { for (const query of todoRequests) if (query.isError) void query.refetch(); })}
     />
     {modal === "import" && data && <TeacherDialog title="导入课表" onClose={() => setModal(null)}>
-      <TimetableImport termId={data.term.public_id} onViewTerm={(id) => { selectTerm(id); setModal(null); }} />
+      <TimetableImport termId={data.term.public_id} term={data.term} onViewTerm={(id) => { selectTerm(id); setModal(null); }} />
+    </TeacherDialog>}
+    {modal === "calendar" && <TeacherDialog title="设置学期时间" onClose={() => setModal(null)} busy={saveCalendar.isPending}>
+      <p>调整本学期由你创建的课程，学生课表将同步更新。</p>
+      <label className="form-label">学期结束周<input className="field" type="number" min={1} max={60} value={weekEnd} onChange={e => setWeekEnd(Number(e.target.value))} /></label>
+      <AcademicCalendarFields value={calendar} onChange={setCalendar} weekEnd={weekEnd} disabled={saveCalendar.isPending} />
+      <Button variant="primary" disabled={saveCalendar.isPending || !calendarValid(resolvedCalendar(calendar, weekEnd))} onClick={() => saveCalendar.mutate()}>保存学期时间</Button>
     </TeacherDialog>}
     {modal === "environments" && !selectedEnvironment && <TeacherDialog title="实验环境" onClose={() => setModal(null)}>
       {classes.length ? <label className="fields">请选择教学班<select value="" onChange={(event) => setEnvironmentCourse(event.target.value)}>

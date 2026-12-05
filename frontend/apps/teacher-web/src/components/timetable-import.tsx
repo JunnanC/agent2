@@ -4,6 +4,8 @@ import { timetableApi } from "@edu/api-client";
 import type { TimetableImport } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Button, Panel, RequestStateView, useToast } from "@edu/ui";
+import { AcademicCalendarFields } from "./academic-calendar-fields";
+import { calendarValid, defaultCalendar, resolvedCalendar } from "@/lib/academic-calendar";
 
 const statusNames: Record<TimetableImport["status"], string> = {
   MAPPING_REQUIRED: "待匹配列名", READY: "待确认", RUNNING: "导入中", COMPLETED: "已完成", FAILED: "导入失败",
@@ -18,11 +20,14 @@ const rowErrorNames: Record<string, string> = {
   conflicting_week_parity: "周次不能同时指定单周和双周", week_parity_outside_range: "范围中没有符合单双周的周次",
 };
 
-export function TimetableImport({ termId, onViewTerm }: { termId: string; onViewTerm?: (id: string) => void }) {
+export function TimetableImport({ termId, term, onViewTerm }: { termId: string; term?: import("@edu/api-client").TimetableTerm; onViewTerm?: (id: string) => void }) {
   const toast = useToast();
   const client = useQueryClient();
   const importResults = useRef<HTMLDivElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [calendar, setCalendar] = useState(() => defaultCalendar(term));
+  const [calendarDirty, setCalendarDirty] = useState(false);
+  const [weekEnd, setWeekEnd] = useState(16);
   const [jobId, setJobId] = useState("");
   const [mapping, setMapping] = useState<Record<string, string> | null>(null);
   const imports = useQuery({ queryKey: keys.timetableImports(), queryFn: timetableApi.imports });
@@ -41,10 +46,11 @@ export function TimetableImport({ termId, onViewTerm }: { termId: string; onView
     client.setQueryData(keys.timetableImport(data.public_id), data);
     setJobId(data.public_id);
     setMapping(null);
+    setCalendarDirty(false);
     void imports.refetch();
   };
   const upload = useMutation({
-    mutationFn: (selected: File) => timetableApi.upload(selected, termId),
+    mutationFn: (selected: File) => timetableApi.upload(selected, termId, resolvedCalendar(calendar, weekEnd)),
     onSuccess: (data) => {
       storeJob(data);
       importResults.current?.focus();
@@ -52,7 +58,9 @@ export function TimetableImport({ termId, onViewTerm }: { termId: string; onView
     onError: (error) => toast.notify(error.message, "error"),
   });
   const saveMapping = useMutation({
-    mutationFn: () => timetableApi.updateMapping(jobId, mapping ?? job.data?.mapping ?? {}),
+    mutationFn: () => calendarDirty
+      ? timetableApi.updateMapping(jobId, mapping ?? job.data?.mapping ?? {}, resolvedCalendar(calendar, weekEnd))
+      : timetableApi.updateMapping(jobId, mapping ?? job.data?.mapping ?? {}),
     onSuccess: storeJob, onError: (error) => toast.notify(error.message, "error"),
   });
   const confirm = useMutation({
@@ -62,11 +70,13 @@ export function TimetableImport({ termId, onViewTerm }: { termId: string; onView
   const pending = upload.isPending || saveMapping.isPending || confirm.isPending;
   const editable = job.data?.status === "MAPPING_REQUIRED" || job.data?.status === "READY";
   const currentMapping = mapping ?? job.data?.mapping ?? {};
-  const uploadDisabled = !termId || pending || job.data?.status === "RUNNING";
+  const uploadDisabled = pending || job.data?.status === "RUNNING" || !calendarValid(resolvedCalendar(calendar, weekEnd));
   const error = upload.error ?? saveMapping.error ?? confirm.error;
 
   const uploadForm = (
     <form className="student-timetable-upload" onSubmit={(event) => { event.preventDefault(); if (file && !uploadDisabled) upload.mutate(file); }}>
+      <AcademicCalendarFields value={calendar} onChange={value => { setCalendar(value); if (editable) setCalendarDirty(true); }} weekEnd={weekEnd} disabled={pending || job.data?.status === "RUNNING"} />
+      <label className="form-label">学期结束周<input className="field" type="number" min={1} max={60} value={weekEnd} onChange={e => { setWeekEnd(Number(e.target.value)); if (editable) setCalendarDirty(true); }} /></label>
       <label className="form-label" htmlFor="timetable-file">导入教学班课表（.xlsx，最大 10 MB）</label>
       <div className="student-timetable-upload-controls">
         <input id="timetable-file" type="file" accept=".xlsx" disabled={uploadDisabled} aria-describedby="timetable-upload-hint"
@@ -89,7 +99,7 @@ export function TimetableImport({ termId, onViewTerm }: { termId: string; onView
     <div ref={importResults} role="region" aria-label="课表导入结果" tabIndex={-1}>
       <RequestStateView loading={imports.isLoading} error={imports.error} onRetry={() => void imports.refetch()} empty={!imports.data?.rows.length} emptyState={<></>}>
         {(imports.data?.rows.length ?? 0) > 0 && <label className="form-label">最近的导入
-          <select className="field" value={jobId} disabled={pending} onChange={(event) => { setJobId(event.target.value); setMapping(null); }}>
+          <select className="field" value={jobId} disabled={pending} onChange={(event) => { setJobId(event.target.value); setMapping(null); setCalendarDirty(false); }}>
             <option value="">选择导入记录</option>
             {(imports.data?.rows ?? []).map((item) => <option key={item.public_id} value={item.public_id}>{item.filename} · {statusNames[item.status]}</option>)}
           </select>
@@ -100,14 +110,17 @@ export function TimetableImport({ termId, onViewTerm }: { termId: string; onView
           <strong>{job.data.filename} · {statusNames[job.data.status]}</strong>
           {job.data.status !== "COMPLETED" && typeof job.data.summary.total === "number" && <p className="subtle">共 {job.data.summary.total} 行 · 通过 {String(job.data.summary.valid ?? "—")} 行 · 错误 {String(job.data.summary.errors ?? 0)} 项</p>}
           {editable && <>
+            {typeof job.data.summary.week_end === "number" && job.data.summary.week_end > 0 && <p className="subtle">课表最晚到第 {job.data.summary.week_end} 周。
+              <Button size="sm" onClick={() => { setWeekEnd(Number(job.data!.summary.week_end)); setCalendar({ ...calendar, ends_on: "" }); setCalendarDirty(true); }}>按课表结束周推算</Button>
+            </p>}
             <p className="subtle">将表格列匹配到课程信息，带 * 的项目必填。</p>
             {job.data.fields.map((field) => <label className="form-label" key={field.key}>{field.label}{requiredFields.includes(field.key) ? " *" : ""}
               <select className="field" value={currentMapping[field.key] ?? ""} disabled={pending} onChange={(event) => {
                 const next = { ...currentMapping }; if (event.target.value) next[field.key] = event.target.value; else delete next[field.key]; setMapping(next);
               }}><option value="">请选择列</option>{job.data.headers.map((header) => <option key={header} value={header}>{header}</option>)}</select>
             </label>)}
-            <Button disabled={pending || requiredFields.some((field) => !currentMapping[field])} onClick={() => saveMapping.mutate()}>保存并检查</Button>{" "}
-            <Button variant="primary" disabled={pending || mapping !== null || job.data.status !== "READY" || job.data.row_errors.length > 0} onClick={() => confirm.mutate()}>确认导入</Button>
+            <Button disabled={pending || !calendarValid(resolvedCalendar(calendar, weekEnd)) || requiredFields.some((field) => !currentMapping[field])} onClick={() => saveMapping.mutate()}>保存并检查</Button>{" "}
+            <Button variant="primary" disabled={pending || calendarDirty || mapping !== null || job.data.status !== "READY" || job.data.row_errors.length > 0} onClick={() => confirm.mutate()}>确认导入</Button>
           </>}
           {job.data.row_errors.length > 0 && <div role="alert"><p>有 {job.data.row_errors.length} 项未通过检查，请调整列映射或修改表格后重新上传。</p>
             <ul>{job.data.row_errors.map((error, index) => <li key={`${error.row_no}-${index}`}>第 {error.row_no} 行：{rowErrorNames[error.code] ?? error.code}</li>)}</ul>

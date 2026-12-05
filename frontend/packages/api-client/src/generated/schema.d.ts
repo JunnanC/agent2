@@ -2659,7 +2659,7 @@ export interface paths {
         get: operations["teaching_courses_retrieve"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["api_v2_teaching_courses_destroy"];
         options?: never;
         head?: never;
         patch: operations["api_v2_teaching_courses_partial_update"];
@@ -4809,6 +4809,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/teaching/timetable/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["api_v2_teaching_timetable_calendar_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5231,6 +5247,7 @@ export interface components {
             };
         };
         CourseCreate: {
+            academic_term?: components["schemas"]["AcademicCalendar"];
             schedules?: components["schemas"]["CourseScheduleCreate"][];
             code?: string;
             title: string;
@@ -6963,7 +6980,10 @@ export interface components {
             rows: components["schemas"]["StudentImportRow"][];
         };
         StudentImportInput: {
-            csv: string;
+            csv?: string;
+            /** Format: binary */
+            file?: string;
+            initial_password?: string;
         };
         StudentImportResponse: {
             data: components["schemas"]["StudentImportData"];
@@ -6974,6 +6994,7 @@ export interface components {
         StudentImportRow: {
             row_number: number;
             student_number: string;
+            display_name?: string;
             status: components["schemas"]["StudentImportRowStatusEnum"];
             user_id?: string;
             error?: string;
@@ -7409,12 +7430,17 @@ export interface components {
             mapping: {
                 [key: string]: string;
             };
+            academic_term?: components["schemas"]["AcademicCalendar"];
         };
         TimetableSchedule: {
             course_id: string;
             course_code: string;
             course_title: string;
             instructor_name: string;
+            /** Format: date */
+            starts_on: string | null;
+            /** Format: date */
+            ends_on: string | null;
             source: components["schemas"]["SourceEnum"];
             class_type: components["schemas"]["ClassTypeEnum"];
             term_id: string;
@@ -7436,6 +7462,7 @@ export interface components {
             /** Format: uri */
             file: string;
             term_id?: string;
+            academic_term?: components["schemas"]["AcademicCalendar"];
         };
         Token: {
             client_id: string;
@@ -7609,6 +7636,30 @@ export interface components {
             /** @default  */
             stdin: string;
         };
+        TeachingCalendarWrite: {
+            academic_year: number;
+            semester: components["schemas"]["SemesterEnum"];
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            term_id: string;
+        };
+        AcademicCalendar: {
+            academic_year: number;
+            semester: components["schemas"]["SemesterEnum"];
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+        };
+        /**
+         * @description * `第一学期` - 第一学期
+         *     * `第二学期` - 第二学期
+         *     * `短学期` - 短学期
+         * @enum {string}
+         */
+        SemesterEnum: "第一学期" | "第二学期" | "短学期";
     };
     responses: never;
     parameters: never;
@@ -12488,6 +12539,26 @@ export interface operations {
             };
         };
     };
+    api_v2_teaching_courses_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v2_teaching_courses_partial_update: {
         parameters: {
             query?: never;
@@ -16922,6 +16993,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_v2_teaching_timetable_calendar_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeachingCalendarWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["TeachingCalendarWrite"];
+                "multipart/form-data": components["schemas"]["TeachingCalendarWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermTimetableResponse"];
+                };
             };
         };
     };

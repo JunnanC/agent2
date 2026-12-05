@@ -184,6 +184,11 @@ class PlatformEvalRunWriteSerializer(serializers.Serializer):
 
 
 def profile_data(item: Any) -> dict[str, Any]:
+    from .models import EvalRun
+
+    latest_runs = {}
+    for run in EvalRun.objects.filter(profile=item).order_by("-created_at", "-pk"):
+        latest_runs.setdefault(run.suite_id, run.public_id)
     return {
         "public_id": item.public_id,
         "course_id": item.course.public_id,
@@ -196,6 +201,7 @@ def profile_data(item: Any) -> dict[str, Any]:
         "prompt_version_id": item.prompt_version.public_id if item.prompt_version else None,
         "tool_policy_id": item.tool_policy.public_id if item.tool_policy else None,
         "last_eval_run_id": item.last_eval_run.public_id if item.last_eval_run else None,
+        "evaluation_run_ids": list(latest_runs.values()),
         "row_version": item.row_version,
         "effective_from": item.effective_from,
         "effective_until": item.effective_until,

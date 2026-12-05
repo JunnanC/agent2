@@ -116,7 +116,7 @@ def task_for_user(*, actor: User, task_id: str) -> ExperimentTask:
                 Q(publication__course_chapter__isnull=True)
                 | Q(publication__course_chapter__status="PUBLISHED")
             )
-            .get(public_id=task_id, student=actor)
+            .get(public_id=task_id, student=actor, course__deleted_at__isnull=True)
         )
     except ExperimentTask.DoesNotExist as exc:
         raise ResourceNotFound() from exc
@@ -179,7 +179,7 @@ def paged_user_tasks(
             "image",
             "resource_profile",
         )
-        .filter(student=actor)
+        .filter(student=actor, course__deleted_at__isnull=True)
         .filter(
             Q(enrollment__status=Enrollment.Status.ACTIVE)
             | Q(

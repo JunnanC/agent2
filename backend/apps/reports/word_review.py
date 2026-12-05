@@ -28,7 +28,28 @@ MAX_UNCOMPRESSED = 120 * 1024 * 1024
 def _xml(content: bytes) -> Document:
     if len(content) > MAX_XML or b"<!doctype" in content.lower().replace(b"\x00", b""):
         raise ValueError("Unsupported Word XML")
-    return parseString(content)
+    document = parseString(content)
+    # Word's ISO Strict export uses different namespace URIs for the same elements.
+    namespaces = {
+        "http://purl.oclc.org/ooxml/wordprocessingml/main": WORD,
+        "http://purl.oclc.org/ooxml/officeDocument/relationships": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+        "http://purl.oclc.org/ooxml/drawingml/main": "http://schemas.openxmlformats.org/drawingml/2006/main",
+    }
+    for element in document.getElementsByTagName("*"):
+        if element.namespaceURI in namespaces:
+            element.namespaceURI = namespaces[element.namespaceURI]
+        for attribute in list(element.attributes.values()):
+            if attribute.namespaceURI in namespaces:
+                namespace, name, value = (
+                    namespaces[attribute.namespaceURI],
+                    attribute.name,
+                    attribute.value,
+                )
+                element.removeAttributeNode(attribute)
+                element.setAttributeNS(namespace, name, value)
+            if attribute.name == "xmlns" or attribute.prefix == "xmlns":
+                attribute.value = namespaces.get(attribute.value, attribute.value)
+    return document
 
 
 def _check(archive: ZipFile) -> None:
@@ -71,7 +92,17 @@ def asset_bytes(asset: ObjectAsset) -> bytes:
         version_id=asset.object_version,
     )
     try:
-        content = stored.body.read(settings.REPORT_ATTACHMENT_MAX_BYTES + 1)
+        maximum = settings.REPORT_ATTACHMENT_MAX_BYTES
+        if asset.size_bytes > maximum:
+            raise ValueError("Word asset exceeds size limit")
+        chunks: list[bytes] = []
+        size = 0
+        while chunk := stored.body.read(min(64 * 1024, maximum - size + 1)):
+            size += len(chunk)
+            if size > maximum or size > asset.size_bytes:
+                raise ValueError("Word asset exceeds declared size")
+            chunks.append(chunk)
+        content = b"".join(chunks)
     finally:
         stored.body.close()
     if (
@@ -311,7 +342,20 @@ def annotated_docx(
         }
         for item in original.infolist():
             if item.filename not in replacements:
-                result.writestr(item.filename, original.read(item))
+                try:
+                    member = original.read(item)
+                except BadZipFile as error:
+                    from .docx_preview import _recover_png
+
+                    member = (
+                        _recover_png(content, item)
+                        if str(error).startswith("Bad CRC-32")
+                        and item.filename.lower().endswith(".png")
+                        else None
+                    )
+                    if member is None:
+                        raise ValueError("Word contains a damaged attachment") from error
+                result.writestr(item.filename, member)
         for filename, xml in replacements.items():
             result.writestr(filename, xml.toxml(encoding="utf-8"))
     return output.getvalue()

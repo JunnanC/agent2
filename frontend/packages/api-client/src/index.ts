@@ -190,6 +190,28 @@ export const studentApi = {
 
 /* ══════════ 学生 Agent、课程问答与文件 ══════════ */
 
+export interface TeachingAgentProfile {
+  public_id: string; course_id: string; version_no: number; row_version: number;
+  status: "DRAFT" | "EVALUATING" | "ACTIVE" | "RETIRED";
+  modes: AgentMode[]; model_route: string; last_eval_run_id: string | null;
+  evaluation_run_ids?: string[];
+}
+export interface AgentEvalRun {
+  public_id: string; status: "QUEUED" | "PENDING" | "RUNNING" | "PASSED" | "FAILED";
+  passed: boolean; profile_id: string | null;
+}
+export const teachingAgentApi = {
+  profiles: (courseId: string) => request<TeachingAgentProfile[]>(`/teaching/courses/${courseId}/agent-profiles`).then(r => r.data),
+  options: (courseId: string) => request<{ model_routes: Array<{ public_id: string; key: string; provider: string; model_name: string }> }>(`/teaching/courses/${courseId}/agent-options`).then(r => r.data),
+  create: (courseId: string, payload: { modes: AgentMode[]; model_route: string }, reuseKey?: string) =>
+    request<TeachingAgentProfile>(`/teaching/courses/${courseId}/agent-profiles`, { method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then(r => r.data),
+  evaluate: (courseId: string, profile: TeachingAgentProfile, reuseKey?: string) =>
+    request<{ profile: TeachingAgentProfile; eval_runs: AgentEvalRun[] }>(`/teaching/courses/${courseId}/agent-profiles/${profile.public_id}/evaluate`, { method: "POST", body: {}, ifMatch: profile.row_version, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then(r => r.data),
+  action: (courseId: string, profile: TeachingAgentProfile, action: "activate" | "retire", reuseKey?: string) =>
+    request<TeachingAgentProfile>(`/teaching/courses/${courseId}/agent-profiles/${profile.public_id}/${action}`, { method: "POST", body: {}, ifMatch: profile.row_version, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then(r => r.data),
+  evaluation: (courseId: string, runId: string) => request<AgentEvalRun>(`/teaching/courses/${courseId}/agent-eval-runs/${runId}`).then(r => r.data),
+};
+
 export const agentApi = {
   courseProfile: (courseId: string) => request<AgentProfile>(`/courses/${courseId}/agent-profile`).then((r) => r.data),
   createCourseSession: (courseId: string, mode: AgentMode, reuseKey?: string) => request<AgentSession>(`/courses/${courseId}/agent-sessions`, { method: "POST", body: { mode }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
@@ -223,13 +245,16 @@ export const timetableApi = {
   teaching: (query?: { term_id?: string }) => request<TimetableData>("/teaching/timetable", { query }).then((r) => r.data),
   imports: () => request<TimetableImport[]>("/teaching/timetable-imports").then(toList),
   importJob: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}`).then((r) => r.data),
-  upload: (file: File, termId?: string) => {
+  setCalendar: (termId: string, calendar: import("./types").AcademicCalendar) =>
+    request<TimetableData>("/teaching/timetable/calendar", { method: "PUT", body: { term_id: termId, ...calendar } }).then((r) => r.data),
+  upload: (file: File, termId?: string, calendar?: import("./types").AcademicCalendar) => {
     const body = new FormData();
     body.append("file", file);
     if (termId) body.append("term_id", termId);
+    if (calendar) for (const [key, value] of Object.entries(calendar)) body.append(`academic_term.${key}`, String(value));
     return request<TimetableImport>("/teaching/timetable-imports", { method: "POST", body, idempotencyKey: newIdempotencyKey() }).then((r) => r.data);
   },
-  updateMapping: (jobId: string, mapping: Record<string, string>) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/mapping`, { method: "PUT", body: { mapping }, idempotencyKey: newIdempotencyKey() }).then((r) => r.data),
+  updateMapping: (jobId: string, mapping: Record<string, string>, calendar?: import("./types").AcademicCalendar) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/mapping`, { method: "PUT", body: { mapping, ...(calendar ? { academic_term: calendar } : {}) }, idempotencyKey: newIdempotencyKey() }).then((r) => r.data),
   confirm: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}/confirm`, { method: "POST", body: {}, idempotencyKey: newIdempotencyKey() }).then((r) => r.data),
 };
 
@@ -298,7 +323,9 @@ export const teachingApi = {
   course: (courseId: string) =>
     request<TeachingCourseList["courses"][number]>(`/teaching/courses/${courseId}`).then((r) => r.data),
 
-  createCourse: (payload: Partial<Course> & { schedules?: Array<{ weekday: number; start_period: number; end_period: number; week_start: number; week_end: number; classroom: string }> }, reuseKey?: string) =>
+  deleteCourse: (courseId: string, ifMatch: string) => request<void>(`/teaching/courses/${courseId}`, { method: "DELETE", ifMatch }),
+
+  createCourse: (payload: Partial<Course> & { academic_term?: import("./types").AcademicCalendar; schedules?: Array<{ weekday: number; start_period: number; end_period: number; week_start: number; week_end: number; classroom: string }> }, reuseKey?: string) =>
     request<Course>("/teaching/courses", {
       method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(),
     }).then((r) => r.data),
@@ -579,9 +606,18 @@ export const teachingApi = {
 export interface StudentImportRow {
   row_number: number; student_number: string; status: "CREATED" | "FAILED";
   user_id?: string; error?: string;
+  display_name?: string;
 }
 
 export const platformApi = {
+  importStudentFile: (file: File, initialPassword: string, idempotencyKey: string) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("initial_password", initialPassword);
+    return request<{ rows: StudentImportRow[] }>("/platform/student-imports", {
+      method: "POST", body, idempotencyKey,
+    }).then((r) => r.data);
+  },
   importStudents: (csv: string, idempotencyKey: string) =>
     request<{ rows: StudentImportRow[] }>("/platform/student-imports", {
       method: "POST", body: { csv }, idempotencyKey,

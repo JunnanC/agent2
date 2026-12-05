@@ -39,6 +39,7 @@ from .timetable_views import (
     PlatformTeachingClassMembersView,
     PlatformTermClassesView,
     TeachingCourseTimetableView,
+    TeachingTimetableCalendarView,
     TeachingTimetableImportConfirmView,
     TeachingTimetableImportDetailView,
     TeachingTimetableImportMappingView,
@@ -115,6 +116,11 @@ urlpatterns = [
     path("platform/term-classes", PlatformTermClassesView.as_view(), name="platform-term-classes"),
     path("me/timetable", UserTimetableView.as_view(), name="my-timetable"),
     path("teaching/timetable", TeachingTimetableView.as_view(), name="teaching-timetable"),
+    path(
+        "teaching/timetable/calendar",
+        TeachingTimetableCalendarView.as_view(),
+        name="teaching-timetable-calendar",
+    ),
     path(
         "teaching/timetable-imports",
         TeachingTimetableImportView.as_view(),

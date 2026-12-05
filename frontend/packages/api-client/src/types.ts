@@ -18,7 +18,7 @@ export interface Me {
   row_version: string;
   portal: Portal;
   eligible_portals: string[];
-  teacher_qualification?: Record<string, unknown> | null;
+  teacher_qualification?: string | null;
   platform_admin_assignment?: Record<string, unknown> | null;
   permissions: string[];
   course_scopes?: Array<Record<string, unknown>>;
@@ -85,6 +85,10 @@ export interface CourseResourceSummary {
 }
 
 export interface TimetableCalendar { starts_on: string; ends_on: string }
+export interface AcademicCalendar extends TimetableCalendar {
+  academic_year: number;
+  semester: "第一学期" | "第二学期" | "短学期";
+}
 export interface TimetableTerm {
   public_id: string;
   code: string;
@@ -108,6 +112,8 @@ export interface TimetableData {
 }
 
 export interface TimetableSchedule {
+  starts_on?: string | null;
+  ends_on?: string | null;
   source: "IMPORTED" | "PLATFORM";
   class_type: "TEACHING" | "EXTERNAL";
   course_id: string | null;

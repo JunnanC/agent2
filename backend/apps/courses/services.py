@@ -243,6 +243,9 @@ def create_course(
                 status=AcademicTerm.Status.CURRENT,
                 is_current=True,
             )
+    if not term.code.startswith("LEGACY-"):
+        teaching_start = teaching_start or term.starts_at
+        teaching_end = teaching_end or term.ends_at
     generated = not code.strip()
     for attempt in range(10):
         if generated:
@@ -349,6 +352,42 @@ def update_course(
         after={key: getattr(changed, key) for key in clean},
     )
     return changed  # type: ignore[return-value]
+
+
+@transaction.atomic
+def delete_course(
+    *, course_id: str, actor: User, expected_version: int, context: ActorContext
+) -> Course:
+    try:
+        course = Course.objects.select_for_update().get(
+            public_id=course_id, deleted_at__isnull=True
+        )
+    except Course.DoesNotExist as exc:
+        raise ResourceNotFound() from exc
+    require_owner(course=course, actor=actor)
+    now = timezone.now()
+    changed = compare_and_swap(
+        Course,
+        pk=course.pk,
+        expected_version=expected_version,
+        changes={
+            "status": Course.Status.ARCHIVED,
+            "deleted_at": now,
+            "archived_at": course.archived_at or now,
+            "timetable_code": None,
+        },
+    )
+    _audit(
+        context,
+        action="course.delete",
+        target_type="course",
+        target_ref=course.public_id,
+        course_ref=course.public_id,
+        before={"status": course.status},
+        after={"status": changed.status, "deleted_at": now.isoformat()},
+    )
+    transaction.on_commit(lambda: run_course_closed_handlers(course=changed, context=context))
+    return changed
 
 
 def _transition_course(
@@ -501,8 +540,7 @@ def transfer_course_ownership(
         context=context,
     )
     target_staff = (
-        CourseStaff.objects
-        .select_for_update()
+        CourseStaff.objects.select_for_update()
         .filter(
             course=course,
             user=new_owner,
@@ -664,8 +702,7 @@ def grant_course_capability(
     if capability not in CourseStaffGrant.Capability.values:
         raise CourseStateConflict(detail={"capability": capability})
     grant = (
-        CourseStaffGrant.objects
-        .select_for_update()
+        CourseStaffGrant.objects.select_for_update()
         .filter(
             course_staff=staff,
             capability=capability,
@@ -732,8 +769,7 @@ def revoke_course_capability(
     try:
         course = Course.objects.select_for_update().get(public_id=course_id)
         grant = (
-            CourseStaffGrant.objects
-            .select_for_update()
+            CourseStaffGrant.objects.select_for_update()
             .select_related("course_staff__course")
             .get(
                 public_id=grant_id,
@@ -912,8 +948,7 @@ def apply_for_course(
 
         consume_invitation(course=course, code=invitation_code)
     existing = (
-        Enrollment.objects
-        .select_for_update()
+        Enrollment.objects.select_for_update()
         .filter(
             course=course,
             student=student,
@@ -996,8 +1031,7 @@ def withdraw_application(
 ) -> Enrollment:
     try:
         enrollment = (
-            Enrollment.objects
-            .select_for_update()
+            Enrollment.objects.select_for_update()
             .select_related("course")
             .get(
                 public_id=enrollment_id,
@@ -1040,8 +1074,7 @@ def review_enrollment(
     try:
         course = Course.objects.select_for_update().get(public_id=course_id)
         enrollment = (
-            Enrollment.objects
-            .select_for_update()
+            Enrollment.objects.select_for_update()
             .select_related("student")
             .get(
                 public_id=enrollment_id,
@@ -1179,8 +1212,7 @@ def drop_enrollment(
 ) -> Enrollment:
     try:
         enrollment = (
-            Enrollment.objects
-            .select_for_update()
+            Enrollment.objects.select_for_update()
             .select_related("course", "student")
             .get(public_id=enrollment_id, student=student)
         )
@@ -1254,8 +1286,7 @@ def remove_enrollment(
     try:
         course = Course.objects.select_for_update().get(public_id=course_id)
         enrollment = (
-            Enrollment.objects
-            .select_for_update()
+            Enrollment.objects.select_for_update()
             .select_related("course", "student")
             .get(public_id=enrollment_id, course=course)
         )
@@ -1266,7 +1297,7 @@ def remove_enrollment(
         actor=actor,
         capability=CourseStaffGrant.Capability.MANAGE_ENROLLMENT,
     )
-    blockers = enrollment_exit_check(enrollment=enrollment)
+    blockers = enrollment_exit_check(enrollment=enrollment, allow_unfinished_tasks=True)
     if blockers:
         raise EnrollmentBlocked(detail={"blockers": [item.as_dict() for item in blockers]})
     changed = compare_and_swap(
