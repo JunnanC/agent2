@@ -1121,6 +1121,9 @@ html:root {
 .admin-console .course-import-actions input { max-width:100%; }
 .admin-console .import-history { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:20px 0; }
 .admin-console .activation-code { overflow-wrap:anywhere; white-space:normal; max-width:270px; }
+.admin-console .activation-code-value { display:grid; gap:8px; min-width:0; }
+.admin-console .activation-code-actions { display:flex; flex-wrap:wrap; gap:12px; }
+.admin-console .activation-code-actions button { flex:none; white-space:nowrap; }
 .admin-console .teacher-courses-table td:first-child { width:35%; }
 .admin-console .teacher-accounts-table .actions { white-space: normal; }
 @media (max-width: 760px) {
@@ -1133,6 +1136,7 @@ html:root {
   .admin-console .teacher-courses-table td:first-child { width:100%; }
   .admin-console .course-import-actions { align-items:stretch; flex-direction:column; }
   .admin-console .activation-code { max-width:none; }
+  .admin-console .activation-code-actions button { min-height:44px; }
 }
 @media (max-width:760px){.admin-console .heading{margin-top:16px}}
 
