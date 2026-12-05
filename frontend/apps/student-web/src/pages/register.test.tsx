@@ -17,14 +17,12 @@ it("submits student registration and shows the email step", async () => {
   render(<MemoryRouter initialEntries={["/register"]}><Register /></MemoryRouter>);
   fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "student@example.edu" } });
   fireEvent.change(screen.getByLabelText("学号"), { target: { value: "002026001" } });
-  fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "student" } });
   fireEvent.change(screen.getByLabelText("姓名"), { target: { value: "Student" } });
   fireEvent.change(screen.getByLabelText("密码"), { target: { value: "ValidPassword!234" } });
   fireEvent.click(screen.getByRole("button", { name: "发送验证邮件" }));
   await waitFor(() => expect(authFlow.register).toHaveBeenCalledWith({
     email: "student@example.edu",
     student_number: "002026001",
-    username: "student",
     display_name: "Student",
     password: "ValidPassword!234",
   }));
@@ -38,6 +36,19 @@ it("requires a student number and explains that email login remains available", 
   expect((screen.getByLabelText("学号") as HTMLInputElement).checkValidity()).toBe(false);
 });
 
+it("accepts a Chinese username", async () => {
+  render(<MemoryRouter><Register /></MemoryRouter>);
+  for (const [label, value] of [["邮箱", "student@example.edu"], ["学号", "002026001"],
+    ["姓名", "项目二组"], ["密码", "ValidPassword!234"]]) {
+    fireEvent.change(screen.getByLabelText(label!), { target: { value } });
+  }
+  vi.mocked(authFlow.register).mockResolvedValue();
+  fireEvent.change(screen.getByLabelText("姓名"), { target: { value: "项目二组" } });
+  fireEvent.click(screen.getByRole("button", { name: "发送验证邮件" }));
+  await waitFor(() => expect(authFlow.register).toHaveBeenCalledWith({ email: "student@example.edu",
+    student_number: "002026001", display_name: "项目二组", password: "ValidPassword!234" }));
+});
+
 it("shows a used-number error and keeps entered registration details", async () => {
   vi.mocked(authFlow.register).mockRejectedValue({ payload: {
     code: "STUDENT_NUMBER_ALREADY_USED", message: "该学号已被其他账号使用",
@@ -45,7 +56,6 @@ it("shows a used-number error and keeps entered registration details", async () 
   render(<MemoryRouter><Register /></MemoryRouter>);
   fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "student@example.edu" } });
   fireEvent.change(screen.getByLabelText("学号"), { target: { value: "002026001" } });
-  fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "student" } });
   fireEvent.change(screen.getByLabelText("姓名"), { target: { value: "Student" } });
   fireEvent.change(screen.getByLabelText("密码"), { target: { value: "ValidPassword!234" } });
   fireEvent.click(screen.getByRole("button", { name: "发送验证邮件" }));
@@ -70,7 +80,7 @@ it("preserves registration fields when returning from the code step", async () =
   vi.mocked(authFlow.register).mockResolvedValue();
   render(<MemoryRouter><Register /></MemoryRouter>);
   for (const [label, value] of [["邮箱", "student@example.edu"], ["学号", "002026001"],
-    ["用户名", "student"], ["姓名", "Student"], ["密码", "ValidPassword!234"]]) {
+    ["姓名", "Student"], ["密码", "ValidPassword!234"]]) {
     fireEvent.change(screen.getByLabelText(label!), { target: { value } });
   }
   fireEvent.click(screen.getByRole("button", { name: "发送验证邮件" }));

@@ -330,7 +330,7 @@ export const authFlow = {
     });
     return response;
   },
-  register: async (values: { email: string; username: string; display_name: string; password: string; student_number?: string }): Promise<void> => {
+  register: async (values: { email: string; username?: string; display_name: string; password: string; student_number?: string }): Promise<void> => {
     await request("/auth/register", { method: "POST", body: values });
   },
   activateStudent: async (values: { student_number: string; code: string; password: string }): Promise<void> => {
@@ -341,6 +341,17 @@ export const authFlow = {
   },
   verifyEmail: async (email: string, code: string): Promise<void> => {
     await request("/auth/verify-email", { method: "POST", body: { email, code } });
+  },
+  requestPasswordReset: async (email: string): Promise<void> => {
+    await request("/auth/password-reset/request", { method: "POST", body: { email } });
+  },
+  resendPasswordReset: async (email: string): Promise<void> => {
+    await request("/auth/password-reset/resend", { method: "POST", body: { email } });
+  },
+  confirmPasswordReset: async (email: string, code: string, newPassword: string): Promise<void> => {
+    await request("/auth/password-reset/confirm", {
+      method: "POST", body: { email, code, new_password: newPassword },
+    });
   },
   logout: async (all = false): Promise<void> => {
     await request(`/auth/logout${all ? "-all" : ""}`, { method: "POST" });

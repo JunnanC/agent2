@@ -10,6 +10,7 @@ import { keys } from "@edu/query-keys";
 import { AuthGuard } from "./guards";
 import { Login } from "@/pages/login";
 import { Register } from "@/pages/register";
+import { ForgotPassword } from "@/pages/forgot-password";
 import { Home } from "@/pages/home";
 import { ExperimentDesign } from "@/pages/experiment-design";
 import { Courses } from "@/pages/courses";
@@ -28,6 +29,7 @@ export function App(): JSX.Element {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/verify-email" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route element={<AuthGuard />}>
             <Route path="/" element={<Home />} />
             <Route path="/courses" element={<Courses />} />

@@ -55,18 +55,41 @@ class PasswordChangeSerializer(serializers.Serializer):
 
 class UserCreateSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
-    username = serializers.RegexField(r"^[A-Za-z0-9._-]{3,32}$", max_length=32)
+    username = serializers.CharField(max_length=32, trim_whitespace=False)
     display_name = serializers.CharField(max_length=64)
     password = serializers.CharField(max_length=256, trim_whitespace=False, write_only=True)
 
+    def validate(self, attrs: dict) -> dict:
+        from .security import normalize_username
+
+        attrs["username"] = normalize_username(attrs["username"])
+        return attrs
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
+class PasswordResetConfirmSerializer(PasswordResetRequestSerializer):
+    code = serializers.RegexField(r"\A[0-9]{6}\Z", trim_whitespace=False, write_only=True)
+    new_password = serializers.CharField(max_length=256, trim_whitespace=False, write_only=True)
+
+
+class PasswordResetResendSerializer(PasswordResetRequestSerializer):
+    pass
+
 
 class RegistrationInputSerializer(UserCreateSerializer):
+    username = serializers.CharField(max_length=32, trim_whitespace=False, required=False)
     student_number = serializers.RegexField(
         r"^[A-Za-z0-9._-]{3,32}$", max_length=32, required=False,
         help_text="学生门户注册必填，教师门户不接受此字段；用于教师按学号导入课程。",
     )
 
     def validate(self, attrs: dict) -> dict:
+        from .security import normalize_username
+
+        attrs["username"] = normalize_username(attrs.get("username") or attrs["display_name"])
         portal = self.context.get("portal")
         if portal == "USER" and "student_number" not in attrs:
             raise serializers.ValidationError({"student_number": "学生注册时必须填写学号"})

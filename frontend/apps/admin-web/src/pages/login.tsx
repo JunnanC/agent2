@@ -1,6 +1,7 @@
 import { LoginForm } from "@edu/ui";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { authFlow } from "@edu/auth-client";
 import { meApi } from "@edu/api-client";
 import { queryClient } from "@/app/providers";
@@ -53,6 +54,7 @@ export function Login() {
       onSubmit={submit}
       submitting={submitting}
       error={error}
+      footer={<Link to="/forgot-password">找回密码</Link>}
     />
   );
 }

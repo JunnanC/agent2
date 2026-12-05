@@ -11,6 +11,7 @@ from .errors import (
     PasswordInvalid,
     RateLimited,
     StudentNumberInvalid,
+    UsernameInvalid,
 )
 
 
@@ -19,7 +20,10 @@ def normalize_email(value: str) -> str:
 
 
 def normalize_username(value: str) -> str:
-    return value.strip().casefold()
+    username = value.strip()
+    if not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9._-]{1,32}", username):
+        raise UsernameInvalid()
+    return username.casefold()
 
 
 def normalize_student_number(value: str) -> str:

@@ -86,6 +86,12 @@ class AccountAlreadyExists(CoreError):
     status_code = 409
 
 
+class UsernameInvalid(CoreError):
+    code = "USERNAME_INVALID"
+    message = "姓名需为 1–32 位中文、字母、数字、点、下划线或短横线"
+    status_code = 400
+
+
 class StudentNumberInvalid(CoreError):
     code = "STUDENT_NUMBER_INVALID"
     message = "学号需为 3–32 位字母、数字、点、下划线或短横线"
@@ -138,5 +144,17 @@ class InvalidVerificationCode(CoreError):
 
 class VerificationAttemptsExceeded(CoreError):
     code = "VERIFICATION_ATTEMPTS_EXCEEDED"
+    message = "验证码错误次数过多，请重新获取"
+    status_code = 400
+
+
+class PasswordResetInvalid(CoreError):
+    code = "PASSWORD_RESET_INVALID"
+    message = "验证码错误或已过期，请检查或重新获取"
+    status_code = 400
+
+
+class PasswordResetAttemptsExceeded(CoreError):
+    code = "PASSWORD_RESET_ATTEMPTS_EXCEEDED"
     message = "验证码错误次数过多，请重新获取"
     status_code = 400
