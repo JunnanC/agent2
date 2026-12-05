@@ -30,9 +30,17 @@ export function Register() {
   };
 
   const showError = (reason: unknown) => {
-    const payload = (reason as { payload?: { code?: string; message?: string; detail?: { retry_after?: number } } })?.payload;
-    if (payload?.code === "RATE_LIMITED") cooldown(payload.detail?.retry_after ?? 60);
-    setError(payload?.message ?? "操作未完成，请检查网络后重试。");
+    const payload = (reason as { payload?: { code?: string; message?: string; detail?: unknown } })?.payload;
+    const detail = payload?.detail;
+    const retryAfter = detail && typeof detail === "object" && "retry_after" in detail
+      && typeof detail.retry_after === "number" ? detail.retry_after : undefined;
+    if (payload?.code === "RATE_LIMITED") cooldown(retryAfter ?? 60);
+    const detailMessage = detail && typeof detail === "object"
+      ? Object.values(detail as Record<string, unknown>)
+        .flatMap((value) => Array.isArray(value) ? value : [value])
+        .find((value): value is string => typeof value === "string")
+      : undefined;
+    setError(detailMessage ?? payload?.message ?? "操作未完成，请检查网络后重试。");
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -48,7 +56,7 @@ export function Register() {
         form.reset();
       } else {
         const values = Object.fromEntries(new FormData(form)) as {
-          email: string; username: string; display_name: string; password: string; student_number?: string;
+          email: string; display_name: string; password: string; student_number?: string;
         };
         await authFlow.register(values);
         setEmail(values.email.trim());
@@ -97,10 +105,10 @@ export function Register() {
         <input className="field" id="student-number" name="student_number" required minLength={3} maxLength={32}
           pattern={"[A-Za-z0-9._\\-]{3,32}"} autoCapitalize="none" spellCheck={false} aria-describedby="student-number-help" />
         <p className="auth-hint" id="student-number-help">用于教师按学号导入课程，仍可使用邮箱登录。请填写本人学号，绑定后不可自行修改。</p>
-        <label className="form-label" htmlFor="student-username">用户名</label>
-        <input className="field" id="student-username" name="username" minLength={3} maxLength={32} required />
         <label className="form-label" htmlFor="student-name">姓名</label>
-        <input className="field" id="student-name" name="display_name" maxLength={64} required />
+        <input className="field" id="student-name" name="display_name" minLength={1} maxLength={32} required
+          aria-describedby="student-name-help" />
+        <p className="auth-hint" id="student-name-help">姓名同时作为登录账号，支持中文、字母、数字、点、下划线或短横线。</p>
         <label className="form-label" htmlFor="student-password">密码</label>
         <input className="field" id="student-password" name="password" type="password" autoComplete="new-password" minLength={12} required />
       </fieldset>

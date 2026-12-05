@@ -8,6 +8,7 @@ import { AuthGuard } from "./guards";
 import { Login } from "@/pages/login";
 import { ActivateStudent } from "@/pages/activate-student";
 import { Register } from "@/pages/register";
+import { ForgotPassword } from "@/pages/forgot-password";
 import { Home } from "@/pages/home";
 import { Courses } from "@/pages/courses";
 import { JoinCourses } from "@/pages/join-courses";
@@ -30,6 +31,7 @@ export function App(): JSX.Element {
             <Route path="/activate" element={<ActivateStudent />} />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-email" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route element={<AuthGuard />}>
               <Route path="/" element={<Home />} />
               <Route path="/courses" element={<Courses />} />

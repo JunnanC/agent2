@@ -304,3 +304,15 @@ class PendingRegistration(models.Model):
 
     class Meta:
         db_table = "accounts_pending_registration"
+
+
+class PasswordResetChallenge(models.Model):
+    email = models.EmailField(max_length=254, unique=True)
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    last_sent_at = models.DateTimeField(null=True, blank=True)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "accounts_password_reset_challenge"

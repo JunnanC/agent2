@@ -12,6 +12,7 @@ import { LoadingState, ToastProvider } from "@edu/ui";
 import { queryClient } from "./providers";
 import { AuthGuard, PortalSSEBridge } from "./guards";
 import { Login } from "@/pages/login";
+import { ForgotPassword } from "@/pages/forgot-password";
 import ManagementConsole from "../App";
 
 export function App(): JSX.Element {
@@ -23,6 +24,7 @@ export function App(): JSX.Element {
           <PortalSSEBridge />
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route element={<AuthGuard shell={false} />}>
               <Route path="/*" element={<ManagementConsole />} />
             </Route>

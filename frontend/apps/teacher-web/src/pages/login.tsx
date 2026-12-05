@@ -56,7 +56,7 @@ export function Login() {
       onSubmit={submit}
       submitting={submitting}
       error={error}
-      footer={<Link to="/register">注册教师账号</Link>}
+      footer={<><Link to="/forgot-password">找回密码</Link>{" · "}<Link to="/register">注册教师账号</Link></>}
     />
   );
 }

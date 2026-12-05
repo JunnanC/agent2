@@ -27,6 +27,7 @@ from .metrics import PORTAL_LOGIN_TOTAL
 from .models import IdentityVerification, PlatformAdminAssignment, TeacherQualification, User
 from .permissions import IsAuthenticatedAccount, IsPlatformPortal, IsUserPortal
 from .registration import complete_registration, resend_registration_code, start_registration
+from .password_reset import complete_password_reset, request_password_reset, resend_password_reset
 from .security import (
     check_login_rate_limit,
     check_registration_rate_limit,
@@ -51,6 +52,9 @@ from .serializers import (
     LoginInputSerializer,
     MeResponseSerializer,
     PasswordChangeSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    PasswordResetResendSerializer,
     ProfileUpdateSerializer,
     QualificationGrantSerializer,
     QualificationListResponseSerializer,
@@ -272,6 +276,47 @@ class VerifyEmailView(APIView):
             context=_context(request),
         )
         return _response(request, {"status": "verified"})
+
+
+class PasswordResetRequestView(APIView):
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    def post(self, request: HttpRequest) -> Response:
+        enforce_csrf(request)
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        check_registration_rate_limit(email=serializer.validated_data["email"], ip_address=client_ip(request))
+        request_password_reset(email=serializer.validated_data["email"])
+        return _response(request, {"status": "email_sent_if_available"}, status=202)
+
+
+class PasswordResetResendView(APIView):
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    def post(self, request: HttpRequest) -> Response:
+        enforce_csrf(request)
+        serializer = PasswordResetResendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        check_registration_rate_limit(email=serializer.validated_data["email"], ip_address=client_ip(request))
+        resend_password_reset(email=serializer.validated_data["email"])
+        return _response(request, {"status": "email_sent_if_available"}, status=202)
+
+
+class PasswordResetConfirmView(APIView):
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    def post(self, request: HttpRequest) -> Response:
+        enforce_csrf(request)
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+        complete_password_reset(
+            email=values["email"], code=values["code"], new_password=values["new_password"]
+        )
+        return _response(request, {"status": "password_reset"})
 
 
 class StudentActivationInput(serializers.Serializer):
