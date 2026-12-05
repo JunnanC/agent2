@@ -67,6 +67,10 @@ def submit_overall(
                 "question_id": question.public_id,
                 "language": draft.language,
                 "files": draft.files,
+                "run_id": AssessmentRun.objects.filter(
+                    task=task, question=question, mode="FINAL", status="COMPLETED",
+                    draft_version=draft.row_version, snapshot__language=draft.language,
+                ).order_by("-created_at", "-pk").values_list("pk", flat=True).first(),
             })
     report = ReportSubmission.objects.filter(task=task).first()
     if (report.row_version if report else None) != report_version:

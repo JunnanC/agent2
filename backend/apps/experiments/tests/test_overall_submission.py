@@ -6,9 +6,11 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.core.models import ObjectAsset
 from apps.experiments.grade_release import _snapshot
-from apps.experiments.models import AssessmentSession, CodeDraft, TaskPublication
+from apps.experiments.models import AssessmentRun, AssessmentSession, CodeDraft, TaskPublication
 from apps.reports.models import ReportSubmission
+from apps.workspaces.models import WorkspaceSnapshot
 
 from . import test_direct_experiment as direct_fixture
 from .test_direct_experiment import word_file
@@ -211,3 +213,85 @@ class TestOverallSubmission(TestCase):
         )
         result = _snapshot(task)
         assert result["status"] == "NOT_SUBMITTED" and result["score"] == "0.00"
+
+    def test_report_only_extension_keeps_the_workbench_editable(self):
+        self.check_report_only_extension(entered=True)
+
+    def test_report_only_extension_allows_entering_for_the_first_time(self):
+        self.check_report_only_extension(entered=False)
+
+    def test_choice_and_report_extension_allows_entering_for_the_first_time(self):
+        self.check_report_only_extension(entered=False, report_only=False)
+
+    def check_report_only_extension(self, *, entered, report_only=True):
+        publication = self.make_publication(report_only=report_only)
+        task = publication.tasks.get()
+        self.path = f"/api/v2/tasks/{task.public_id}"
+        if entered:
+            assert self.post("/workspace", {}, "enter-report-only").status_code == 200
+        ended = timezone.now() - timedelta(minutes=1)
+        future = timezone.now() + timedelta(days=1)
+        TaskPublication.objects.filter(pk=publication.pk).update(window_end=ended, status="CLOSED")
+        type(task).objects.filter(pk=task.pk).update(effective_deadline=future)
+
+        response = self.student_client.get(self.path + "/assessment", **self.student_headers)
+        assert response.status_code == 200, response.content
+        data = response.json()["data"]
+        assert all(part["editable"] for part in data["parts"])
+        assert all(section["editable"] for section in data["sections"])
+        assert not data["review_only"]
+        assert self.post("/workspace", {}, "enter-extended-report-only").status_code == 200
+        assert AssessmentSession.objects.filter(task=task).exists()
+        report = self.student_client.get(self.path + "/report", **self.student_headers)
+        assert report.status_code == 200, report.content
+        assert report.json()["data"]["editable"]
+
+    def test_teacher_results_belong_to_the_code_frozen_at_overall_submission(self):
+        self.check_frozen_code_results(edit_code=True)
+
+    def test_teacher_can_still_see_results_for_the_submitted_code_version(self):
+        self.check_frozen_code_results(edit_code=False)
+
+    def test_teacher_results_do_not_come_from_a_different_language(self):
+        self.check_frozen_code_results(edit_code=False, run_language="c")
+
+    def check_frozen_code_results(self, *, edit_code, run_language="python"):
+        _, task, question = self.prepare(program=True)
+        draft_path = self.path + f"/questions/{question.public_id}/code/python"
+        draft = self.student_client.get(draft_path, **self.student_headers).json()["data"]
+        asset = ObjectAsset.objects.create(
+            bucket="test", object_key="old-code", owner_type="WORKSPACE_TASK",
+            owner_ref=task.public_id, purpose="SOURCE_SNAPSHOT", digest_sha256="a" * 64,
+            size_bytes=1, scan_status="CLEAN",
+        )
+        snapshot = WorkspaceSnapshot.objects.create(
+            task=task, question=question, asset=asset, version_no=1, client_seq=1,
+            digest_sha256="a" * 64, saved_at=timezone.now(), language=run_language,
+        )
+        results = [{"number": 1, "passed": False, "actual_output": "old code output"}]
+        AssessmentRun.objects.create(
+            task=task, question=question, snapshot=snapshot, mode="FINAL", status="COMPLETED",
+            result_status="FAILED", draft_version=draft["row_version"], case_results=results,
+        )
+        version = draft["row_version"]
+        files = draft["files"]
+        if edit_code:
+            files = {"main.py": "print('new code')"}
+            saved = self.student_client.put(
+                draft_path, {"files": files}, content_type="application/json",
+                HTTP_IF_MATCH=f'"{version}"', **self.student_headers,
+            )
+            assert saved.status_code == 200, saved.content
+            version = saved.json()["data"]["row_version"]
+        body = {
+            "choices": {}, "programs": {
+                question.public_id: {"language": "python", "row_version": version},
+            }, "report_version": None, "confirm_incomplete": True,
+        }
+        assert self.post("/assessment/submit", body, "changed-code").status_code == 200
+        response = self.teacher.get(self.teaching + "/assessment", **self.teacher_headers)
+        assert response.status_code == 200, response.content
+        data = response.json()["data"]
+        assert data["sources"][0]["files"] == files
+        expected = results if not edit_code and run_language == "python" else []
+        assert data["sections"][0]["questions"][0]["case_results"] == expected

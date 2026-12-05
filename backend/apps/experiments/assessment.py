@@ -360,8 +360,8 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
                 "COMPLETED", "CANCELLED", "EXPIRED", "FAILED", "ARCHIVING",
             } and now < deadline,
         })
-    parts = part_scores(task, student=True) if session or direct and released else []
-    if session or direct and released:
+    parts = part_scores(task, student=True) if session or direct else []
+    if session or direct:
         sections = [
             {**section, **next(part for part in parts if part["kind"] == section["kind"])}
             for section in sections
@@ -370,7 +370,7 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
         (publication.status == "CLOSED" or now >= max(
             publication.window_end, task.effective_deadline or publication.window_end,
         ))
-        and not any(section["editable"] for section in sections)
+        and not any(part["editable"] for part in (parts or sections))
         and not PartRedo.objects.filter(task=task, redo_until__gt=now).exists()
     )
     report_template = publication.assessment_report_template
