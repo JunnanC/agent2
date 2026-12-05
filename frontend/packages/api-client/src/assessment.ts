@@ -553,5 +553,5 @@ export const labAssessmentApi = {
     }).then((r) => r.data),
   publishedGrade: (taskId: string) =>
     request<{ score: string; max_score: string }>(`${taskPath(taskId)}/published-grade`).then((r) => r.data),
-  reviewedReportUrl: (taskId: string) => `/api/v2${taskPath(taskId)}/report/reviewed`,
+  reviewedReportUrl: (taskId: string, preview = false) => `/api/v2${taskPath(taskId)}/report/reviewed${preview ? "?preview=1" : ""}`,
 };

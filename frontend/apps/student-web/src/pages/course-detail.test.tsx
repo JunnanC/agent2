@@ -122,7 +122,7 @@ it("零章节时问答可直接返回课程信息，进入问答不加载日历"
   expect(await screen.findByRole("heading", { name: "课程信息" })).toBeInTheDocument();
   expect(screen.queryByText("课程摘要")).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: course.title, level: 1 })).toBeVisible();
-  expect(screen.getByRole("link", { name: "我的课程" })).toHaveAttribute("href", "/courses");
+  expect(screen.getByRole("link", { name: "返回工作台" })).toHaveAttribute("href", "/");
   expect(screen.queryByText("课程空间")).not.toBeInTheDocument();
   expect(screen.queryByText("完整课程说明")).not.toBeInTheDocument();
   expect(screen.queryByText("程序设计")).not.toBeInTheDocument();

@@ -319,12 +319,13 @@ class UserAgentMessageStreamView(AgentAPIView):
     ) -> StreamingHttpResponse:
         from apps.core.errors import ResourceNotFound
 
-        from .models import AgentMessage
         from .streaming import message_events
 
         session = session_for_user(actor=request.user, session_id=session_id)
-        if not AgentMessage.objects.filter(
-            session=session, public_id=message_id, role="USER",
+        from .selectors import current_messages
+
+        if not current_messages(session).filter(
+            public_id=message_id, role="USER",
         ).exists():
             raise ResourceNotFound()
         response = StreamingHttpResponse(message_events(

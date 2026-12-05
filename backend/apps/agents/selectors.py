@@ -1,4 +1,4 @@
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from apps.accounts.models import User
 from apps.core.errors import ResourceNotFound
@@ -83,6 +83,7 @@ def profiles_for_course(*, actor: User, course_id: str) -> QuerySet[CourseAgentP
 def session_for_user(*, actor: User, session_id: str) -> AgentSession:
     try:
         return AgentSession.objects.select_related(
+            "student",
             "course",
             "enrollment",
             "task",
@@ -98,7 +99,15 @@ def session_for_user(*, actor: User, session_id: str) -> AgentSession:
 
 def messages_for_user(*, actor: User, session_id: str) -> QuerySet[AgentMessage]:
     session = session_for_user(actor=actor, session_id=session_id)
-    return AgentMessage.objects.filter(session=session).order_by("created_at", "id")
+    return current_messages(session).order_by("created_at", "id")
+
+
+def current_messages(session: AgentSession) -> QuerySet[AgentMessage]:
+    """Clear product history on login while retaining immutable audit/usage facts."""
+    boundary = session.student.last_login_at or session.created_at
+    return AgentMessage.objects.filter(session=session, created_at__gte=boundary).filter(
+        Q(reply_to__isnull=True) | Q(reply_to__created_at__gte=boundary),
+    )
 
 
 def teaching_knowledge_bases(*, actor: User, course_id: str) -> QuerySet[KnowledgeBase]:

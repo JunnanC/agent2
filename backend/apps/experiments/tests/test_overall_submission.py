@@ -218,12 +218,27 @@ class TestOverallSubmission(TestCase):
         report.refresh_from_db()
         assert report.review_status == "READY" and report.status == "GRADED"
         assert str(report.score) == "12.00" and report.feedback == "人工评语"
+
+        # A manual release takes effect immediately even before the scheduled deadline.
+        analytics_url = self.course_url + "/analytics/grades"
+        before = self.teacher.get(analytics_url, **self.teacher_headers).json()["data"]
+        assert before["experiments"] == []
         assert publication.window_end > timezone.now()
         assert release_status(publication)["submission_closed"]
         released = release_grades(publication, actor=self.owner)
         assert released["grades_published_at"]
         report.refresh_from_db()
         assert str(report.score) == "12.00" and report.feedback == "人工评语"
+        after = self.teacher.get(analytics_url, **self.teacher_headers).json()["data"]
+        assert [row["publication_id"] for row in after["experiments"]] == [publication.public_id]
+        assert after["students"][0]["score"] == 12
+        assert after["results"][0]["task_id"] == task.public_id
+        exported = self.teacher.get(
+            analytics_url + "/export", {"publication_ids": publication.public_id},
+            **self.teacher_headers,
+        )
+        assert exported.status_code == 200
+        assert publication.title in exported.json()["data"]["csv"]
 
     def test_hidden_case_details_are_in_the_frozen_teacher_answer_only(self):
         from apps.experiments.assessment_review_views import teacher_case_results

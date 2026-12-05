@@ -1,0 +1,11 @@
+.teacher-portal .completion-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.teacher-portal .completion-metrics .metric:nth-child(n) {
+  border-bottom: 0;
+}
+@media (max-width: 480px) {
+  .teacher-portal .completion-metrics { grid-template-columns: minmax(0, 1fr); }
+  .teacher-portal .completion-metrics .metric { border-left: 0; }
+  .teacher-portal .completion-metrics .metric + .metric { border-top: 1px solid var(--line); }
+}

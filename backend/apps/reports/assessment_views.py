@@ -4,10 +4,10 @@ from io import BytesIO
 
 from django.core.files.uploadedfile import UploadedFile
 from django.db.models import Q
-from django.http import FileResponse, HttpRequest
+from django.http import FileResponse, HttpRequest, HttpResponse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
@@ -27,6 +27,7 @@ from apps.experiments.serializers import publication_data
 from apps.experiments.views import IDEMPOTENCY_KEY, IF_MATCH, _body, _idempotent, _response
 
 from .assessment_reports import attach_template, grade_report, report_data, submit_report
+from .docx_preview import preview_html
 from .models import ReportSubmission
 from .word_review import annotated_docx, asset_bytes, document_paragraphs
 
@@ -255,11 +256,17 @@ class AssessmentPartsView(APIView):
 class StudentReviewedReportDownloadView(APIView):
     permission_classes = [IsUserPortal]
 
-    @extend_schema(responses={
-        (200, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"):
-        OpenApiTypes.BINARY,
-    })
-    def get(self, request: HttpRequest, task_id: str) -> FileResponse:
+    @extend_schema(
+        parameters=[OpenApiParameter(
+            "preview", bool, description="Preview the reviewed Word report",
+        )],
+        responses={
+            (200, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"):
+            OpenApiTypes.BINARY,
+            (200, "text/html"): OpenApiTypes.STR,
+        },
+    )
+    def get(self, request: HttpRequest, task_id: str) -> HttpResponse:
         task = _task(request.user, task_id)
         publication = task.publication
         report = ReportSubmission.objects.select_related("asset").filter(
@@ -275,6 +282,17 @@ class StudentReviewedReportDownloadView(APIView):
             )
         except Exception as exc:
             raise StateConflict(detail={"report": "review_file_unavailable"}) from exc
+        if request.query_params.get("preview") == "1":
+            result = HttpResponse(
+                preview_html(content, "实验报告-已批阅.docx"),
+                content_type="text/html; charset=utf-8",
+            )
+            result["Content-Security-Policy"] = (
+                "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+            )
+            result["Cache-Control"] = "private, no-store"
+            result["X-Content-Type-Options"] = "nosniff"
+            return result
         result = FileResponse(
             BytesIO(content), as_attachment=True, filename="实验报告-已批阅.docx",
             content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",

@@ -10,6 +10,7 @@ class RetrievalCandidate:
     score: float
     asset_id: str | None = None
     audience: dict[str, Any] = field(default_factory=dict)
+    url: str = ""
 
 
 @dataclass(frozen=True)

@@ -48,10 +48,9 @@ def current_released_results(
     publications = list(
         TaskPublication.objects.filter(
             Q(template_version__isnull=True, grades_published_at__lte=now)
-            | Q(template_version__isnull=False, score_release_at__lte=now),
+            | Q(template_version__isnull=False, score_release_at__lte=now, window_end__lte=now),
             course=course,
             retake_of__isnull=True,
-            window_end__lte=now,
             status__in=(TaskPublication.Status.PUBLISHED, TaskPublication.Status.CLOSED),
         ).order_by("window_end", "pk")
     )

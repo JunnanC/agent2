@@ -58,7 +58,10 @@ export function AttachmentReport({ taskId, onChange, requirements, readOnly = fa
       {data.comments?.length ? <ol aria-label="教师批注">{data.comments.map((comment, index) =>
         <li key={index}>第 {comment.paragraph} 段 · {comment.text}</li>)}</ol> : null}
       <p>{data.signer} · {formatDateTime(data.released_at)}</p>
-      <a className="btn" href={labAssessmentApi.reviewedReportUrl(taskId)}>下载已批阅 Word</a>
+      <div className="asset-actions">
+        <a className="btn" href={labAssessmentApi.reviewedReportUrl(taskId, true)} target="_blank" rel="noopener noreferrer">预览已批阅 Word</a>
+        <a className="btn" href={labAssessmentApi.reviewedReportUrl(taskId)}>下载已批阅 Word</a>
+      </div>
     </>}
     {!readOnly && data.editable && <form ref={form} className="assessment-report-upload" onSubmit={(event) => { event.preventDefault(); void upload(); }}>
       <label>{data.direct_assessment ? "Word 报告" : "报告附件"}<input type="file"

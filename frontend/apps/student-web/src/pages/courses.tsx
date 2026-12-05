@@ -23,7 +23,7 @@ export function Courses() {
 
   return (
     <>
-      <Link className="back student-back" to="/">‹ 返回概览</Link>
+      <Link className="back student-back" to="/">‹ 返回工作台</Link>
       <header className="student-overview-heading courses-heading">
         <h1>我的课程</h1>
         <Link className="btn primary" to="/courses/join">加入课程</Link>
