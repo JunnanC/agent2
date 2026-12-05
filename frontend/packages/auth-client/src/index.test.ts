@@ -52,6 +52,17 @@ describe("auth-client request", () => {
     expect(result.etag ?? null).toBeNull();
   });
 
+  it.each([{}, { randomUUID: undefined }])("generates mutation keys when randomUUID is unavailable", async (browserCrypto) => {
+    vi.stubGlobal("crypto", browserCrypto);
+    const key = newIdempotencyKey();
+    expect(key).toMatch(/^req-/);
+    expect(newIdempotencyKey()).not.toBe(key);
+    await request("/tasks", { method: "POST", body: {}, idempotencyKey: key });
+    const init = vi.mocked(fetch).mock.calls.at(-1)![1]!;
+    expect(new Headers(init.headers).get("Idempotency-Key")).toBe(key);
+    expect(new Headers(init.headers).get("X-Request-ID")).toMatch(/^req-/);
+  });
+
   it("submits email and a leading-zero code without a legacy token", async () => {
     vi.mocked(fetch).mockImplementation(async () => jsonResponse(200, okEnvelope));
     await authFlow.verifyEmail("student@example.edu", "000007");

@@ -36,7 +36,7 @@ vi.mock("@edu/auth-client", async (original) => {
     return { data, meta: { total: Array.isArray(data) ? data.length : 0 } };
   }) };
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) { this.open = false; });
@@ -148,6 +148,23 @@ it("keeps a failed review pending and preserves its reason for retry", async () 
   expect(await screen.findByText("数据已被其他操作更新，请关闭弹窗并刷新列表后重试")).toBeInTheDocument();
   expect(screen.getByLabelText("审核原因")).toHaveValue("已核实教师资料");
   expect(screen.getByText("待审核", { selector: "span.status" })).toBeInTheDocument();
+  client.clear();
+});
+
+it.each([true, false])("opens and submits teacher review without randomUUID (approve=%s)", async (approve) => {
+  // LAN HTTP origins do not expose the secure-context-only randomUUID API.
+  vi.stubGlobal("crypto", {});
+  const client = show("/teachers?qualification=PENDING");
+  fireEvent.click(await screen.findByRole("button", { name: approve ? "通过审核" : "拒绝申请" }));
+  expect(await screen.findByRole("heading", { name: approve ? "通过教师审核" : "拒绝教师申请" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("审核原因"), { target: { value: "审核资料" } });
+  fireEvent.click(screen.getByRole("button", { name: approve ? "确认通过" : "确认拒绝" }));
+  await waitFor(() => expect(vi.mocked(request)).toHaveBeenCalledWith(
+    approve ? "/platform/users/teacher-pending/teacher-qualification" : "/platform/teacher-qualifications/qual-pending",
+    expect.objectContaining(approve ? { method: "POST", idempotencyKey: expect.any(String), body: { reason: "审核资料" } }
+      : { method: "PATCH", body: { status: "REJECTED", reason: "审核资料" } }),
+  ));
+  expect(await screen.findByText(approve ? "教师资格已通过，可登录教师门户" : "教师申请已拒绝")).toBeInTheDocument();
   client.clear();
 });
 

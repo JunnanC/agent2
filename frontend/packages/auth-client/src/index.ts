@@ -206,7 +206,7 @@ export function configureRequestHooks(next: RequestHooks): void {
 }
 
 function newRequestKey(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
   return `req-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
 }
 

@@ -2,7 +2,7 @@ import { TeacherCourses } from "./TeacherCourses";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { request, ApiError } from "@edu/auth-client";
+import { request, ApiError, newIdempotencyKey } from "@edu/auth-client";
 import { AppShell } from "@edu/ui";
 import { useSession } from "../app/session";
 import { useRecentAuthGuard } from "../lib/recent-auth";
@@ -434,9 +434,9 @@ function PageContent({
           <td className="actions" data-label="操作">
             {qualificationByUser.get(u.public_id)?.status === "PENDING" && <>
               {action("通过审核", () => open({ kind: "teacher-review", account: u,
-                qualification: qualificationByUser.get(u.public_id)!, approve: true, key: crypto.randomUUID() }))}
+                qualification: qualificationByUser.get(u.public_id)!, approve: true, key: newIdempotencyKey() }))}
               {action("拒绝申请", () => open({ kind: "teacher-review", account: u,
-                qualification: qualificationByUser.get(u.public_id)!, approve: false, key: crypto.randomUUID() }), true)}
+                qualification: qualificationByUser.get(u.public_id)!, approve: false, key: newIdempotencyKey() }), true)}
             </>}
             {action("查看课程", () => setParams({ teacher: u.public_id }))}
             {action(u.account_status === "ACTIVE" ? "禁用" : "恢复", () => open({ kind: "account", account: u }), u.account_status === "ACTIVE")}
@@ -996,7 +996,7 @@ function PageContent({
                 setError("相同镜像地址和版本已存在");
                 return;
               }
-              const key = crypto.randomUUID();
+              const key = newIdempotencyKey();
               void mutate(
                 () =>
                   request(imagesPath, {
@@ -1093,7 +1093,7 @@ function PageContent({
                     request(`${imagesPath}/${i.public_id}/decide`, {
                       method: "POST",
                       ifMatch: String(i.row_version),
-                      idempotencyKey: crypto.randomUUID(),
+                      idempotencyKey: newIdempotencyKey(),
                       body: {
                         decision: disabling ? "RETIRED" : "APPROVED",
                         reason: disabling
@@ -1128,7 +1128,7 @@ function PageContent({
               () =>
                 request(`${imagesPath}/${i.public_id}/rename`, {
                   method: "POST",
-                  idempotencyKey: crypto.randomUUID(),
+                  idempotencyKey: newIdempotencyKey(),
                   ifMatch: String(i.row_version),
                   body: {
                     display_name: displayName,
@@ -1201,7 +1201,7 @@ function PageContent({
             <button
               disabled={busy}
               onClick={() => {
-                const key = crypto.randomUUID();
+                const key = newIdempotencyKey();
                 void mutate(
                   () =>
                     request(`${imagesPath}/${i.public_id}/resolve`, {
@@ -1245,7 +1245,7 @@ function PageContent({
               () =>
                 request(profilesPath, {
                   method: "POST",
-                  idempotencyKey: crypto.randomUUID(),
+                  idempotencyKey: newIdempotencyKey(),
                   body: {
                     code: String(data.get("code")).trim(),
                     name: String(data.get("name")).trim(),
@@ -1356,7 +1356,7 @@ function PageContent({
                   `${profilesPath}/${p.public_id}/${disabling ? "retire" : "activate"}`,
                   {
                     method: "POST",
-                    idempotencyKey: crypto.randomUUID(),
+                    idempotencyKey: newIdempotencyKey(),
                     ifMatch: p.row_version,
                     body: { reason },
                   },
