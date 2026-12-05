@@ -1,6 +1,9 @@
 from django.urls import path, re_path
 
 from .content_views import (
+    PlatformImportDetailView,
+    PlatformImportPrecheckView,
+    PlatformImportView,
     QuestionAnswerView,
     TeachingAnnouncementPublishView,
     TeachingChapterPrerequisiteView,
@@ -77,6 +80,15 @@ from .views import (
 )
 
 urlpatterns = [
+    path("platform/courses/<str:course_id>/enrollment-imports", PlatformImportView.as_view()),
+    path(
+        "platform/courses/<str:course_id>/enrollment-imports/precheck",
+        PlatformImportPrecheckView.as_view(),
+    ),
+    path(
+        "platform/courses/<str:course_id>/enrollment-imports/<str:job_id>",
+        PlatformImportDetailView.as_view(),
+    ),
     path(
         "teaching/courses/<str:course_id>/experiments/<str:publication_id>/course-chapter",
         TeachingExperimentChapterView.as_view(),

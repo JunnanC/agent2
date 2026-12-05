@@ -1,5 +1,4 @@
-import { TermClasses } from "./TermClasses";
-import { StudentImport } from "./StudentImport";
+import { TeacherCourses } from "./TeacherCourses";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -10,7 +9,8 @@ import { useRecentAuthGuard } from "../lib/recent-auth";
 import {
   listAll,
   splitAccounts,
-  usage,
+  measuredUsage,
+  taughtBy,
   imageAddress,
   type Account,
   type Role,
@@ -27,7 +27,6 @@ import "./console.css";
 
 const names = {
   overview: "运行概览",
-  courses: "课程与班级",
   students: "学生管理",
   teachers: "教师管理",
   images: "镜像管理",
@@ -37,7 +36,6 @@ const names = {
 };
 const navLabels = {
   overview: "概览",
-  courses: "课程",
   students: "学生",
   teachers: "教师",
   images: "镜像",
@@ -48,7 +46,6 @@ const navLabels = {
 type Page = keyof typeof names;
 const navIcons = {
   overview: "layers",
-  courses: "book",
   students: "users",
   teachers: "user",
   images: "box",
@@ -58,7 +55,6 @@ const navIcons = {
 } as const;
 const descriptions: Record<Page, string> = {
   overview: "",
-  courses: "",
   students: "",
   teachers: "",
   images: "",
@@ -71,6 +67,7 @@ function useList<T>(path: string) {
   return useQuery({
     queryKey: qk(path),
     queryFn: ({ signal }) => listAll<T>(path, signal),
+    refetchInterval: path === runtimesPath ? 30_000 : false,
   });
 }
 const accountsPath = "/platform/users",
@@ -96,7 +93,6 @@ function formatMemory(megabytes: number): string {
 type Dialog =
   | { kind: "account"; account: Account }
   | { kind: "person"; account: Account; teacher: boolean }
-  | { kind: "course"; course: Course }
   | { kind: "image"; image: Image }
   | { kind: "image-form" }
   | { kind: "image-rename"; image: Image }
@@ -116,14 +112,15 @@ export default function Console() {
     hash = location.hash.slice(1);
   const aliases: Record<string, Page> = {
     users: "students",
+    courses: "teachers",
     audit: "logs",
     governance: "overview",
     incidents: "resources",
     agents: "overview",
   };
   const candidate = path || hash || "overview";
-  const current: Page = Object.hasOwn(names, candidate)
-    ? (candidate as Page)
+  const current: Page = Object.hasOwn(names, aliases[candidate] ?? candidate)
+    ? ((aliases[candidate] ?? candidate) as Page)
     : (aliases[candidate] ?? "overview");
   useEffect(() => {
     document.title = "实验教学平台";
@@ -237,13 +234,8 @@ function PageContent({
     [toast, setToast] = useState("");
   const [params, setParams] = useSearchParams();
   const resourceTab = params.get("tab") === "health" ? "health" : "usage";
-  const classId = params.get("class") ?? "";
-  const classType = params.get("type") === "teaching" ? "teaching" : "administrative";
-  const memberPath = classType === "teaching" ? `/platform/courses/${classId}/members` : `/platform/administrative-classes/${classId}/members`;
-  const classes = useQuery({ queryKey: qk("/platform/administrative-classes"), queryFn: ({ signal }) => request<Array<{ public_id: string; name: string; code: string; status: string }>>("/platform/administrative-classes", { signal }).then((r) => r.data), enabled: current === "students" });
-  const members = useQuery({ queryKey: qk(memberPath), queryFn: ({ signal }) => request<{ class: { name: string }; members: Array<{ public_id: string; student_id: string; student_name: string }> }>(memberPath, { signal }).then((r) => r.data), enabled: current === "students" && Boolean(classId) });
-  const [courseTab, setCourseTab] = useState("info"),
-    [from, setFrom] = useState(""),
+  const teacherId = params.get("teacher") ?? params.get("person") ?? "";
+  const [from, setFrom] = useState(""),
     [to, setTo] = useState("");
   const users = useList<Account>(accountsPath),
     roles = useList<Role>(rolesPath),
@@ -272,6 +264,10 @@ function PageContent({
     [profiles.data],
   );
   const allRuntimes = useMemo(() => runtimes.data ?? [], [runtimes.data]);
+  const usageRuntimes = useMemo(
+    () => allRuntimes.filter((runtime) => runtime.driver !== "DOCKER_SWARM"),
+    [allRuntimes],
+  );
   const allAudits = useMemo(() => audits.data ?? [], [audits.data]);
   const issues = useMemo(() => {
     const items: Array<{
@@ -321,7 +317,6 @@ function PageContent({
     setDialog(value);
     setError("");
     setToast("");
-    setCourseTab("info");
   };
   const close = () => {
     if (!busy) {
@@ -363,10 +358,10 @@ function PageContent({
     </button>
   );
   const required =
-    current === "students" || current === "teachers" || current === "overview"
-      ? [users, roles, admins, courses]
-      : current === "courses"
-        ? [courses]
+    current === "students"
+      ? [users, roles, admins]
+      : current === "teachers" || current === "overview"
+        ? [users, roles, admins, courses]
         : current === "images"
           ? [images]
           : current === "profiles"
@@ -384,140 +379,39 @@ function PageContent({
       </div>
     );
   else if (current === "students") {
-    // The imported curriculum has no lab-hour metadata, so identify computing courses by subject.
-    const computingCourseTitle = /计算机|编程|程序设计|数据结构|操作系统|数据库|数据仓库|算法|机器学习|图像处理|软件工程|软件设计|软件质量|软件建模|大数据|云计算|微服务|WebUI/i;
-    const teachingClasses = allCourses
-      .filter((course) => ["PUBLISHED", "CLOSED"].includes(course.status) && computingCourseTitle.test(course.title))
-      .map((course) => ({ public_id: course.public_id, name: course.title, code: course.code, type: "teaching" }));
-    content = <>
-      {!classId && <StudentImport onComplete={() => { void refresh(); }} />}
-      {classId ? <div className="class-detail">
-        <button className="class-back" onClick={() => setParams({})}>返回班级列表</button>
-        <div className="class-detail-head">
-          <div className="class-title-line">
-            <h2>{members.data?.class.name ?? "班级学生名单"}</h2>
-            <span className="class-type-badge">{classType === "teaching" ? "教学班" : "行政班"}</span>
-            <span className="class-student-count">共 {members.data?.members.length ?? 0} 名学生</span>
-          </div>
-        </div>
-        {members.isPending ? <div className="console-list class-roster-list"><p className="empty" role="status">正在加载名单</p></div> : members.error ? <div className="console-list class-roster-list"><ErrorState error={members.error} retry={() => void members.refetch()} /></div> : <div className="console-list class-roster-list">
-          <Table headings={["学生", "账号状态", "操作"]} className="class-roster-table" empty={!members.data?.members.length} emptyText="该班级暂无学生名单">
-            {(members.data?.members ?? []).map((member) => { const user = users.data?.find((item) => item.public_id === member.student_id); return <tr key={member.public_id}><td data-label="成员"><strong>{member.student_name}</strong><span className="mono muted">{member.student_id}</span></td><td data-label="账号状态"><Status value={user?.account_status} /></td><td data-label="操作">{user && action("详情", () => open({ kind: "person", account: user, teacher: false }))}</td></tr>; })}
-          </Table>
-        </div>}
-      </div> : classes.isPending ? <p role="status">正在加载班级</p> : classes.error ? <ErrorState error={classes.error} retry={() => void classes.refetch()} /> : <List rows={[...teachingClasses, ...(classes.data ?? []).filter((item) => item.status === "ACTIVE").map((item) => ({ ...item, type: "administrative" }))]} text={(item) => `${item.name} ${item.code}`} placeholder="搜索班级名称或代码" headings={["班级", "代码", "类型", "操作"]} storageKey="admin-classes-list" tableClassName="classes-table" reserveRows render={(item) => <tr key={`${item.type}-${item.public_id}`}><td data-label="班级">{item.name}</td><td data-label="代码">{item.code}</td><td data-label="类型">{item.type === "teaching" ? "教学班" : "行政班"}</td><td data-label="操作">{action("查看学生名单", () => setParams({ class: item.public_id, type: item.type }))}</td></tr>} />}
-    </>;
+    content = <List rows={people.students}
+      text={(u) => `${u.display_name} ${u.student_number ?? ""} ${u.username} ${u.email} ${u.public_id}`}
+      states={accountStates} state={(u) => u.account_status}
+      placeholder="搜索学生姓名、学号、用户名或邮箱" storageKey="admin-student-accounts"
+      headings={["学生", "学号", "邮箱", "账号状态", "操作"]} tableClassName="student-accounts-table"
+      render={(u) => <tr key={u.public_id}>
+        <td data-label="学生"><div className="roster-identity"><strong>{u.display_name}</strong><span className="mono muted">{u.username}</span></div></td>
+        <td data-label="学号" className="mono">{u.student_number || "—"}</td>
+        <td data-label="邮箱">{u.email}</td><td data-label="账号状态"><Status value={u.account_status} /></td>
+        <td data-label="操作" className="actions">
+          {action("详情", () => open({ kind: "person", account: u, teacher: false }))}
+          {action(u.account_status === "ACTIVE" ? "禁用账号" : "恢复账号", () => open({ kind: "account", account: u }), u.account_status === "ACTIVE")}
+        </td>
+      </tr>} />;
   } else if (current === "teachers") {
-    const isTeacher = current === "teachers",
-      data = isTeacher ? people.teachers : people.students;
-    content = (
-      <List
-        rows={data}
-        text={(u) =>
-          `${u.display_name} ${u.public_id} ${u.email} ${u.username}`
-        }
-        states={accountStates}
-        state={(u) => u.account_status}
-        placeholder="搜索姓名、账号 ID 或邮箱"
-        headings={[
-          isTeacher ? "教师 / ID" : "学生 / ID",
-          "邮箱",
-          ...(isTeacher ? ["创建课程数量"] : []),
-          "账号状态",
-          "操作",
-        ]}
-        render={(u) => (
-          <tr key={u.public_id}>
-            <td data-label={isTeacher ? "教师 / ID" : "学生 / ID"}>
-              <strong>{u.display_name}</strong>
-              <span className="mono muted">{u.public_id}</span>
-            </td>
-            <td data-label="邮箱">{u.email}</td>
-            {isTeacher && (
-              <td className="num" data-label="创建课程">
-                {allCourses.filter((c) => c.owner_id === u.public_id).length}
-              </td>
-            )}
-            <td data-label="账号状态">
-              <Status value={u.account_status} />
-            </td>
-            <td className="actions" data-label="操作">
-              {action("详情", () =>
-                open({ kind: "person", account: u, teacher: isTeacher }),
-              )}
-              {action(isTeacher ? "按学期查开课" : "按学期查课表", () => go("courses", undefined, {
-                person: u.public_id, role: isTeacher ? "TEACHER" : "STUDENT",
-              }))}
-              {action(
-                u.account_status === "ACTIVE" ? "禁用" : "恢复",
-                () => open({ kind: "account", account: u }),
-                u.account_status === "ACTIVE",
-              )}
-            </td>
-          </tr>
-        )}
-      />
-    );
-  } else if (current === "courses") {
-    content = (
-      <>
-        <TermClasses teachers={people.teachers} students={people.students} />
-        <details><summary>全部课程与治理记录</summary>
-        <List
-          rows={allCourses}
-          text={(c) => `${c.title} ${c.public_id} ${c.code} ${c.owner_name}`}
-          states={["PUBLISHED", "DRAFT", "CLOSED", "ARCHIVED"].map(
-            (s) =>
-              [
-                s,
-                {
-                  PUBLISHED: "已发布",
-                  DRAFT: "草稿",
-                  CLOSED: "已关闭",
-                  ARCHIVED: "已归档",
-                }[s]!,
-              ] as [string, string],
-          )}
-          state={(c) => c.status}
-          placeholder="搜索课程名称、ID 或教师"
-          tableClassName="courses-table"
-          reserveRows
-          headings={[
-            "课程 / ID",
-            "任课教师",
-            "学生人数",
-            "课程状态",
-            "教学时间",
-            "操作",
-          ]}
-          render={(c) => (
-            <tr key={c.public_id}>
-              <td data-label="课程 / ID">
-                <strong>{c.title}</strong>
-                <span className="mono muted">{c.public_id}</span>
-              </td>
-              <td data-label="任课教师">{c.owner_name}</td>
-              <td className="num" data-label="学生人数">{c.active_enrollment_count}</td>
-              <td data-label="课程状态">
-                <Status value={c.status} />
-              </td>
-              <td className="mono muted" data-label="教学时间">{date(c.teaching_start)}</td>
-              <td className="actions" data-label="操作">
-                {action("详情", () => open({ kind: "course", course: c }))}
-                <button
-                  className="link danger"
-                  disabled
-                  title="后端课程下架能力尚未开放"
-                >
-                  下架
-                </button>
-              </td>
-            </tr>
-          )}
-        />
-        </details>
-      </>
-    );
+    const teacher = people.teachers.find((user) => user.public_id === teacherId);
+    content = teacherId ? (teacher ? <TeacherCourses teacher={teacher} courses={allCourses} refresh={refresh}
+      onAccount={(id) => { const account = users.data?.find((user) => user.public_id === id); if (account) open({ kind: "account", account }); }} />
+      : <div className="empty">未找到此教师。<button className="link" onClick={() => setParams({})}>返回教师列表</button></div>)
+      : <List rows={people.teachers}
+        text={(u) => `${u.display_name} ${u.public_id} ${u.email} ${u.username}`}
+        states={accountStates} state={(u) => u.account_status} placeholder="搜索教师姓名、账号 ID 或邮箱"
+        headings={["教师 / ID", "邮箱", "授课数量", "账号状态", "操作"]}
+        render={(u) => <tr key={u.public_id}>
+          <td data-label="教师 / ID"><button className="link course-title" onClick={() => setParams({ teacher: u.public_id })}>{u.display_name}</button><span className="mono muted">{u.public_id}</span></td>
+          <td data-label="邮箱">{u.email}</td>
+          <td className="num" data-label="授课数量">{allCourses.filter((c) => taughtBy(c, u.public_id)).length}</td>
+          <td data-label="账号状态"><Status value={u.account_status} /></td>
+          <td className="actions" data-label="操作">
+            {action("查看课程", () => setParams({ teacher: u.public_id }))}
+            {action(u.account_status === "ACTIVE" ? "禁用" : "恢复", () => open({ kind: "account", account: u }), u.account_status === "ACTIVE")}
+          </td>
+        </tr>} />;
   } else if (current === "images") {
     content = (
       <>
@@ -755,26 +649,23 @@ function PageContent({
         ) : (
           <>
             <div className="node-grid">
-              {allRuntimes.map((r) => (
+              {usageRuntimes.map((r) => (
                 <section key={r.public_id} className="panel">
                   <div className="panel-head">
                     <h2>{r.name}</h2>
                     <span className="mono muted">{r.code}</span>
                   </div>
                   <Meter
-                    label="CPU 资源占用"
-                    percent={usage(
-                      r.capacity_cpu_millicores,
-                      r.available_cpu_millicores,
-                    )}
-                    caption={`容量 ${r.capacity_cpu_millicores == null ? "—" : r.capacity_cpu_millicores / 1000} vCPU`}
+                    label="容器 CPU 使用率"
+                    percent={measuredUsage(r, "cpu")}
+                    caption={`Docker 引擎共 ${r.usage?.cpu_total_cores ?? "—"} vCPU`}
                   />
                   <Meter
-                    label="内存资源占用"
-                    percent={usage(r.capacity_memory_mb, r.available_memory_mb)}
-                    caption={`容量 ${r.capacity_memory_mb == null ? "—" : (r.capacity_memory_mb / 1024).toFixed(1)} GB`}
+                    label="容器内存使用率"
+                    percent={measuredUsage(r, "memory")}
+                    caption={`容器使用 ${r.usage?.memory_used_mb ?? "—"} MB / 引擎总内存 ${r.usage?.memory_total_mb ?? "—"} MB`}
                   />
-                  <p className="muted">磁盘占用：未提供</p>
+                  <p className="muted">采样时间：{date(r.usage?.sampled_at)} · 每 30 秒更新</p>
                 </section>
               ))}
             </div>
@@ -844,30 +735,27 @@ function PageContent({
               <p className="muted">正在加载资源</p>
             ) : runtimes.error ? (
               <ErrorState error={runtimes.error} retry={refresh} />
-            ) : !allRuntimes.length ? (
+            ) : !usageRuntimes.length ? (
               <div className="empty">暂无运行环境</div>
             ) : (
-              allRuntimes.map((r) => (
+              usageRuntimes.map((r) => (
                 <div className="overview-runtime" key={r.public_id}>
                   <div className="panel-head">
                     <strong>{r.name}</strong>
                     <span className="mono muted">{r.code}</span>
                   </div>
                   <Meter
-                    label="CPU"
-                    percent={usage(
-                      r.capacity_cpu_millicores,
-                      r.available_cpu_millicores,
-                    )}
+                    label="容器 CPU"
+                    percent={measuredUsage(r, "cpu")}
                   />
                   <Meter
-                    label="内存"
-                    percent={usage(r.capacity_memory_mb, r.available_memory_mb)}
+                    label="容器内存"
+                    percent={measuredUsage(r, "memory")}
                   />
                 </div>
               ))
             )}
-            <p className="muted">显示运行适配器配置的容量与可用量，不代表独立物理服务器或实时 CPU 利用率；历史采样尚未接入</p>
+            <p className="muted">显示 Docker 容器合计使用量，占 Docker 引擎总 CPU 和内存的比例。每 30 秒更新；缺失、失败或超过两分钟的采样显示为未提供。</p>
           </section>
           <section className="panel">
             <div className="panel-head">
@@ -931,7 +819,7 @@ function PageContent({
       wide = true;
     if (dialog.kind === "person") {
       const u = dialog.account,
-        owned = allCourses.filter((c) => c.owner_id === u.public_id);
+        owned = allCourses.filter((c) => taughtBy(c, u.public_id));
       title = u.display_name;
       body = (
         <>
@@ -941,11 +829,12 @@ function PageContent({
               ["账号状态", <Status value={u.account_status} />],
               ["邮箱", u.email],
               ["用户名", u.username],
+              ["学号", u.student_number || "—"],
             ]}
           />
           {dialog.teacher ? (
             <>
-              <h3>创建的课程 · {owned.length} 门</h3>
+              <h3>所授课程 · {owned.length} 门</h3>
               {courses.error ? (
                 <ErrorState error={courses.error} retry={refresh} />
               ) : (
@@ -957,7 +846,7 @@ function PageContent({
                     <tr key={c.public_id}>
                       <td data-label="课程">
                         {action(c.title, () =>
-                          open({ kind: "course", course: c }),
+                          { close(); go("teachers", undefined, { teacher: u.public_id, course: c.public_id }); },
                         )}
                         <div className="mono muted">{c.public_id}</div>
                       </td>
@@ -971,7 +860,7 @@ function PageContent({
               )}
             </>
           ) : (
-            <p className="muted">学生所在班级由任课教师维护；如需核对名单，请在「学生管理」里按班级查看</p>
+            <p className="muted">课程学生名单和批量导入位于「教师管理 → 所授课程」。</p>
           )}
         </>
       );
@@ -1028,46 +917,6 @@ function PageContent({
             </button>
           </div>
         </form>
-      );
-    } else if (dialog.kind === "course") {
-      const c = dialog.course;
-      title = c.title;
-      body = (
-        <>
-          <p className="mono muted">{c.public_id} · 一门课程 / 一个教学班</p>
-          <div className="tabs">
-            {[
-              ["info", "课程信息"],
-              ["members", "学生名单"],
-              ["experiments", "实验安排"],
-            ].map(([key, label]) => (
-              <button
-                key={key}
-                className={courseTab === key ? "active" : ""}
-                onClick={() => setCourseTab(key ?? "info")}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {courseTab === "info" ? (
-            <Fields
-              values={[
-                ["课程 ID", <span className="mono">{c.public_id}</span>],
-                ["课程状态", <Status value={c.status} />],
-                ["任课教师", c.owner_name],
-                ["学生人数", `${c.active_enrollment_count} 人`],
-                ["教学开始", date(c.teaching_start)],
-                ["教学结束", date(c.teaching_end)],
-              ]}
-            />
-          ) : (
-            <div className="empty">
-              {courseTab === "members" ? "课程学生名单" : "课程实验安排"}
-              由任课教师维护；如需修改名单，请联系课程教师
-            </div>
-          )}
-        </>
       );
     } else if (dialog.kind === "image-form") {
       title = "新增镜像";
@@ -1516,17 +1365,17 @@ function PageContent({
             ["健康状态", <Status value={r.health_status} />],
             ["最近检查", date(r.last_health_at)],
             [
-              "CPU 占用",
-              usage(r.capacity_cpu_millicores, r.available_cpu_millicores) ==
+              "容器 CPU 使用率",
+              measuredUsage(r, "cpu") ==
               null
                 ? "未提供"
-                : `${usage(r.capacity_cpu_millicores, r.available_cpu_millicores)}%`,
+                : `${measuredUsage(r, "cpu")}%`,
             ],
             [
-              "内存占用",
-              usage(r.capacity_memory_mb, r.available_memory_mb) == null
+              "容器内存使用率",
+              measuredUsage(r, "memory") == null
                 ? "未提供"
-                : `${usage(r.capacity_memory_mb, r.available_memory_mb)}%`,
+                : `${measuredUsage(r, "memory")}%`,
             ],
           ]}
         />

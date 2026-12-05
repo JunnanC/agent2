@@ -26,14 +26,14 @@ def run_copy_job(self: Any, job_id: str, actor_id: int, trace_id: str = "") -> s
 
 @shared_task(bind=True, max_retries=3, queue="q_content")
 def run_enrollment_import_precheck(
-    self: Any, job_id: str, actor_id: int, trace_id: str = ""
+    self: Any, job_id: str, actor_id: int, trace_id: str = "", *, portal: str = "TEACHING"
 ) -> str:
     try:
         actor = User.objects.get(pk=actor_id)
         job = precheck_import_job(
             job_id=job_id,
             actor=actor,
-            context=ActorContext(actor.public_id, "TEACHING", trace_id),
+            context=ActorContext(actor.public_id, portal, trace_id),
         )
         return job.public_id
     except Exception as exc:
@@ -47,13 +47,15 @@ def run_enrollment_import_precheck(
 
 
 @shared_task(bind=True, max_retries=3, queue="q_content")
-def run_enrollment_import(self: Any, job_id: str, actor_id: int, trace_id: str = "") -> str:
+def run_enrollment_import(
+    self: Any, job_id: str, actor_id: int, trace_id: str = "", *, portal: str = "TEACHING"
+) -> str:
     try:
         actor = User.objects.get(pk=actor_id)
         job = execute_import(
             job_id=job_id,
             actor=actor,
-            context=ActorContext(actor.public_id, "TEACHING", trace_id),
+            context=ActorContext(actor.public_id, portal, trace_id),
         )
         return job.public_id
     except Exception as exc:

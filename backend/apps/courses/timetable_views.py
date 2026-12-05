@@ -315,6 +315,9 @@ class PlatformTeachingClassMembersView(APIView):
                         "public_id": item.public_id,
                         "student_id": item.student.public_id,
                         "student_name": item.student.display_name,
+                        "student_number": item.student.student_number,
+                        "account_status": item.student.account_status,
+                        "activated_at": item.activated_at,
                     }
                     for item in enrollments
                 ],

@@ -5,8 +5,10 @@ import {
   listAll,
   splitAccounts,
   usage,
+  measuredUsage,
   type Account,
   type Role,
+  type Runtime,
 } from "./api";
 
 vi.mock("@edu/auth-client", () => ({ request: vi.fn() }));
@@ -58,6 +60,17 @@ describe("management data boundaries", () => {
     expect(usage(100, 100)).toBe(0);
     expect(usage(100, 150)).toBe(0);
     expect(usage(100, -20)).toBe(100);
+  });
+  it("uses fresh measured CPU usage and hides stale or failed samples", () => {
+    const now = Date.now();
+    const runtime = { status: "ENABLED", health_status: "HEALTHY", usage: {
+      status: "AVAILABLE", sampled_at: new Date(now).toISOString(), cpu_percent: 24.5, memory_percent: 0,
+    } } as Runtime;
+    expect(measuredUsage(runtime, "cpu", now)).toBe(24.5);
+    expect(measuredUsage(runtime, "memory", now)).toBe(0);
+    expect(measuredUsage(runtime, "cpu", now + 121_000)).toBeNull();
+    runtime.usage!.status = "UNAVAILABLE";
+    expect(measuredUsage(runtime, "cpu", now)).toBeNull();
   });
   it("preserves registry ports and separates image version from address", () => {
     expect(

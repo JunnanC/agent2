@@ -240,7 +240,7 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
       <DirectInvite courseId={courseId} onAdded={refreshMembers} />
       <Panel title={<h2>学生导入</h2>} actions={<Button size="sm" disabled={prechecking || importing}
         onClick={() => fileInputRef.current?.click()}>选择文件</Button>}>
-        <p className="subtle">支持 .xlsx 或 UTF-8 CSV。提供姓名和学号可为未注册的学生建号并入班。</p>
+        <p className="subtle">支持 .xlsx 或 UTF-8 CSV。学生注册时填写并绑定学号，导入已有账号只需提供“学号”列。提供姓名和学号可为未注册的学生建号并入班。</p>
         {Boolean(importHistory.data?.length) && <label className="form-label">最近的名单导入
           <select className="field" value={importJobId ?? ""} disabled={prechecking || importing}
             onChange={event => setImportJobId(event.target.value || null)}>

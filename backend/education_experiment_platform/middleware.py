@@ -18,6 +18,7 @@ INTEGRATION_PREFIXES = (
 IDEMPOTENCY_EXEMPT_POST_PATHS = frozenset({
     "/api/v2/auth/login",
     "/api/v2/auth/register",
+    "/api/v2/auth/resend-email-code",
     "/api/v2/auth/verify-email",
     "/api/v2/auth/activate-student",
     "/api/v2/auth/logout",

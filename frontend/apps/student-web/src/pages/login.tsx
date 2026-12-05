@@ -47,7 +47,7 @@ export function Login() {
       portal="学生门户"
       title="登录学生门户"
       identifierId="login-identifier"
-      identifierLabel="学号 / 账号 / 邮箱"
+      identifierLabel="邮箱 / 账号 / 学号"
       passwordId="login-password"
       identifier={identifier}
       password={password}

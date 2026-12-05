@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-route
 import { configureRequestHooks } from "@edu/auth-client";
 import { LoadingState, ToastProvider } from "@edu/ui";
 import { queryClient } from "./providers";
-import { AuthGuard, PortalSSEBridge } from "./guards";
+import { AuthGuard } from "./guards";
 import { Login } from "@/pages/login";
 import { ActivateStudent } from "@/pages/activate-student";
 import { Register } from "@/pages/register";
@@ -25,7 +25,6 @@ export function App(): JSX.Element {
       <ToastProvider>
         <BrowserRouter>
           <RequestHookBridge />
-          <PortalSSEBridge />
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/activate" element={<ActivateStudent />} />

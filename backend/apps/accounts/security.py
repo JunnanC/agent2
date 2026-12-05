@@ -1,11 +1,17 @@
 import hashlib
 import hmac
+import re
 
 from django.conf import settings
 from django.http import HttpRequest
 from redis import Redis
 
-from .errors import AuthenticationServiceUnavailable, PasswordInvalid, RateLimited
+from .errors import (
+    AuthenticationServiceUnavailable,
+    PasswordInvalid,
+    RateLimited,
+    StudentNumberInvalid,
+)
 
 
 def normalize_email(value: str) -> str:
@@ -14,6 +20,13 @@ def normalize_email(value: str) -> str:
 
 def normalize_username(value: str) -> str:
     return value.strip().casefold()
+
+
+def normalize_student_number(value: str) -> str:
+    number = value.strip().casefold()
+    if not re.fullmatch(r"[a-z0-9._-]{3,32}", number):
+        raise StudentNumberInvalid()
+    return number
 
 
 def validate_new_password(password: str) -> None:
@@ -84,12 +97,12 @@ def clear_login_rate_limit(key: str, *, client: Redis | None = None) -> None:
 
 
 def check_registration_rate_limit(*, email: str, ip_address: str) -> None:
-    client = _redis_client()
     keys = [
         ("ip", ip_address, 10),
         ("email", normalize_email(email), 3),
     ]
     try:
+        client = _redis_client()
         pipeline = client.pipeline(transaction=True)
         for kind, value, _limit in keys:
             digest = hmac.new(
@@ -97,9 +110,11 @@ def check_registration_rate_limit(*, email: str, ip_address: str) -> None:
             ).hexdigest()
             key = f"auth:register:{kind}:{digest}"
             pipeline.incr(key)
-            pipeline.expire(key, 3600)
+            pipeline.expire(key, 3600, nx=True)
         results = pipeline.execute()
     except Exception as exc:
         raise AuthenticationServiceUnavailable() from exc
     if any(int(results[index * 2]) > limit for index, (_, _, limit) in enumerate(keys)):
-        raise RateLimited(detail={"retry_after": 3600})
+        raise RateLimited(
+            detail={"retry_after": 3600}, message="验证码发送次数过多，请稍后重试"
+        )

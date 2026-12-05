@@ -44,8 +44,10 @@ def readable_activation(item: EnrollmentImportItem) -> str | None:
 
 
 @transaction.atomic
-def renew_activation(*, job_id: str, course_id: str, actor: User, row_no: int) -> None:
-    from .selectors import require_course_capability
+def renew_activation(
+    *, job_id: str, course_id: str, actor: User, row_no: int, portal: str = "TEACHING"
+) -> None:
+    from .selectors import require_enrollment_manager
 
     item = (
         EnrollmentImportItem.objects.select_for_update()
@@ -64,7 +66,7 @@ def renew_activation(*, job_id: str, course_id: str, actor: User, row_no: int) -
         or item.activation_expires_at > timezone.now()
     ):
         raise ContentStateConflict(detail={"activation": "not_renewable"})
-    require_course_capability(course=item.job.course, actor=actor, capability="MANAGE_ENROLLMENT")
+    require_enrollment_manager(course=item.job.course, actor=actor, portal=portal)
     compare_and_swap(
         EnrollmentImportItem,
         pk=item.pk,

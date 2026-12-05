@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error Exercise the source rather than a stale emitted sibling index.js.
-import { ApiError, newIdempotencyKey, request } from "./index.ts";
+import { ApiError, authFlow, newIdempotencyKey, request } from "./index.ts";
 
 function jsonResponse(status: number, body: unknown, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -50,6 +50,18 @@ describe("auth-client request", () => {
     const result = await request<{ ok: boolean }>("/courses?page=1", { query: { page: 1 } });
     expect(result.data).toEqual({ ok: true });
     expect(result.etag ?? null).toBeNull();
+  });
+
+  it("submits email and a leading-zero code without a legacy token", async () => {
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse(200, okEnvelope));
+    await authFlow.verifyEmail("student@example.edu", "000007");
+    const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    expect(String(url)).toContain("/auth/verify-email");
+    expect(JSON.parse(init!.body as string)).toEqual({ email: "student@example.edu", code: "000007" });
+    await authFlow.resendEmailCode("student@example.edu");
+    const [resendUrl, resendInit] = vi.mocked(fetch).mock.calls.at(-1)!;
+    expect(String(resendUrl)).toContain("/auth/resend-email-code");
+    expect(JSON.parse(resendInit!.body as string)).toEqual({ email: "student@example.edu" });
   });
 
   it("normalizes Content-Type casing without duplicate JSON media types", async () => {

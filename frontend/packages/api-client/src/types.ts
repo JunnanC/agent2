@@ -9,6 +9,7 @@ export type Portal = "USER" | "TEACHING" | "PLATFORM";
 export type Iso8601 = string;
 
 export interface Me {
+  student_number?: string | null;
   public_id: string;
   email: string;
   username: string;

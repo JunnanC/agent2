@@ -144,6 +144,7 @@ class CourseDataSerializer(serializers.Serializer):
     description = serializers.CharField()
     owner_id = serializers.CharField()
     owner_name = serializers.CharField()
+    teaching_staff_ids = serializers.ListField(child=serializers.CharField())
     status = serializers.CharField()
     visibility = serializers.CharField()
     enrollment_mode = serializers.CharField()
@@ -281,6 +282,11 @@ def course_data(course: Course) -> dict[str, object]:
         "description": course.description,
         "owner_id": course.owner.public_id,
         "owner_name": course.owner.display_name,
+        "teaching_staff_ids": list(
+            course.staff.filter(status=CourseStaff.Status.ACTIVE).values_list(
+                "user__public_id", flat=True
+            )
+        ),
         "status": course.status,
         "visibility": course.visibility,
         "enrollment_mode": course.enrollment_mode,

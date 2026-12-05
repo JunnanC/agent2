@@ -176,6 +176,7 @@ class RuntimeAdapterDataSerializer(serializers.Serializer):
     budget_cpu_millicores = serializers.IntegerField()
     budget_memory_mb = serializers.IntegerField()
     last_health_at = serializers.DateTimeField(allow_null=True)
+    usage = serializers.DictField()
     row_version = serializers.IntegerField()
 
 
@@ -375,6 +376,7 @@ def runtime_adapter_data(item: RuntimeAdapter) -> dict[str, Any]:
         "budget_cpu_millicores": item.budget_cpu_millicores,
         "budget_memory_mb": item.budget_memory_mb,
         "last_health_at": item.last_health_at,
+        "usage": item.health_detail.get("usage", {"status": "UNAVAILABLE"}),
         "row_version": item.row_version,
     }
 

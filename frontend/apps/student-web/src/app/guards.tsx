@@ -49,10 +49,11 @@ export function AuthGuard({ fullscreen }: { fullscreen?: boolean }) {
   const { me, logout } = session;
   const displayName = me.display_name || me.username;
 
-  if (fullscreen) return <Outlet />;
+  if (fullscreen) return <><PortalSSEBridge /><Outlet /></>;
 
   return (
     <div className="app-shell">
+      <PortalSSEBridge />
       <AppShell
         brand="实验教学平台"
         domainLabel="学生门户"

@@ -42,7 +42,12 @@ from .ports import (
     run_course_closed_handlers,
     run_enrollment_activation_handlers,
 )
-from .selectors import has_course_capability, require_course_capability, require_owner
+from .selectors import (
+    has_course_capability,
+    require_course_capability,
+    require_enrollment_manager,
+    require_owner,
+)
 
 COURSE_CODE_LENGTH = 10
 COURSE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -899,7 +904,7 @@ def apply_for_course(
 
         raise PrerequisiteNotSatisfied(detail={"blockers": blockers})
     if invited_by is not None:
-        require_course_capability(course=course, actor=invited_by, capability="MANAGE_ENROLLMENT")
+        require_enrollment_manager(course=course, actor=invited_by, portal=context.portal)
     invitation_code = invitation_code.strip()
     has_invitation = bool(invitation_code)
     if has_invitation:
@@ -924,7 +929,7 @@ def apply_for_course(
         ]
         or 0
     ) + 1
-    # Only an authenticated teacher action may directly activate a membership.
+    # Only an authenticated roster manager may directly activate a membership.
     status = Enrollment.Status.ACTIVE if invited_by is not None else Enrollment.Status.PENDING
     if status == Enrollment.Status.ACTIVE:
         _ensure_capacity(course)
@@ -1045,11 +1050,7 @@ def review_enrollment(
         )
     except (Course.DoesNotExist, Enrollment.DoesNotExist) as exc:
         raise ResourceNotFound() from exc
-    require_course_capability(
-        course=course,
-        actor=actor,
-        capability=CourseStaffGrant.Capability.MANAGE_ENROLLMENT,
-    )
+    require_enrollment_manager(course=course, actor=actor, portal=context.portal)
     if enrollment.status != Enrollment.Status.PENDING:
         raise EnrollmentStateConflict(detail={"status": enrollment.status})
     if decision not in {"APPROVE", "REJECT"}:
