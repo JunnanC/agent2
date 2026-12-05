@@ -3,12 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "@edu/ui";
-import { teachingApi } from "@edu/api-client";
+import { teachingApi, teachingAgentApi } from "@edu/api-client";
 import type { ImportJob, Invitation } from "@edu/api-client";
 import { CourseLayout } from "@/app/course-layout";
 
 const writeText = vi.fn(async () => {});
-vi.mock("@edu/api-client", () => ({ teachingApi: {
+vi.mock("@edu/api-client", () => ({ teachingAgentApi: { profiles: vi.fn(async () => []), options: vi.fn(async () => ({ model_routes: [] })) }, teachingApi: {
   enrollments: vi.fn(async () => ({ rows: [], total: 0 })), course: vi.fn(async () => ({ title: "课程", summary: "课程详细说明", term_name: "Legacy Current Term", active_enrollment_count: 1 })),
   publications: vi.fn(async () => ({ rows: [], total: 0 })),
   templates: vi.fn(async () => ({ rows: [], total: 0 })),
@@ -36,6 +36,16 @@ function renderEnrollments(path = "/courses/c") {
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   return client;
 }
+
+it("opens the course development assistant without leaving the experiment list", async () => {
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "开发助手" }));
+  const dialog = within(screen.getByRole("dialog", { name: "开发助手" }));
+  expect(await dialog.findByText("尚未开放")).toBeVisible();
+  expect(teachingAgentApi.profiles).toHaveBeenCalledWith("c");
+  expect(teachingAgentApi.options).toHaveBeenCalledWith("c");
+  client.clear();
+});
 
 it("shows semester and counts as separate items without the course description", async () => {
   const client = renderEnrollments();

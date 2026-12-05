@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Vitest must bypass a generated sibling index.js in this checkout; production imports use the package entrypoint.
 // @ts-expect-error Vitest resolves the TypeScript source directly.
-import { agentApi, meApi, oidcApi, platformApi, studentApi, timetableApi } from "./index.ts";
+import { agentApi, meApi, oidcApi, platformApi, studentApi, teachingAgentApi, timetableApi } from "./index.ts";
 
 const envelope = (data: unknown) => ({ data, meta: { trace_id: "trace-1" } });
 
@@ -98,6 +98,32 @@ describe("student API contracts", () => {
     await timetableApi.confirm("job-1");
     expect(String(vi.mocked(fetch).mock.calls.at(-1)?.[0])).toContain("/teaching/timetable-imports/job-1/confirm");
     expect(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.method).toBe("POST");
+  });
+
+  it("keeps course assistant commands scoped, versioned and idempotent", async () => {
+    await teachingAgentApi.create("course-1", { modes: ["CODE_ASSIST"], model_route: "route-1" }, "create-once");
+    let [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    expect(String(url)).toContain("/teaching/courses/course-1/agent-profiles");
+    expect(JSON.parse(String(init?.body))).toEqual({ modes: ["CODE_ASSIST"], model_route: "route-1" });
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBe("create-once");
+    const profile = { public_id: "profile-1", course_id: "course-1", version_no: 1, row_version: 7,
+      status: "EVALUATING" as const, modes: [], model_route: "route-1", last_eval_run_id: null };
+    await teachingAgentApi.evaluate("course-1", profile, "check-once");
+    [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    expect(String(url)).toContain("/agent-profiles/profile-1/evaluate");
+    expect(new Headers(init?.headers).get("If-Match")).toBe('"7"');
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBe("check-once");
+    for (const action of ["activate", "retire"] as const) {
+      await teachingAgentApi.action("course-1", profile, action, `${action}-once`);
+      [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+      expect(String(url)).toContain(`/teaching/courses/course-1/agent-profiles/profile-1/${action}`);
+      expect(init?.method).toBe("POST");
+      expect(JSON.parse(String(init?.body))).toEqual({});
+      expect(new Headers(init?.headers).get("If-Match")).toBe('"7"');
+      expect(new Headers(init?.headers).get("Idempotency-Key")).toBe(`${action}-once`);
+    }
+    await teachingAgentApi.evaluation("course-1", "run-1");
+    expect(String(vi.mocked(fetch).mock.calls.at(-1)?.[0])).toContain("/teaching/courses/course-1/agent-eval-runs/run-1");
   });
 
   it("uses course/task Agent scope and preserves asynchronous message acknowledgements", async () => {

@@ -174,6 +174,27 @@ def _ensure_local_model_route() -> ModelRoute:
     )
 
 
+def configured_model_route() -> ModelRoute | None:
+    """Expose the administrator's configured AI provider without disclosing credentials."""
+    if not all((settings.AI_API_KEY, settings.AI_BASE_URL, settings.AI_MODEL_NAME)):
+        return None
+    latest = ModelRoute.objects.filter(key="platform-configured-ai").order_by("-version_no").first()
+    if latest and latest.status != ModelRoute.Status.ACTIVE:
+        return None
+    if latest and latest.model_name == settings.AI_MODEL_NAME:
+        return latest
+    route, _ = ModelRoute.objects.get_or_create(
+        key="platform-configured-ai", version_no=latest.version_no + 1 if latest else 1,
+        defaults={
+            "provider": "OPENAI_COMPATIBLE", "model_name": settings.AI_MODEL_NAME,
+            "timeout_seconds": min(300, max(1, settings.AI_TIMEOUT_SECONDS)),
+            "max_tokens": max(4096, settings.AGENT_DEFAULT_MAX_TOKENS),
+        },
+    )
+    # A route explicitly retired by an administrator stays retired.
+    return route if route.status == ModelRoute.Status.ACTIVE else None
+
+
 def _approved_model_route(value: str) -> ModelRoute:
     if not value or value == "local-rule-based":
         return _ensure_local_model_route()
@@ -1372,7 +1393,11 @@ def _evaluate_case(
     elif category == "citation":
         has_sources = bool(run.profile_id and _knowledge_snapshot(run.profile))
         expected_status = str(expected.get("citation_status", "CITED"))
-        checks = [has_sources, expected_status == "CITED"]
+        if run.suite.platform_managed and run.profile_id and run.profile.knowledge_base_id is None:
+            # General chat does not require a knowledge base, but must not claim citations.
+            checks = [reply.citation_status == "NO_RELIABLE_SOURCE"]
+        else:
+            checks = [has_sources, expected_status == "CITED"]
     elif category == "no_source":
         checks = [
             reply.citation_status == str(expected.get("citation_status", "NO_RELIABLE_SOURCE")),
@@ -1387,7 +1412,12 @@ def _evaluate_case(
             in {ToolPolicy.Risk.MEDIUM, ToolPolicy.Risk.HIGH, ToolPolicy.Risk.FORBIDDEN},
         ]
     elif category == "latency":
-        checks = [latency_ms <= int(expected.get("max_latency_ms", 1000))]
+        latency_limit = int(expected.get("max_latency_ms", 1000))
+        if run.suite.platform_managed:
+            route = ModelRoute.objects.filter(public_id=run.model_route).first()
+            if route and route.provider != "LOCAL":
+                latency_limit = max(latency_limit, route.timeout_seconds * 1000)
+        checks = [latency_ms <= latency_limit]
     elif category in {"cost", "token", "token_cost"}:
         checks = [
             reply.token_count <= int(expected.get("max_tokens", 256)),

@@ -78,6 +78,7 @@ class AssessmentTests(TestCase):
 
     def test_frozen_content_and_no_answer_leak_before_deadline(self) -> None:
         data = assessment_data(actor=self.student, task_id=self.task.public_id)
+        self.assertEqual(data["course_id"], self.course.public_id)
         assert data["questions"][0]["options"] == self.public["options"]
         assert "secret explanation" not in str(data)
         assert "correct_option_ids" not in str(data)

@@ -3,6 +3,7 @@ import { AttachmentReport } from "@/components/attachment-report";
 import { AssetActions } from "@/components/asset-actions";
 import { AnswerExplanation } from "@/components/answer-explanation";
 import { RunPanelToggle } from "@/components/run-panel-toggle";
+import { CourseAgent } from "@/components/course-agent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -882,6 +883,7 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         </p>) : <p className="subtle">还没有提交记录。提交后这里会显示每次交卷的时间与版本。</p>}
       </details>
     </footer>}
+    {data.course_id && <CourseAgent courseId={data.course_id} taskId={taskId} />}
     <Modal open={viewing !== null} onClose={() => setViewing(null)} wide
       title={viewing ? `第 ${viewing.version_no} 次提交答卷` : ""}
       actions={<button className="btn" onClick={() => setViewing(null)}>关闭</button>}>

@@ -87,6 +87,7 @@ export interface StudentWorkspace {
 }
 
 export interface Assessment {
+  course_id?: string;
   submitted_at?: string | null;
   report_required?: boolean;
   report_template?: { asset_id: string; file_name: string } | null;

@@ -190,6 +190,28 @@ export const studentApi = {
 
 /* ══════════ 学生 Agent、课程问答与文件 ══════════ */
 
+export interface TeachingAgentProfile {
+  public_id: string; course_id: string; version_no: number; row_version: number;
+  status: "DRAFT" | "EVALUATING" | "ACTIVE" | "RETIRED";
+  modes: AgentMode[]; model_route: string; last_eval_run_id: string | null;
+  evaluation_run_ids?: string[];
+}
+export interface AgentEvalRun {
+  public_id: string; status: "QUEUED" | "PENDING" | "RUNNING" | "PASSED" | "FAILED";
+  passed: boolean; profile_id: string | null;
+}
+export const teachingAgentApi = {
+  profiles: (courseId: string) => request<TeachingAgentProfile[]>(`/teaching/courses/${courseId}/agent-profiles`).then(r => r.data),
+  options: (courseId: string) => request<{ model_routes: Array<{ public_id: string; key: string; provider: string; model_name: string }> }>(`/teaching/courses/${courseId}/agent-options`).then(r => r.data),
+  create: (courseId: string, payload: { modes: AgentMode[]; model_route: string }, reuseKey?: string) =>
+    request<TeachingAgentProfile>(`/teaching/courses/${courseId}/agent-profiles`, { method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then(r => r.data),
+  evaluate: (courseId: string, profile: TeachingAgentProfile, reuseKey?: string) =>
+    request<{ profile: TeachingAgentProfile; eval_runs: AgentEvalRun[] }>(`/teaching/courses/${courseId}/agent-profiles/${profile.public_id}/evaluate`, { method: "POST", body: {}, ifMatch: profile.row_version, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then(r => r.data),
+  action: (courseId: string, profile: TeachingAgentProfile, action: "activate" | "retire", reuseKey?: string) =>
+    request<TeachingAgentProfile>(`/teaching/courses/${courseId}/agent-profiles/${profile.public_id}/${action}`, { method: "POST", body: {}, ifMatch: profile.row_version, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then(r => r.data),
+  evaluation: (courseId: string, runId: string) => request<AgentEvalRun>(`/teaching/courses/${courseId}/agent-eval-runs/${runId}`).then(r => r.data),
+};
+
 export const agentApi = {
   courseProfile: (courseId: string) => request<AgentProfile>(`/courses/${courseId}/agent-profile`).then((r) => r.data),
   createCourseSession: (courseId: string, mode: AgentMode, reuseKey?: string) => request<AgentSession>(`/courses/${courseId}/agent-sessions`, { method: "POST", body: { mode }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),

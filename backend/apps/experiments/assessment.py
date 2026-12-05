@@ -375,7 +375,8 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
     )
     report_template = publication.assessment_report_template
     return {
-        "task_id": task.public_id, "questions": values, "sections": sections,
+        "task_id": task.public_id, "course_id": task.course.public_id,
+        "questions": values, "sections": sections,
         "title": task.publication.title,
         "course_title": task.publication.course.title,
         "chapter_title": (

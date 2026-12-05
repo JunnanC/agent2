@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { assessmentApi } from "@edu/api-client";
 import { ToastProvider } from "@edu/ui";
 import { AssessmentWorkbench } from "./assessment";
+vi.mock("@/components/course-agent", () => ({ CourseAgent: ({ courseId, taskId }: { courseId: string; taskId: string }) => <button type="button" aria-label="实验助手">{courseId}:{taskId}</button> }));
 
 vi.mock("@edu/ui", async original => ({
   ...await original<typeof import("@edu/ui")>(),
@@ -15,7 +16,7 @@ vi.mock("@edu/ui", async original => ({
 vi.mock("@edu/api-client", () => ({ labAssessmentApi: { publishedGrade: vi.fn(async () => ({ score: "5", max_score: "5" })) }, assessmentApi: {
   explainAnswer: vi.fn(),
   get: vi.fn(async () => ({
-    task_id: "task", questions: [{ id: "q", title: "栈", description: "访问顺序", instructions: "", task_type: "SINGLE_CHOICE", max_score: "5", options: [{ id: "a", text: "先进先出" }, { id: "b", text: "后进先出" }] }],
+    task_id: "task", course_id: "course-1", questions: [{ id: "q", title: "栈", description: "访问顺序", instructions: "", task_type: "SINGLE_CHOICE", max_score: "5", options: [{ id: "a", text: "先进先出" }, { id: "b", text: "后进先出" }] }],
     sections: [{ kind: "CHOICE", status: "NOT_SUBMITTED", grading_status: "NOT_SUBMITTED", score: null, deadline: "2099-01-01T00:00:00Z" }],
     server_time: new Date().toISOString(), all_submitted: false, choice_answers_visible: false,
   })),
@@ -39,6 +40,15 @@ vi.mock("@edu/api-client", () => ({ labAssessmentApi: { publishedGrade: vi.fn(as
 } }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it("keeps the experiment assistant available in the answering workbench", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  expect(await screen.findByRole("button", { name: "实验助手" })).toHaveTextContent("course-1:task");
+  client.clear();
+});
 
 it("lists unfinished parts and submits the whole direct experiment only after confirmation", async () => {
   const previousGet = vi.mocked(assessmentApi.get).getMockImplementation()!;

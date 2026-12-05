@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentApi, fileApi, studentApi } from "@edu/api-client";
 import type { AgentFeedback, AgentMessage, AgentMode, AgentToolCall } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
+import { ApiError } from "@edu/auth-client";
 import { Button, EmptyState, Icon, Markdown, Panel, RequestStateView, useToast } from "@edu/ui";
 import "./course-agent.css";
 
@@ -77,7 +78,7 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   const [body, setBody] = useState("");
   const [feedbackSent, setFeedbackSent] = useState<Record<string, boolean>>({});
   const profile = useQuery({ queryKey: keys.agentProfile(courseId), queryFn: () => agentApi.courseProfile(courseId) });
-  const modes = profile.data?.capabilities.modes ?? [];
+  const modes = (profile.data?.capabilities.modes ?? []).filter(mode => taskId || mode === "KNOWLEDGE_QA");
   const selectedMode: AgentMode | undefined = modes.includes("KNOWLEDGE_QA") ? "KNOWLEDGE_QA" : modes[0];
   const session = useQuery({ queryKey: keys.agentSession(sessionId), queryFn: () => agentApi.session(sessionId), enabled: Boolean(sessionId) });
   const messages = useQuery({ queryKey: keys.agentMessages(sessionId), queryFn: () => agentApi.messages(sessionId), enabled: Boolean(sessionId),
@@ -141,7 +142,15 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   useEffect(() => {
     if (log.current && followLatest.current) log.current.scrollTop = log.current.scrollHeight;
   }, [rows, liveBody]);
-  return <RequestStateView loading={profile.isLoading} error={profile.error} onRetry={() => void profile.refetch()} empty={!modes.length} emptyState={<EmptyState title="当前课程尚未开放助手" />}>
+  if (profile.error instanceof ApiError && profile.error.status === 404) return <div>
+    <p role="status">当前课程尚未开放实验助手，请联系教师在课程页“开发助手”中开启。</p>
+    <Button onClick={() => void profile.refetch()}>重新检查开放状态</Button>
+  </div>;
+  if (sessionId && profile.data && session.data && session.data.profile_id !== profile.data.profile.public_id) return <div>
+    <p role="status">教师已更新助手配置，请开始新对话继续提问。</p>
+    <Button onClick={() => { client.removeQueries({ queryKey: activeKey, exact: true }); setSessionId(""); }}>开始新对话</Button>
+  </div>;
+  return <RequestStateView loading={profile.isLoading} error={profile.error} onRetry={() => void profile.refetch()} empty={!modes.length} emptyState={<EmptyState title="当前课程尚未开放助手" hint="请联系教师在课程页的开发助手中开启相应辅助范围。" />}>
     <div className="agent-conversation">
     {sessionId && <>
       <RequestStateView loading={session.isLoading} error={session.error} empty={false} onRetry={() => void session.refetch()}>

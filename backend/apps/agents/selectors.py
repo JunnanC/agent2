@@ -156,9 +156,9 @@ def eval_suites_for_course(*, actor: User, course_id: str) -> QuerySet[EvalSuite
 def eval_run_for_course(*, actor: User, course_id: str, run_id: str) -> EvalRun:
     course = teaching_course(actor=actor, course_id=course_id)
     try:
-        return EvalRun.objects.select_related("suite", "profile").get(
-            public_id=run_id, suite__course=course
-        )
+        return EvalRun.objects.select_related("suite", "profile").filter(
+            Q(suite__course=course) | Q(profile__course=course)
+        ).get(public_id=run_id)
     except EvalRun.DoesNotExist as exc:
         raise ResourceNotFound() from exc
 
@@ -187,6 +187,8 @@ def can_start_session(*, session: AgentSession) -> bool:
     if session.enrollment.status != Enrollment.Status.ACTIVE:
         return False
     if session.course.status != Course.Status.PUBLISHED:
+        return False
+    if session.profile.status != CourseAgentProfile.Status.ACTIVE:
         return False
     return session.task is None or session.task.status not in {
         "COMPLETED",
