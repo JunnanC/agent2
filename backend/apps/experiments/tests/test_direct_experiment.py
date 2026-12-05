@@ -68,7 +68,9 @@ class TestDirectExperiment(TestCase):
         self.student_client, self.student_headers = self._login("USER", self.student.email)
         self.course_url = f"/api/v2/teaching/courses/{self.course.public_id}"
 
-    def make_publication(self, *, program: bool = False, report_max: str = "70") -> TaskPublication:
+    def make_publication(
+        self, *, program: bool = False, report_max: str = "70", report_only: bool = False,
+    ) -> TaskPublication:
         now = timezone.now()
         env_id = ""
         if program:
@@ -125,9 +127,9 @@ class TestDirectExperiment(TestCase):
                 "environment_id": env_id,
                 "window_start": (now - timedelta(minutes=5)).isoformat(),
                 "window_end": (now + timedelta(hours=1)).isoformat(),
-                "questions": [question],
+                "questions": [] if report_only else [question],
                 "part_maxima": {
-                    "CHOICE": "0" if program else "30",
+                    "CHOICE": "0" if program or report_only else "30",
                     "PROGRAMMING": "75" if program else "0",
                     "REPORT": "0" if program else report_max,
                 },

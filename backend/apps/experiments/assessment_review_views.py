@@ -177,8 +177,8 @@ class AssessmentTeachingView(APIView):
                 question = question.task_snapshots.get(public_id=source["question_id"])
                 sources.append(source)
                 latest = question.assessmentrun_set.filter(
-                    task=task, mode="FINAL", status="COMPLETED",
-                ).order_by("-created_at").first()
+                    pk=source.get("run_id"), task=task, mode="FINAL", status="COMPLETED",
+                ).first()
                 program_questions.append({
                     "id": question.public_id, "title": question.title,
                     "description": question.description, "instructions": question.instructions,
