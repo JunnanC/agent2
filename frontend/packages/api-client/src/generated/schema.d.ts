@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/auth/activate-student": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v2_auth_activate_student_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/auth/csrf": {
         parameters: {
             query?: never;
@@ -222,6 +238,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v2_auth_register_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/resend-email-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v2_auth_resend_email_code_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1138,6 +1170,54 @@ export interface paths {
         get: operations["platform_courses_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/platform/courses/{course_id}/enrollment-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform_enrollment_import_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/platform/courses/{course_id}/enrollment-imports/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform_enrollment_import_retrieve"];
+        put?: never;
+        post: operations["platform_enrollment_import_execute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["platform_enrollment_import_renew_activation"];
+        trace?: never;
+    };
+    "/api/v2/platform/courses/{course_id}/enrollment-imports/precheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform_enrollment_import_precheck"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2169,6 +2249,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/tasks/{task_id}/assessment/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v2_tasks_assessment_submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/tasks/{task_id}/attachments": {
         parameters: {
             query?: never;
@@ -2241,6 +2337,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["tasks_extensions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tasks/{task_id}/published-grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v2_tasks_published_grade_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2387,6 +2499,22 @@ export interface paths {
         get: operations["api_v2_tasks_report_retrieve"];
         put?: never;
         post: operations["api_v2_tasks_report_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tasks/{task_id}/report/reviewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v2_tasks_report_reviewed_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3257,6 +3385,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/teaching/courses/{course_id}/enrollment-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["teaching_enrollment_import_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/teaching/courses/{course_id}/enrollment-imports/{job_id}": {
         parameters: {
             query?: never;
@@ -3270,7 +3414,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["teaching_enrollment_import_renew_activation"];
         trace?: never;
     };
     "/api/v2/teaching/courses/{course_id}/enrollment-imports/precheck": {
@@ -3363,6 +3507,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v2_teaching_courses_enrollments_review_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/teaching/courses/{course_id}/experiment-designs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v2_teaching_courses_experiment_designs_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/teaching/courses/{course_id}/experiment-designs/{publication_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v2_teaching_courses_experiment_designs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["api_v2_teaching_courses_experiment_designs_partial_update"];
+        trace?: never;
+    };
+    "/api/v2/teaching/courses/{course_id}/experiment-designs/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v2_teaching_courses_experiment_designs_suggest_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3529,6 +3721,22 @@ export interface paths {
         patch: operations["api_v2_teaching_courses_experiments_course_chapter_partial_update"];
         trace?: never;
     };
+    "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/grade-release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v2_teaching_courses_experiments_grade_release_retrieve"];
+        put?: never;
+        post: operations["api_v2_teaching_courses_experiments_grade_release_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/publish": {
         parameters: {
             query?: never;
@@ -3539,6 +3747,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["teaching_experiments_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/published-grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v2_teaching_courses_experiments_published_grades_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3603,6 +3827,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["teaching_experiments_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/word-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v2_teaching_courses_experiments_word_reviews_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3683,6 +3923,54 @@ export interface paths {
         get: operations["teaching_invitations_list"];
         put?: never;
         post: operations["teaching_invitations_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/teaching/courses/{course_id}/lab-environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v2_teaching_courses_lab_environments_retrieve"];
+        put?: never;
+        post: operations["api_v2_teaching_courses_lab_environments_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/teaching/courses/{course_id}/lab-environments/{environment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["api_v2_teaching_courses_lab_environments_partial_update"];
+        trace?: never;
+    };
+    "/api/v2/teaching/courses/{course_id}/lab-environments/{environment_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v2_teaching_courses_lab_environments_test_retrieve"];
+        put?: never;
+        post: operations["api_v2_teaching_courses_lab_environments_test_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4659,6 +4947,16 @@ export interface components {
             data: components["schemas"]["AllowlistData"];
             meta: components["schemas"]["GovernanceTraceMeta"];
         };
+        AnswerExplanation: {
+            reason: string;
+            next_step: string;
+        };
+        AnswerExplanationResponse: {
+            data: components["schemas"]["AnswerExplanation"];
+            meta: {
+                [key: string]: unknown;
+            };
+        };
         AnswerWrite: {
             body: string;
         };
@@ -4713,16 +5011,6 @@ export interface components {
         AssessmentReportWrite: {
             body_markdown: string;
         };
-        AnswerExplanation: {
-            reason: string;
-            next_step: string;
-        };
-        AnswerExplanationResponse: {
-            data: components["schemas"]["AnswerExplanation"];
-            meta: {
-                [key: string]: unknown;
-            };
-        };
         AssessmentResponse: {
             data: {
                 [key: string]: unknown;
@@ -4762,6 +5050,8 @@ export interface components {
          * @enum {string}
          */
         AudienceModeEnum: "ALL_ACTIVE" | "SELECTED";
+        /** @enum {unknown} */
+        BlankEnum: "";
         BlockerData: {
             type: string;
             count: number;
@@ -4782,6 +5072,10 @@ export interface components {
          * @enum {string}
          */
         CapabilityEnum: "MANAGE_ENROLLMENT" | "MANAGE_CONTENT" | "MODERATE_QA" | "MANAGE_TEMPLATE" | "PUBLISH_EXPERIMENT" | "MANAGE_EXTENSION" | "VIEW_PROGRESS" | "REVIEW_SUBMISSION" | "EXPORT_RESULT" | "MANAGE_AGENT";
+        Case: {
+            input: string;
+            output: string;
+        };
         ChapterGenerate: {
             title: string;
         };
@@ -4937,6 +5231,7 @@ export interface components {
             };
         };
         CourseCreate: {
+            schedules?: components["schemas"]["CourseScheduleCreate"][];
             code?: string;
             title: string;
             summary?: string;
@@ -4965,6 +5260,7 @@ export interface components {
             description: string;
             owner_id: string;
             owner_name: string;
+            teaching_staff_ids: string[];
             status: string;
             visibility: string;
             enrollment_mode: string;
@@ -5001,6 +5297,17 @@ export interface components {
             data: components["schemas"]["CourseData"];
             meta: components["schemas"]["CourseTraceMeta"];
         };
+        CourseScheduleCreate: {
+            weekday: number;
+            start_period: number;
+            end_period: number;
+            /** @default 1 */
+            week_start: number;
+            /** @default 16 */
+            week_end: number;
+            /** @default  */
+            classroom: string;
+        };
         CourseTraceMeta: {
             trace_id: string;
         };
@@ -5017,6 +5324,22 @@ export interface components {
             };
             weekly_study: components["schemas"]["WeeklyStudyData"];
             next_tasks: components["schemas"]["TaskData"][];
+        };
+        DesignQuestion: {
+            task_type: components["schemas"]["TaskTypeEnum"];
+            title: string;
+            /** @default  */
+            description: string;
+            /** @default  */
+            explanation: string;
+            options?: components["schemas"]["Option"][];
+            correct_option_ids?: string[];
+            samples?: components["schemas"]["Case"][];
+            hidden_cases?: components["schemas"]["Case"][];
+            /** @default  */
+            starter_code: string;
+            /** @default 5 */
+            timeout_seconds: number;
         };
         DirectInvite: {
             identity: string;
@@ -5046,6 +5369,20 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        DraftPurpose: {
+            /** Format: uri */
+            file?: string | null;
+            /** @default 5 */
+            choice_count: number;
+            /** @default 0 */
+            programming_count: number;
+            history?: string[];
+            existing_titles?: string[];
+            context?: string;
+            purpose: string;
+            /** @default  */
+            language: components["schemas"]["LanguageEnum"] | components["schemas"]["BlankEnum"];
+        };
         DraftWrite: {
             selected_option_ids?: string[];
             files?: {
@@ -5070,6 +5407,8 @@ export interface components {
             course_title: string;
             student_id: string;
             student_name: string;
+            student_number: string | null;
+            administrative_class: string;
             cycle_no: number;
             status: string;
             application_message: string;
@@ -5114,6 +5453,14 @@ export interface components {
             decision: components["schemas"]["CourseEnrollmentDecisionEnum"];
             note?: string;
         };
+        Environment: {
+            name: string;
+            language: components["schemas"]["LanguageEnum"];
+            runtime_adapter_id: string;
+            image_id: string;
+            cpu_millicores: number;
+            memory_mb: number;
+        };
         ErrorBody: {
             code: string;
             message: string;
@@ -5141,6 +5488,24 @@ export interface components {
             threshold?: {
                 [key: string]: unknown;
             };
+        };
+        ExperimentDesign: {
+            course_chapter_id?: string;
+            /** @default false */
+            remove_report_template: boolean;
+            title: string;
+            /** @default  */
+            guidance: string;
+            /** @default  */
+            report_requirements: string;
+            /** @default  */
+            environment_id: string;
+            /** Format: date-time */
+            window_start: string;
+            /** Format: date-time */
+            window_end: string;
+            questions: components["schemas"]["DesignQuestion"][];
+            part_maxima: components["schemas"]["PartMaxima"];
         };
         ExperimentGradeSummary: {
             expected: number;
@@ -5529,6 +5894,21 @@ export interface components {
             /** @default 0 */
             cost_per_1k_output_minor: number;
         };
+        Option: {
+            id: string;
+            text: string;
+        };
+        OverallSubmit: {
+            choices: {
+                [key: string]: number;
+            };
+            programs: {
+                [key: string]: components["schemas"]["CodeVersion"];
+            };
+            report_version: number | null;
+            /** @default false */
+            confirm_incomplete: boolean;
+        };
         OwnershipTransfer: {
             new_owner_id: string;
             reason: string;
@@ -5540,9 +5920,20 @@ export interface components {
          * @enum {string}
          */
         PartEnum: "CHOICE" | "PROGRAMMING" | "REPORT";
+        PartMaxima: {
+            /** Format: decimal */
+            CHOICE: string;
+            /** Format: decimal */
+            PROGRAMMING: string;
+            /** Format: decimal */
+            REPORT: string;
+        };
         PasswordChange: {
             current_password: string;
             new_password: string;
+        };
+        PatchedActivationRenewal: {
+            row_no?: number;
         };
         PatchedAdminAssignmentUpdate: {
             status?: components["schemas"]["AdminAssignmentUpdateStatusEnum"];
@@ -5575,6 +5966,32 @@ export interface components {
             teaching_start?: string | null;
             /** Format: date-time */
             teaching_end?: string | null;
+        };
+        PatchedEnvironment: {
+            name?: string;
+            language?: components["schemas"]["LanguageEnum"];
+            runtime_adapter_id?: string;
+            image_id?: string;
+            cpu_millicores?: number;
+            memory_mb?: number;
+        };
+        PatchedExperimentDesign: {
+            course_chapter_id?: string;
+            /** @default false */
+            remove_report_template: boolean;
+            title?: string;
+            /** @default  */
+            guidance: string;
+            /** @default  */
+            report_requirements: string;
+            /** @default  */
+            environment_id: string;
+            /** Format: date-time */
+            window_start?: string;
+            /** Format: date-time */
+            window_end?: string;
+            questions?: components["schemas"]["DesignQuestion"][];
+            part_maxima?: components["schemas"]["PartMaxima"];
         };
         PatchedImageScan: {
             scan_status?: components["schemas"]["ImageScanStatusEnum"];
@@ -5609,6 +6026,7 @@ export interface components {
         };
         PatchedProfileUpdate: {
             display_name?: string;
+            student_number?: string;
         };
         PatchedPublicationPatch: {
             course_chapter_id?: string | null;
@@ -5720,6 +6138,7 @@ export interface components {
             max_score?: string;
         };
         PatchedTemplateVersionWrite: {
+            environment_id?: string;
             runtime_type?: components["schemas"]["TemplateVersionWriteRuntimeTypeEnum"];
             runtime_adapter_id?: string | null;
             image_id?: string | null;
@@ -5966,6 +6385,8 @@ export interface components {
             };
         };
         PublicationWrite: {
+            publish_now?: boolean;
+            template_row_version?: number;
             course_chapter_id?: string | null;
             template_version_id: string;
             rubric_version_id?: string | null;
@@ -6096,6 +6517,15 @@ export interface components {
             /** @default  */
             reason: string;
         };
+        RegistrationInput: {
+            /** Format: email */
+            email: string;
+            username: string;
+            display_name: string;
+            password: string;
+            /** @description 学生门户注册必填，教师门户不接受此字段；用于教师按学号导入课程。 */
+            student_number?: string;
+        };
         RegistrationResponse: {
             data: components["schemas"]["RegistrationStatus"];
             meta: components["schemas"]["AccountTraceMeta"];
@@ -6174,14 +6604,23 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        ReportComment: {
+            paragraph: number;
+            text: string;
+        };
         ReportGrade: {
             /** Format: decimal */
             score: string;
             /** @default  */
             feedback: string;
+            comments?: components["schemas"]["ReportComment"][];
         };
         ReportSuggestionWrite: {
             submission_version: number;
+        };
+        ResendEmailCode: {
+            /** Format: email */
+            email: string;
         };
         ResourceProfileCreate: {
             code: string;
@@ -6401,6 +6840,9 @@ export interface components {
             budget_memory_mb: number;
             /** Format: date-time */
             last_health_at: string | null;
+            usage: {
+                [key: string]: unknown;
+            };
             row_version: number;
         };
         RuntimeAdapterListResponse: {
@@ -6495,6 +6937,11 @@ export interface components {
         StatusAction: {
             status: string;
             reason?: string;
+        };
+        StudentActivationInput: {
+            student_number: string;
+            code: string;
+            password: string;
         };
         StudentGradeSummary: {
             expected: number;
@@ -6622,6 +7069,13 @@ export interface components {
             requested_deadline: string;
             reason: string;
         };
+        /**
+         * @description * `MULTIPLE_CHOICE` - MULTIPLE_CHOICE
+         *     * `PROGRAMMING` - PROGRAMMING
+         *     * `SINGLE_CHOICE` - SINGLE_CHOICE
+         * @enum {string}
+         */
+        TaskTypeEnum: "MULTIPLE_CHOICE" | "PROGRAMMING" | "SINGLE_CHOICE";
         /**
          * @description * `SUSPENDED` - SUSPENDED
          *     * `REVOKED` - REVOKED
@@ -6841,6 +7295,9 @@ export interface components {
             template_id: string;
             version_no: number;
             status: components["schemas"]["TemplateVersionDataStatusEnum"];
+            environment_snapshot: {
+                [key: string]: unknown;
+            };
             runtime_type: string;
             runtime_adapter_id: string | null;
             image_id: string | null;
@@ -6892,6 +7349,7 @@ export interface components {
             };
         };
         TemplateVersionWrite: {
+            environment_id?: string;
             runtime_type?: components["schemas"]["TemplateVersionWriteRuntimeTypeEnum"];
             runtime_adapter_id?: string | null;
             image_id?: string | null;
@@ -7114,7 +7572,9 @@ export interface components {
             meta: components["schemas"]["AccountTraceMeta"];
         };
         VerifyEmail: {
-            token: string;
+            /** Format: email */
+            email: string;
+            code: string;
         };
         /**
          * @description * `PUBLIC` - Public
@@ -7353,6 +7813,31 @@ export interface operations {
             };
         };
     };
+    api_v2_auth_activate_student_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudentActivationInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["StudentActivationInput"];
+                "multipart/form-data": components["schemas"]["StudentActivationInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationResponse"];
+                };
+            };
+        };
+    };
     api_v2_auth_csrf_retrieve: {
         parameters: {
             query?: never;
@@ -7482,9 +7967,34 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserCreate"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserCreate"];
-                "multipart/form-data": components["schemas"]["UserCreate"];
+                "application/json": components["schemas"]["RegistrationInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["RegistrationInput"];
+                "multipart/form-data": components["schemas"]["RegistrationInput"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationResponse"];
+                };
+            };
+        };
+    };
+    api_v2_auth_resend_email_code_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendEmailCode"];
+                "application/x-www-form-urlencoded": components["schemas"]["ResendEmailCode"];
+                "multipart/form-data": components["schemas"]["ResendEmailCode"];
             };
         };
         responses: {
@@ -9053,6 +9563,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+        };
+    };
+    platform_enrollment_import_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseContentListResponse"];
+                };
+            };
+        };
+    };
+    platform_enrollment_import_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseContentResponse"];
+                };
+            };
+        };
+    };
+    platform_enrollment_import_execute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseContentResponse"];
+                };
+            };
+        };
+    };
+    platform_enrollment_import_renew_activation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedActivationRenewal"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedActivationRenewal"];
+                "multipart/form-data": components["schemas"]["PatchedActivationRenewal"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseContentResponse"];
+                };
+            };
+        };
+    };
+    platform_enrollment_import_precheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseContentResponse"];
                 };
             };
         };
@@ -11102,6 +11726,35 @@ export interface operations {
             };
         };
     };
+    api_v2_tasks_assessment_submit_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverallSubmit"];
+                "application/x-www-form-urlencoded": components["schemas"]["OverallSubmit"];
+                "multipart/form-data": components["schemas"]["OverallSubmit"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
     tasks_report_attachments_create: {
         parameters: {
             query?: never;
@@ -11224,6 +11877,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtensionData"][];
+                };
+            };
+        };
+    };
+    api_v2_tasks_published_grade_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
                 };
             };
         };
@@ -11537,6 +12211,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_tasks_report_reviewed_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Preview the reviewed Word report */
+                preview?: boolean;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                    "text/html": string;
                 };
             };
         };
@@ -13179,6 +13878,27 @@ export interface operations {
             };
         };
     };
+    teaching_enrollment_import_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseContentListResponse"];
+                };
+            };
+        };
+    };
     teaching_enrollment_import_retrieve: {
         parameters: {
             query?: never;
@@ -13214,6 +13934,34 @@ export interface operations {
         requestBody?: never;
         responses: {
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseContentResponse"];
+                };
+            };
+        };
+    };
+    teaching_enrollment_import_renew_activation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedActivationRenewal"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedActivationRenewal"];
+                "multipart/form-data": components["schemas"]["PatchedActivationRenewal"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13361,6 +14109,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_experiment_designs_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentDesign"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExperimentDesign"];
+                "multipart/form-data": components["schemas"]["ExperimentDesign"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_experiment_designs_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_experiment_designs_partial_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                course_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedExperimentDesign"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedExperimentDesign"];
+                "multipart/form-data": components["schemas"]["PatchedExperimentDesign"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_experiment_designs_suggest_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftPurpose"];
+                "application/x-www-form-urlencoded": components["schemas"]["DraftPurpose"];
+                "multipart/form-data": components["schemas"]["DraftPurpose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
                 };
             };
         };
@@ -13583,6 +14440,14 @@ export interface operations {
                     "application/json": components["schemas"]["PublicationData"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationData"];
+                };
+            };
         };
     };
     teaching_experiments_retrieve: {
@@ -13690,6 +14555,50 @@ export interface operations {
             };
         };
     };
+    api_v2_teaching_courses_experiments_grade_release_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_experiments_grade_release_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
     teaching_experiments_publish: {
         parameters: {
             query?: never;
@@ -13725,6 +14634,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationData"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_experiments_published_grades_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
                 };
             };
         };
@@ -13839,6 +14770,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationData"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_experiments_word_reviews_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
                 };
             };
         };
@@ -13982,6 +14935,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourseContentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_lab_environments_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_lab_environments_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Environment"];
+                "application/x-www-form-urlencoded": components["schemas"]["Environment"];
+                "multipart/form-data": components["schemas"]["Environment"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_lab_environments_partial_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                course_id: string;
+                environment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedEnvironment"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedEnvironment"];
+                "multipart/form-data": components["schemas"]["PatchedEnvironment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_lab_environments_test_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                environment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_lab_environments_test_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                environment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResponse"];
                 };
             };
         };

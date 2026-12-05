@@ -81,7 +81,7 @@ function toList<T>(envelope: EnvelopeSuccess<T[]>): ListEnvelope<T> {
 export const meApi = {
   retrieve: () => request<Me>("/me").then((r) => r.data),
   context: () => request<PortalContext>("/context").then((r) => r.data),
-  updateProfile: (payload: { display_name?: string }, ifMatch?: string) =>
+  updateProfile: (payload: { display_name?: string; student_number?: string }, ifMatch?: string) =>
     request<Me>("/me", { method: "PATCH", body: payload, ifMatch }).then((r) => r.data),
   notifications: (query?: { page?: number; page_size?: number; unread?: boolean }) =>
     request<Array<NotificationItem & { link_url?: string; task_id?: string; course_id?: string }>>("/notifications", { query }).then((response) => {

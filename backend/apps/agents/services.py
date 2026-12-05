@@ -62,6 +62,7 @@ from .models import (
     ToolPolicy,
 )
 from .ports import RetrievalCandidate
+from .web_search import baidu_search, search_url
 
 
 def _audit(
@@ -744,7 +745,7 @@ def create_agent_session(
 def enqueue_agent_message(
     *, actor: User, session_id: str, body: str, context: ActorContext
 ) -> AgentMessage:
-    from .selectors import can_start_session, session_for_user
+    from .selectors import can_start_session, current_messages, session_for_user
 
     scoped = session_for_user(actor=actor, session_id=session_id)
     session = AgentSession.objects.select_for_update().select_related(
@@ -755,7 +756,7 @@ def enqueue_agent_message(
     body = body.strip()
     if not body:
         raise StateConflict(detail={"body": "required"})
-    if session.messages.filter(role="USER", replies__isnull=True).exists():
+    if current_messages(session).filter(role="USER", replies__isnull=True).exists():
         raise StateConflict(detail={"message": "reply_pending"})
     budget = session.budget_snapshot or {}
     minute_start = timezone.now() - timedelta(minutes=1)
@@ -831,11 +832,13 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     if existing is not None:
         return existing
     session = user_message.session
-    from .selectors import can_start_session
+    from .selectors import can_start_session, current_messages
 
     session = AgentSession.objects.select_related(
         "course", "enrollment", "student", "task", "profile", "prompt_version", "knowledge_base"
     ).get(pk=session.pk)
+    if not current_messages(session).filter(pk=user_message.pk).exists():
+        return user_message
     if not can_start_session(session=session):
         raise AgentScopeDenied(detail={"session_id": session.public_id})
     retriever = KeywordKnowledgeRetriever()
@@ -850,6 +853,9 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     )
     authorized = _authorized_candidates(session=session, candidates=candidates)
     safe_candidates = [candidate for candidate, _version in authorized]
+    searched = not safe_candidates
+    if searched:
+        safe_candidates = baidu_search(user_message.body)
     gateway = ApprovedModelGateway()
     from .streaming import write_snapshot
 
@@ -864,7 +870,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
             last_snapshot = time.monotonic()
 
     write_snapshot(user_message.public_id, "")
-    history = list(session.messages.filter(
+    history = list(current_messages(session).filter(
         pk__lt=user_message.pk, role__in=["USER", "ASSISTANT"], status="COMPLETE",
     ).order_by("-pk")[:10])
     reply = gateway.complete(
@@ -877,6 +883,9 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
         history=[{"role": item.role.lower(), "content": item.body[:4000]}
                  for item in reversed(history)],
     )
+    session.student.refresh_from_db(fields=["last_login_at"])
+    if not current_messages(session).filter(pk=user_message.pk).exists():
+        return user_message
     assistant = AgentMessage.objects.create(
         session=session,
         reply_to=user_message,
@@ -889,6 +898,8 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
         status=AgentMessage.Status.COMPLETE,
         trace_id=trace_id,
     )
+    web_sources = [{"title": item.title, "snippet": item.snippet, "url": item.url}
+                   for item in safe_candidates if item.source_version_id.startswith("web:")]
     trace = RetrievalTrace.objects.create(
         session=session,
         message=assistant,
@@ -898,9 +909,13 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
         scope_snapshot={
             "course_id": session.course.public_id,
             "task_id": session.task.public_id if session.task else None,
+            "web_sources": web_sources,
+            "web_search": {"provider": "BAIDU", "url": search_url(user_message.body),
+                           "status": "FOUND" if web_sources else "NO_RESULTS"}
+            if searched else None,
         },
         result_count=len(safe_candidates),
-        filtered_count=len(candidates) - len(safe_candidates),
+        filtered_count=len(candidates) - len(authorized),
         trace_id=trace_id,
     )
     for rank, (candidate, source_version) in enumerate(authorized, 1):
@@ -1245,13 +1260,12 @@ def submit_agent_feedback(
     note: str,
     context: ActorContext,
 ) -> SessionFeedback:
-    from .selectors import session_for_user
+    from .selectors import current_messages, session_for_user
 
     session = session_for_user(actor=actor, session_id=session_id)
     try:
-        message = AgentMessage.objects.get(
+        message = current_messages(session).get(
             public_id=message_id,
-            session=session,
             role=AgentMessage.Role.ASSISTANT,
         )
     except AgentMessage.DoesNotExist as exc:

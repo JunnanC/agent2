@@ -23,6 +23,7 @@ export function Login() {
     try {
       await authFlow.initCsrf();
       await authFlow.login(identifier.trim(), password);
+      queryClient.clear();
       const me = await meApiFn();
       if (me.portal !== "USER" && !me.eligible_portals.includes("USER")) {
         setError("此账号属于教师或平台门户，请通过对应门户登录。");
@@ -46,7 +47,7 @@ export function Login() {
       portal="学生门户"
       title="登录学生门户"
       identifierId="login-identifier"
-      identifierLabel="学号 / 账号 / 邮箱"
+      identifierLabel="邮箱 / 账号 / 学号"
       passwordId="login-password"
       identifier={identifier}
       password={password}

@@ -1,6 +1,8 @@
 import { request } from "@edu/auth-client";
 
 export interface Account {
+  student_number?: string | null;
+  registration_role?: string;
   public_id: string;
   display_name: string;
   username: string;
@@ -20,6 +22,9 @@ export interface Course {
   code: string;
   owner_id: string;
   owner_name: string;
+  teaching_staff_ids?: string[];
+  term_id?: string;
+  term_name?: string;
   status: string;
   summary: string;
   description: string;
@@ -51,6 +56,15 @@ export interface Runtime {
   capacity_memory_mb: number;
   available_memory_mb: number;
   last_health_at?: string;
+  usage?: {
+    status: string;
+    sampled_at?: string;
+    cpu_percent?: number | null;
+    memory_percent?: number | null;
+    memory_used_mb?: number;
+    memory_total_mb?: number;
+    cpu_total_cores?: number;
+  };
 }
 export interface ResourceProfile {
   public_id: string;
@@ -114,9 +128,27 @@ export function splitAccounts(
     teachers: users.filter((user) => teacherIds.has(user.public_id)),
     students: users.filter(
       (user) =>
+        user.registration_role !== "TEACHER" &&
         !teacherIds.has(user.public_id) && !adminIds.has(user.public_id),
     ),
   };
+}
+
+export function measuredUsage(runtime: Runtime, metric: "cpu" | "memory", now = Date.now()) {
+  const measurement = runtime.usage;
+  const sampled = Date.parse(measurement?.sampled_at ?? "");
+  if (runtime.status !== "ENABLED" || runtime.health_status !== "HEALTHY" ||
+    !measurement || !["AVAILABLE", "PARTIAL"].includes(measurement.status) ||
+    !Number.isFinite(sampled) || now - sampled > 120_000 || sampled > now + 10_000) return null;
+  const value = metric === "cpu" ? measurement.cpu_percent : measurement.memory_percent;
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.min(100, value)) : null;
+}
+
+export function taughtBy(course: Course, teacherId: string) {
+  return course.teaching_staff_ids
+    ? course.teaching_staff_ids.includes(teacherId)
+    : course.owner_id === teacherId;
 }
 
 export function usage(total?: number, available?: number) {

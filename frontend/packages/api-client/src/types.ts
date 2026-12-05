@@ -9,6 +9,7 @@ export type Portal = "USER" | "TEACHING" | "PLATFORM";
 export type Iso8601 = string;
 
 export interface Me {
+  student_number?: string | null;
   public_id: string;
   email: string;
   username: string;
@@ -205,6 +206,8 @@ export interface AgentToolCall {
 export interface AgentMessage {
   public_id: string; role: string; body: string; status: string; created_at: Iso8601;
   citations: Array<{ public_id: string; title: string; snippet: string; accessible: boolean; asset_id: string | null }>;
+  web_sources?: Array<{ title: string; snippet: string; url: string }>;
+  web_search?: { provider: "BAIDU"; url: string; status: "FOUND" | "NO_RESULTS" } | null;
   tool_calls: AgentToolCall[];
 }
 export interface CourseAnswer {

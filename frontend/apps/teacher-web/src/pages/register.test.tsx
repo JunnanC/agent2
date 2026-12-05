@@ -1,17 +1,40 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { authFlow } from "@edu/auth-client";
 import { Register } from "./register";
 
 vi.mock("@edu/auth-client", () => ({
-  authFlow: { register: vi.fn(), verifyEmail: vi.fn() },
+  authFlow: { register: vi.fn(), verifyEmail: vi.fn(), resendEmailCode: vi.fn() },
 }));
+
+beforeEach(() => vi.resetAllMocks());
+afterEach(cleanup);
 
 it("verifies a teacher email and explains the review state", async () => {
   vi.mocked(authFlow.verifyEmail).mockResolvedValue();
-  render(<MemoryRouter initialEntries={["/verify-email?token=sample-token"]}><Register /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/verify-email"]}><Register /></MemoryRouter>);
+  fireEvent.change(screen.getByLabelText("注册邮箱"), { target: { value: "teacher@example.edu" } });
+  fireEvent.change(screen.getByLabelText("邮箱验证码"), { target: { value: "001234" } });
   fireEvent.click(screen.getByRole("button", { name: "完成验证" }));
-  await waitFor(() => expect(authFlow.verifyEmail).toHaveBeenCalledWith("sample-token"));
+  await waitFor(() => expect(authFlow.verifyEmail).toHaveBeenCalledWith("teacher@example.edu", "001234"));
+  expect(await screen.findByText(/教师资格待管理员审核/)).toBeInTheDocument();
+});
+
+
+it("sends teacher details without a student number then accepts a code", async () => {
+  vi.mocked(authFlow.register).mockResolvedValue();
+  vi.mocked(authFlow.verifyEmail).mockResolvedValue();
+  render(<MemoryRouter><Register /></MemoryRouter>);
+  for (const [label, value] of [["邮箱", "teacher@example.edu"], ["用户名", "teacher"],
+    ["姓名", "Teacher"], ["密码", "ValidPassword!234"]]) {
+    fireEvent.change(screen.getByLabelText(label!), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "发送验证邮件" }));
+  expect(await screen.findByText(/验证邮件已发送/)).toBeInTheDocument();
+  expect(authFlow.register).toHaveBeenCalledWith({ email: "teacher@example.edu", username: "teacher",
+    display_name: "Teacher", password: "ValidPassword!234" });
+  fireEvent.change(screen.getByLabelText("邮箱验证码"), { target: { value: "000007" } });
+  fireEvent.click(screen.getByRole("button", { name: "完成验证" }));
   expect(await screen.findByText(/教师资格待管理员审核/)).toBeInTheDocument();
 });

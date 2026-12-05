@@ -11,7 +11,7 @@ from django.core.cache import caches
 from apps.accounts.models import User
 
 from .models import AgentMessage
-from .selectors import can_start_session, session_for_user
+from .selectors import can_start_session, current_messages, session_for_user
 
 
 def write_snapshot(message_id: str, body: str) -> None:
@@ -20,6 +20,8 @@ def write_snapshot(message_id: str, body: str) -> None:
 
 def read_snapshot(*, actor: User, session_id: str, message_id: str) -> tuple[str, bool]:
     session = session_for_user(actor=actor, session_id=session_id)
+    if not current_messages(session).filter(public_id=message_id).exists():
+        return "", True
     if not can_start_session(session=session):
         return "", True
     reply = AgentMessage.objects.filter(

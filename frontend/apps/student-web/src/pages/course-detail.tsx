@@ -103,7 +103,7 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
   return (
     <>
       <header className="course-overview-heading">
-        {!chapterId && !discussionPage && <Link className="course-overview-back" to="/courses"><Icon name="chevron-left" size={14} />我的课程</Link>}
+        {!chapterId && !discussionPage && <Link className="course-overview-back" to="/"><Icon name="chevron-left" size={14} />返回工作台</Link>}
         <h1>{discussionPage ? `${detail.data.title} · 课程问答` : detail.data.title}</h1>
       </header>
       <div className="course-learning-shell">

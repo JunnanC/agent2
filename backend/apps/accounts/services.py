@@ -4,6 +4,7 @@ from typing import Any
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.audit import append_audit, hash_client_ip
@@ -19,7 +20,10 @@ from .errors import (
     AccountStateConflict,
     InvalidCredentials,
     LastPlatformAdminProtected,
+    PortalAccessDenied,
     QualificationStateConflict,
+    StudentNumberAlreadyUsed,
+    StudentNumberLocked,
     VerificationStateConflict,
 )
 from .models import (
@@ -34,6 +38,7 @@ from .security import (
     identity_number_digest,
     mask_identity_number,
     normalize_email,
+    normalize_student_number,
     normalize_username,
     validate_new_password,
 )
@@ -146,24 +151,40 @@ def create_user_with_password_hash(
     password_hash: str,
     context: ActorContext,
     registration_role: str = User.RegistrationRole.STUDENT,
+    student_number: str | None = None,
 ) -> User:
+    username = normalize_username(username)
+    if User.objects.filter(student_number=username).exists():
+        raise AccountAlreadyExists(detail={"username": "already_used"})
+    if student_number is not None:
+        if registration_role != User.RegistrationRole.STUDENT:
+            raise PortalAccessDenied()
+        student_number = normalize_student_number(student_number)
+        if User.objects.filter(
+            Q(student_number=student_number) | Q(username=student_number)
+        ).exists():
+            raise StudentNumberAlreadyUsed()
     try:
-        user = User.objects.create(
-            email=normalize_email(email),
-            username=normalize_username(username),
-            display_name=display_name.strip(),
-            password=password_hash,
-            registration_role=registration_role,
-        )
-        IdentityVerification.objects.create(user=user)
+        with transaction.atomic():
+            user = User.objects.create(
+                email=normalize_email(email),
+                username=username,
+                student_number=student_number,
+                display_name=display_name.strip(),
+                password=password_hash,
+                registration_role=registration_role,
+            )
+            IdentityVerification.objects.create(user=user)
     except IntegrityError as exc:
+        if student_number and User.objects.filter(student_number=student_number).exists():
+            raise StudentNumberAlreadyUsed() from exc
         raise AccountAlreadyExists() from exc
     _audit(
         context,
         action="account.create",
         target_type="account",
         target_ref=user.public_id,
-        after={"account_status": user.account_status},
+        after={"account_status": user.account_status, "student_number": user.student_number},
     )
     _event(
         context,
@@ -177,21 +198,40 @@ def create_user_with_password_hash(
 
 @transaction.atomic
 def update_own_profile(
-    *, user: User, display_name: str, expected_version: int, context: ActorContext
+    *, user: User, display_name: str, expected_version: int, context: ActorContext,
+    student_number: str | None = None,
 ) -> User:
-    changed = compare_and_swap(
-        User,
-        pk=user.pk,
-        expected_version=expected_version,
-        changes={"display_name": display_name.strip()},
-    )
+    user = User.objects.select_for_update().get(pk=user.pk)
+    ensure_expected_version(user.row_version, expected_version)
+    changes = {"display_name": display_name.strip()}
+    if student_number is not None:
+        if context.portal != "USER" or user.registration_role != User.RegistrationRole.STUDENT:
+            raise PortalAccessDenied()
+        number = normalize_student_number(student_number)
+        if user.student_number and user.student_number != number:
+            raise StudentNumberLocked()
+        if User.objects.exclude(pk=user.pk).filter(
+            Q(student_number=number) | Q(username=number)
+        ).exists():
+            raise StudentNumberAlreadyUsed()
+        changes["student_number"] = number
+    try:
+        with transaction.atomic():
+            changed = compare_and_swap(
+                User,
+                pk=user.pk,
+                expected_version=expected_version,
+                changes=changes,
+            )
+    except IntegrityError as exc:
+        raise StudentNumberAlreadyUsed() from exc
     _audit(
         context,
         action="account.profile.update",
         target_type="account",
         target_ref=user.public_id,
-        before={"display_name": user.display_name},
-        after={"display_name": changed.display_name},
+        before={"display_name": user.display_name, "student_number": user.student_number},
+        after={"display_name": changed.display_name, "student_number": changed.student_number},
     )
     return changed  # type: ignore[return-value]
 

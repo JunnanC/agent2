@@ -26,7 +26,7 @@ from .errors import InvalidCredentials, PortalAccessDenied
 from .metrics import PORTAL_LOGIN_TOTAL
 from .models import IdentityVerification, PlatformAdminAssignment, TeacherQualification, User
 from .permissions import IsAuthenticatedAccount, IsPlatformPortal, IsUserPortal
-from .registration import complete_registration, start_registration
+from .registration import complete_registration, resend_registration_code, start_registration
 from .security import (
     check_login_rate_limit,
     check_registration_rate_limit,
@@ -55,7 +55,9 @@ from .serializers import (
     QualificationGrantSerializer,
     QualificationListResponseSerializer,
     QualificationResponseSerializer,
+    RegistrationInputSerializer,
     RegistrationResponseSerializer,
+    ResendEmailCodeSerializer,
     SessionStepUpInputSerializer,
     SessionStepUpResponseSerializer,
     TeacherQualificationUpdateSerializer,
@@ -199,7 +201,7 @@ class RegisterView(APIView):
     permission_classes: list = []
 
     @extend_schema(
-        request=UserCreateSerializer,
+        request=RegistrationInputSerializer,
         responses={202: RegistrationResponseSerializer},
         tags=["auth"],
         extensions={"x-portals": ["USER", "TEACHING"]},
@@ -209,7 +211,7 @@ class RegisterView(APIView):
         portal = str(request.portal)
         if portal not in {"USER", "TEACHING"}:
             raise PortalAccessDenied()
-        serializer = UserCreateSerializer(data=request.data)
+        serializer = RegistrationInputSerializer(data=request.data, context={"portal": portal})
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
         check_registration_rate_limit(email=values["email"], ip_address=client_ip(request))
@@ -217,10 +219,31 @@ class RegisterView(APIView):
         start_registration(
             **values,
             role=role,
-            verification_url=(
-                settings.STUDENT_PUBLIC_URL if portal == "USER" else settings.TEACHER_PUBLIC_URL
-            ).rstrip("/") + "/verify-email",
         )
+        return _response(request, {"status": "email_sent_if_available"}, status=202)
+
+
+class ResendEmailCodeView(APIView):
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    @extend_schema(
+        request=ResendEmailCodeSerializer,
+        responses={202: RegistrationResponseSerializer},
+        tags=["auth"],
+        extensions={"x-portals": ["USER", "TEACHING"]},
+    )
+    def post(self, request: HttpRequest) -> Response:
+        enforce_csrf(request)
+        portal = str(request.portal)
+        if portal not in {"USER", "TEACHING"}:
+            raise PortalAccessDenied()
+        serializer = ResendEmailCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        check_registration_rate_limit(email=email, ip_address=client_ip(request))
+        role = User.RegistrationRole.STUDENT if portal == "USER" else User.RegistrationRole.TEACHER
+        resend_registration_code(email=email, role=role)
         return _response(request, {"status": "email_sent_if_available"}, status=202)
 
 
@@ -243,7 +266,8 @@ class VerifyEmailView(APIView):
         serializer.is_valid(raise_exception=True)
         role = User.RegistrationRole.STUDENT if portal == "USER" else User.RegistrationRole.TEACHER
         complete_registration(
-            token=serializer.validated_data["token"],
+            email=serializer.validated_data["email"],
+            code=serializer.validated_data["code"],
             role=role,
             context=_context(request),
         )
@@ -485,6 +509,7 @@ class MeView(APIView):
         changed = update_own_profile(
             user=user,
             display_name=serializer.validated_data["display_name"],
+            student_number=serializer.validated_data.get("student_number"),
             expected_version=parse_if_match(request.headers.get("If-Match")),
             context=_context(request),
         )

@@ -5,13 +5,13 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.http import HttpRequest
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
-from apps.accounts.permissions import IsTeachingPortal, IsUserPortal
+from apps.accounts.permissions import IsPlatformPortal, IsTeachingPortal, IsUserPortal
 from apps.core.concurrency import etag_for_version, parse_if_match
 from apps.core.idempotency import StoredResponse
 
@@ -58,7 +58,12 @@ from .models import (
     MaterialVersion,
     Question,
 )
-from .selectors import active_enrollment, require_course_capability, visible_course
+from .selectors import (
+    active_enrollment,
+    require_course_capability,
+    require_enrollment_manager,
+    visible_course,
+)
 from .services import ActorContext
 from .student_activation import activation_pending, readable_activation, renew_activation
 from .tasks import run_copy_job, run_enrollment_import, run_enrollment_import_precheck
@@ -175,6 +180,8 @@ def _data(item: Any, *, include_activation: bool = False) -> dict[str, object]:
                 {
                     "row_no": row.row_no,
                     "identity": row.normalized_identity,
+                    "student_name": row.student_name,
+                    "student_number": row.student_number,
                     "status": row.status,
                     "error_code": row.error_code,
                     "enrollment_id": row.enrollment.public_id if row.enrollment else None,
@@ -717,9 +724,10 @@ class TeachingImportView(APIView):
         responses={200: CourseContentListResponseSerializer},
     )
     def get(self, request: HttpRequest, course_id: str) -> Response:
-        from .content_services import _staff_course
+        from .content_services import _course
 
-        course = _staff_course(course_id, request.user, "MANAGE_ENROLLMENT")
+        course = _course(course_id)
+        require_enrollment_manager(course=course, actor=request.user, portal=request.portal)
         jobs = EnrollmentImportJob.objects.filter(course=course, created_by=request.user).order_by(
             "-pk"
         )[:20]
@@ -768,7 +776,8 @@ class TeachingImportView(APIView):
         )
         transaction.on_commit(
             lambda: run_enrollment_import_precheck.delay(
-                job.public_id, request.user.pk, str(getattr(request, "trace_id", ""))
+                job.public_id, request.user.pk, str(getattr(request, "trace_id", "")),
+                portal=request.portal,
             ),
             robust=True,
         )
@@ -802,9 +811,7 @@ class TeachingImportDetailView(APIView):
             from apps.core.errors import ResourceNotFound
 
             raise ResourceNotFound() from exc
-        require_course_capability(
-            course=job.course, actor=request.user, capability="MANAGE_ENROLLMENT"
-        )
+        require_enrollment_manager(course=job.course, actor=request.user, portal=request.portal)
         return _response(
             request, _data(job, include_activation=job.created_by_id == request.user.pk)
         )
@@ -822,6 +829,7 @@ class TeachingImportDetailView(APIView):
             course_id=course_id,
             actor=request.user,
             row_no=serializer.validated_data["row_no"],
+            portal=request.portal,
         )
         return self.get(request, course_id, job_id)
 
@@ -840,18 +848,40 @@ class TeachingImportDetailView(APIView):
                 from apps.core.errors import ResourceNotFound
 
                 raise ResourceNotFound() from exc
-            require_course_capability(
-                course=job.course, actor=request.user, capability="MANAGE_ENROLLMENT"
-            )
+            require_enrollment_manager(course=job.course, actor=request.user, portal=request.portal)
             transaction.on_commit(
                 lambda: run_enrollment_import.delay(
-                    job.public_id, request.user.pk, str(getattr(request, "trace_id", ""))
+                    job.public_id, request.user.pk, str(getattr(request, "trace_id", "")),
+                    portal=request.portal,
                 ),
                 robust=True,
             )
             return StoredResponse(202, _body(request, _data(job)), {})
 
         return _idempotent_response(request, payload={}, operation=operation)
+
+
+@extend_schema_view(
+    get=extend_schema(operation_id="platform_enrollment_import_list"),
+)
+class PlatformImportView(TeachingImportView):
+    permission_classes = [IsPlatformPortal]
+    http_method_names = ["get", "head", "options"]
+
+
+@extend_schema_view(post=extend_schema(operation_id="platform_enrollment_import_precheck"))
+class PlatformImportPrecheckView(TeachingImportView):
+    permission_classes = [IsPlatformPortal]
+    http_method_names = ["post", "options"]
+
+
+@extend_schema_view(
+    get=extend_schema(operation_id="platform_enrollment_import_retrieve"),
+    post=extend_schema(operation_id="platform_enrollment_import_execute"),
+    patch=extend_schema(operation_id="platform_enrollment_import_renew_activation"),
+)
+class PlatformImportDetailView(TeachingImportDetailView):
+    permission_classes = [IsPlatformPortal]
 
 
 class TeachingCopyJobView(APIView):

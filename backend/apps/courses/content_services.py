@@ -51,7 +51,12 @@ from .models import (
     ModerationEvent,
     Question,
 )
-from .selectors import active_enrollment, require_course_capability, require_owner
+from .selectors import (
+    active_enrollment,
+    require_course_capability,
+    require_enrollment_manager,
+    require_owner,
+)
 from .services import (
     ActorContext,
     _audit,
@@ -781,7 +786,8 @@ def _precheck_import_rows(job: EnrollmentImportJob, rows: Iterable[str]) -> dict
 def precheck_import(
     *, course_id: str, actor: User, rows: Iterable[str], filename: str, context: ActorContext
 ) -> EnrollmentImportJob:
-    course = _staff_course(course_id, actor, "MANAGE_ENROLLMENT")
+    course = _course(course_id)
+    require_enrollment_manager(course=course, actor=actor, portal=context.portal)
     job = EnrollmentImportJob.objects.create(
         course=course, created_by=actor, filename=filename[:255]
     )
@@ -805,7 +811,8 @@ def create_import_job(
     validation results are materialized by ``precheck_import_job`` and the raw CSV is
     cleared when precheck completes.
     """
-    course = _staff_course(course_id, actor, "MANAGE_ENROLLMENT")
+    course = _course(course_id)
+    require_enrollment_manager(course=course, actor=actor, portal=context.portal)
     if len(csv_payload.encode("utf-8")) > 10 * 1024 * 1024:
         raise ContentStateConflict(detail={"file": "too_large"})
     return EnrollmentImportJob.objects.create(
@@ -827,7 +834,7 @@ def precheck_import_job(*, job_id: str, actor: User, context: ActorContext) -> E
         )
     except EnrollmentImportJob.DoesNotExist as exc:
         raise ResourceNotFound() from exc
-    require_course_capability(course=job.course, actor=actor, capability="MANAGE_ENROLLMENT")
+    require_enrollment_manager(course=job.course, actor=actor, portal=context.portal)
     if job.status != EnrollmentImportJob.Status.PRECHECKING:
         return job
     from io import StringIO
@@ -849,7 +856,7 @@ def execute_import(*, job_id: str, actor: User, context: ActorContext) -> Enroll
         job = EnrollmentImportJob.objects.select_related("course").get(public_id=job_id)
     except EnrollmentImportJob.DoesNotExist as exc:
         raise ResourceNotFound() from exc
-    require_course_capability(course=job.course, actor=actor, capability="MANAGE_ENROLLMENT")
+    require_enrollment_manager(course=job.course, actor=actor, portal=context.portal)
     with transaction.atomic():
         locked_job = EnrollmentImportJob.objects.select_for_update().get(pk=job.pk)
         if locked_job.status not in {"READY", "RUNNING", "COMPLETED"}:

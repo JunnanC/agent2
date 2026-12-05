@@ -86,6 +86,24 @@ class AccountAlreadyExists(CoreError):
     status_code = 409
 
 
+class StudentNumberInvalid(CoreError):
+    code = "STUDENT_NUMBER_INVALID"
+    message = "学号需为 3–32 位字母、数字、点、下划线或短横线"
+    status_code = 400
+
+
+class StudentNumberAlreadyUsed(CoreError):
+    code = "STUDENT_NUMBER_ALREADY_USED"
+    message = "该学号已被其他账号使用；如教师已为你建号，请使用激活入口"
+    status_code = 409
+
+
+class StudentNumberLocked(CoreError):
+    code = "STUDENT_NUMBER_LOCKED"
+    message = "学号已绑定，不能自行修改或清空"
+    status_code = 409
+
+
 class PasswordInvalid(CoreError):
     code = "PASSWORD_INVALID"
     message = "密码不符合安全要求"
@@ -109,4 +127,16 @@ class EmailServiceUnavailable(CoreError):
 class InvalidVerificationToken(CoreError):
     code = "INVALID_VERIFICATION_TOKEN"
     message = "验证链接无效或已过期"
+    status_code = 400
+
+
+class InvalidVerificationCode(CoreError):
+    code = "INVALID_VERIFICATION_CODE"
+    message = "验证码错误或已过期，请检查或重新获取"
+    status_code = 400
+
+
+class VerificationAttemptsExceeded(CoreError):
+    code = "VERIFICATION_ATTEMPTS_EXCEEDED"
+    message = "验证码错误次数过多，请重新获取"
     status_code = 400

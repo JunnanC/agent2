@@ -292,11 +292,14 @@ class PlatformAdminAssignmentEvent(AppendOnlyModel):
 class PendingRegistration(models.Model):
     email = models.EmailField(max_length=254, unique=True)
     username = models.CharField(max_length=32)
+    student_number = models.CharField(max_length=32, null=True, blank=True)
     display_name = models.CharField(max_length=64)
     password_hash = models.CharField(max_length=128)
     role = models.CharField(max_length=16, choices=User.RegistrationRole.choices)
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
+    last_sent_at = models.DateTimeField(null=True, blank=True)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -310,6 +310,8 @@ def citation_data(item: Any) -> dict[str, Any]:
 
 
 def message_data(item: Any) -> dict[str, Any]:
+    trace = item.retrieval_traces.order_by("-created_at").first()
+    web_sources = (trace.scope_snapshot or {}).get("web_sources", []) if trace else []
     return {
         "public_id": item.public_id,
         "role": item.role,
@@ -326,6 +328,8 @@ def message_data(item: Any) -> dict[str, Any]:
                 "rank"
             )
         ],
+        "web_sources": web_sources,
+        "web_search": (trace.scope_snapshot or {}).get("web_search") if trace else None,
         "tool_calls": [
             tool_call_data(call)
             for call in item.tool_calls.select_related("session", "state").order_by("created_at")

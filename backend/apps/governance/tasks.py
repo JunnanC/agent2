@@ -109,7 +109,11 @@ def probe_runtime_adapters(*, trace_id: str = "") -> dict[str, str]:
         record_runtime_health(
             adapter_id=adapter_config.public_id,
             health_status=status,
-            detail={"driver": adapter_config.driver, "checked_at": timezone.now().isoformat()},
+            detail={
+                "driver": adapter_config.driver,
+                "checked_at": timezone.now().isoformat(),
+                "usage": health.get("usage", {"status": "UNAVAILABLE"}),
+            },
             trace_id=trace_id,
             **values,
         )

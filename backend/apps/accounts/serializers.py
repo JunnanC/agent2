@@ -43,6 +43,9 @@ class CsrfResponseSerializer(serializers.Serializer):
 
 class ProfileUpdateSerializer(serializers.Serializer):
     display_name = serializers.CharField(max_length=64)
+    student_number = serializers.RegexField(
+        r"^[A-Za-z0-9._-]{3,32}$", max_length=32, required=False
+    )
 
 
 class PasswordChangeSerializer(serializers.Serializer):
@@ -57,8 +60,27 @@ class UserCreateSerializer(serializers.Serializer):
     password = serializers.CharField(max_length=256, trim_whitespace=False, write_only=True)
 
 
-class VerifyEmailSerializer(serializers.Serializer):
-    token = serializers.CharField(max_length=256, trim_whitespace=False)
+class RegistrationInputSerializer(UserCreateSerializer):
+    student_number = serializers.RegexField(
+        r"^[A-Za-z0-9._-]{3,32}$", max_length=32, required=False,
+        help_text="学生门户注册必填，教师门户不接受此字段；用于教师按学号导入课程。",
+    )
+
+    def validate(self, attrs: dict) -> dict:
+        portal = self.context.get("portal")
+        if portal == "USER" and "student_number" not in attrs:
+            raise serializers.ValidationError({"student_number": "学生注册时必须填写学号"})
+        if portal == "TEACHING" and "student_number" in attrs:
+            raise serializers.ValidationError({"student_number": "教师注册无需绑定学号"})
+        return attrs
+
+
+class ResendEmailCodeSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
+class VerifyEmailSerializer(ResendEmailCodeSerializer):
+    code = serializers.RegexField(r"\A[0-9]{6}\Z", trim_whitespace=False, write_only=True)
 
 
 class RegistrationStatusSerializer(serializers.Serializer):

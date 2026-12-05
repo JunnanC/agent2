@@ -59,6 +59,10 @@ class LoginRateLimitTests(SimpleTestCase):
                 check_registration_rate_limit(email="person@example.edu", ip_address="192.0.2.10")
         keys = [call.args[0] for call in client.pipeline.return_value.incr.call_args_list]
         self.assertTrue(all("person@example.edu" not in key for key in keys))
+        self.assertTrue(all(
+            call.kwargs == {"nx": True}
+            for call in client.pipeline.return_value.expire.call_args_list
+        ))
 
     @override_settings(LOGIN_RATE_LIMIT_ATTEMPTS=2, LOGIN_RATE_LIMIT_WINDOW_SECONDS=300)
     def test_rate_limit_is_scoped_by_portal_ip_and_normalized_account(self) -> None:

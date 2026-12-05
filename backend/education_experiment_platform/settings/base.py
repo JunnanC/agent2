@@ -9,7 +9,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 LOCAL_AI_ENV = {
     key: value
     for key, value in dotenv_values(BASE_DIR.parent / ".env").items()
-    if key.startswith(("AI_", "RUBRIC_AI_"))
+    if key.startswith(("AI_", "RUBRIC_AI_", "BAIDU_SEARCH_"))
 }
 
 
@@ -207,6 +207,19 @@ IDENTITY_HMAC_KEY = env("IDENTITY_HMAC_KEY", SECRET_KEY)
 LOGIN_RATE_LIMIT_WINDOW_SECONDS = int(env("LOGIN_RATE_LIMIT_WINDOW_SECONDS", "300"))
 LOGIN_RATE_LIMIT_ATTEMPTS = int(env("LOGIN_RATE_LIMIT_ATTEMPTS", "8"))
 REGISTRATION_EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+REGISTRATION_CODE_TTL_SECONDS = int(env("REGISTRATION_CODE_TTL_SECONDS", "300"))
+REGISTRATION_CODE_COOLDOWN_SECONDS = int(env("REGISTRATION_CODE_COOLDOWN_SECONDS", "60"))
+REGISTRATION_CODE_MAX_ATTEMPTS = int(env("REGISTRATION_CODE_MAX_ATTEMPTS", "5"))
+if not (
+    REGISTRATION_CODE_TTL_SECONDS > 0
+    and REGISTRATION_CODE_COOLDOWN_SECONDS > 0
+    and 1 <= REGISTRATION_CODE_MAX_ATTEMPTS <= 100
+):
+    raise ValueError("Invalid registration code limits")
+REGISTRATION_EMAIL_USE_SSL = bool_env("EMAIL_USE_SSL", False)
+REGISTRATION_EMAIL_USE_TLS = bool_env("EMAIL_USE_TLS", not REGISTRATION_EMAIL_USE_SSL)
+if REGISTRATION_EMAIL_USE_SSL and REGISTRATION_EMAIL_USE_TLS:
+    raise ValueError("EMAIL_USE_SSL and EMAIL_USE_TLS cannot both be enabled")
 MAILERS = {
     "default": {
         "BACKEND": REGISTRATION_EMAIL_BACKEND,
@@ -215,7 +228,8 @@ MAILERS = {
             "port": int(env("EMAIL_PORT", "587")),
             "username": env("EMAIL_HOST_USER"),
             "password": env("EMAIL_HOST_PASSWORD"),
-            "use_tls": bool_env("EMAIL_USE_TLS", True),
+            "use_tls": REGISTRATION_EMAIL_USE_TLS,
+            "use_ssl": REGISTRATION_EMAIL_USE_SSL,
             "timeout": 10,
         } if REGISTRATION_EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend" else {},
     }
@@ -397,6 +411,7 @@ AGENT_DEFAULT_MAX_TOKENS = int(env("AGENT_DEFAULT_MAX_TOKENS", "2048"))
 AGENT_DEFAULT_DAILY_TOKENS = int(env("AGENT_DEFAULT_DAILY_TOKENS", "100000"))
 AGENT_DEFAULT_REQUESTS_PER_MINUTE = int(env("AGENT_DEFAULT_REQUESTS_PER_MINUTE", "30"))
 AGENT_RETRIEVAL_LIMIT = int(env("AGENT_RETRIEVAL_LIMIT", "5"))
+BAIDU_SEARCH_API_KEY = env("BAIDU_SEARCH_API_KEY", LOCAL_AI_ENV.get("BAIDU_SEARCH_API_KEY"))
 AGENT_TOOL_APPROVAL_TTL_SECONDS = int(env("AGENT_TOOL_APPROVAL_TTL_SECONDS", "300"))
 AGENT_SOURCE_MAX_BYTES = int(env("AGENT_SOURCE_MAX_BYTES", str(2 * 1024 * 1024)))
 AGENT_SOURCE_UPLOAD_EXPIRES_SECONDS = int(env("AGENT_SOURCE_UPLOAD_EXPIRES_SECONDS", "300"))

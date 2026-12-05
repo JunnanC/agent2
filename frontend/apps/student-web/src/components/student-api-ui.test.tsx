@@ -167,6 +167,24 @@ describe("课程与实验助手", () => {
     expect(agentApi.createCourseSession).not.toHaveBeenCalled();
   });
 
+  it("课程资料不足时展示百度来源，网页内容保持为文本", async () => {
+    const reply = { ...message("web-reply", "ASSISTANT", "Python 是程序设计语言。[1]"),
+      web_search: { provider: "BAIDU" as const, status: "FOUND" as const, url: "https://www.baidu.com/s?wd=Python" },
+      web_sources: [{ title: "Python 官方文档", url: "https://docs.python.org/zh-cn/", snippet: "<script>网页文字</script>" }],
+    };
+    vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "Python 是什么" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    expect(await screen.findByText("课程资料未命中，已参考百度搜索结果。")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("网页资料来源（1）"));
+    expect(screen.getByRole("link", { name: "Python 官方文档" })).toHaveAttribute("href", "https://docs.python.org/zh-cn/");
+    expect(screen.getByText("<script>网页文字</script>")).toBeInTheDocument();
+    expect(document.querySelector(".agent-citations script")).toBeNull();
+    expect(screen.queryByText(/课程资料来源/)).not.toBeInTheDocument();
+  });
+
   it("完成消息前显示真实流式快照，过滤导读并渲染粗体，关闭时清理连接", async () => {
     const listeners: Record<string, (event: MessageEvent) => void> = {};
     const close = vi.fn();

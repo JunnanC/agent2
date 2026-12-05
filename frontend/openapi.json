@@ -394,6 +394,49 @@
                 ]
             }
         },
+        "/api/v2/auth/activate-student": {
+            "post": {
+                "operationId": "api_v2_auth_activate_student_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StudentActivationInput"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StudentActivationInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StudentActivationInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RegistrationResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-portals": [
+                    "USER"
+                ]
+            }
+        },
         "/api/v2/auth/csrf": {
             "get": {
                 "operationId": "api_v2_auth_csrf_retrieve",
@@ -571,17 +614,61 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/UserCreate"
+                                "$ref": "#/components/schemas/RegistrationInput"
                             }
                         },
                         "application/x-www-form-urlencoded": {
                             "schema": {
-                                "$ref": "#/components/schemas/UserCreate"
+                                "$ref": "#/components/schemas/RegistrationInput"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/UserCreate"
+                                "$ref": "#/components/schemas/RegistrationInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RegistrationResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-portals": [
+                    "USER",
+                    "TEACHING"
+                ]
+            }
+        },
+        "/api/v2/auth/resend-email-code": {
+            "post": {
+                "operationId": "api_v2_auth_resend_email_code_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResendEmailCode"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResendEmailCode"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResendEmailCode"
                             }
                         }
                     },
@@ -3322,6 +3409,220 @@
                 "x-portals": [
                     "PLATFORM"
                 ]
+            }
+        },
+        "/api/v2/platform/courses/{course_id}/enrollment-imports": {
+            "get": {
+                "operationId": "platform_enrollment_import_list",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourseContentListResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v2/platform/courses/{course_id}/enrollment-imports/{job_id}": {
+            "get": {
+                "operationId": "platform_enrollment_import_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "job_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourseContentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "platform_enrollment_import_execute",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "job_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourseContentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "platform_enrollment_import_renew_activation",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "job_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedActivationRenewal"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedActivationRenewal"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedActivationRenewal"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourseContentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v2/platform/courses/{course_id}/enrollment-imports/precheck": {
+            "post": {
+                "operationId": "platform_enrollment_import_precheck",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourseContentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
             }
         },
         "/api/v2/platform/courses/{course_id}/freeze": {
@@ -7041,6 +7342,69 @@
                 }
             }
         },
+        "/api/v2/tasks/{task_id}/assessment/submit": {
+            "post": {
+                "operationId": "api_v2_tasks_assessment_submit_create",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Idempotency-Key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OverallSubmit"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OverallSubmit"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OverallSubmit"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v2/tasks/{task_id}/attachments": {
             "post": {
                 "operationId": "tasks_report_attachments_create",
@@ -7320,6 +7684,41 @@
                 "x-portals": [
                     "USER"
                 ]
+            }
+        },
+        "/api/v2/tasks/{task_id}/published-grade": {
+            "get": {
+                "operationId": "api_v2_tasks_published_grade_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
             }
         },
         "/api/v2/tasks/{task_id}/questions/{question_id}/ai-explanation": {
@@ -8002,6 +8401,55 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v2/tasks/{task_id}/report/reviewed": {
+            "get": {
+                "operationId": "api_v2_tasks_report_reviewed_retrieve",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "preview",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Preview the reviewed Word report"
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "text/html": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             }
                         },
@@ -11317,6 +11765,41 @@
                 }
             }
         },
+        "/api/v2/teaching/courses/{course_id}/enrollment-imports": {
+            "get": {
+                "operationId": "teaching_enrollment_import_list",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourseContentListResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v2/teaching/courses/{course_id}/enrollment-imports/{job_id}": {
             "get": {
                 "operationId": "teaching_enrollment_import_retrieve",
@@ -11389,6 +11872,66 @@
                 ],
                 "responses": {
                     "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourseContentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "teaching_enrollment_import_renew_activation",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "job_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedActivationRenewal"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedActivationRenewal"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedActivationRenewal"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -11696,6 +12239,243 @@
                 "x-portals": [
                     "TEACHING"
                 ]
+            }
+        },
+        "/api/v2/teaching/courses/{course_id}/experiment-designs": {
+            "post": {
+                "operationId": "api_v2_teaching_courses_experiment_designs_create",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Idempotency-Key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExperimentDesign"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExperimentDesign"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExperimentDesign"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v2/teaching/courses/{course_id}/experiment-designs/{publication_id}": {
+            "get": {
+                "operationId": "api_v2_teaching_courses_experiment_designs_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "publication_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "api_v2_teaching_courses_experiment_designs_partial_update",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Idempotency-Key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "header",
+                        "name": "If-Match",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "publication_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedExperimentDesign"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedExperimentDesign"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedExperimentDesign"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v2/teaching/courses/{course_id}/experiment-designs/suggest": {
+            "post": {
+                "operationId": "api_v2_teaching_courses_experiment_designs_suggest_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DraftPurpose"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DraftPurpose"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DraftPurpose"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
             }
         },
         "/api/v2/teaching/courses/{course_id}/experiment-images": {
@@ -12160,6 +12940,16 @@
                             }
                         },
                         "description": ""
+                    },
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PublicationData"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 },
                 "x-portals": [
@@ -12408,6 +13198,90 @@
                 }
             }
         },
+        "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/grade-release": {
+            "get": {
+                "operationId": "api_v2_teaching_courses_experiments_grade_release_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "publication_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_v2_teaching_courses_experiments_grade_release_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "publication_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/publish": {
             "post": {
                 "operationId": "teaching_experiments_publish",
@@ -12497,6 +13371,49 @@
                 "x-portals": [
                     "TEACHING"
                 ]
+            }
+        },
+        "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/published-grades": {
+            "get": {
+                "operationId": "api_v2_teaching_courses_experiments_published_grades_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "publication_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
             }
         },
         "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/report-template": {
@@ -12761,6 +13678,49 @@
                 "x-portals": [
                     "TEACHING"
                 ]
+            }
+        },
+        "/api/v2/teaching/courses/{course_id}/experiments/{publication_id}/word-reviews": {
+            "post": {
+                "operationId": "api_v2_teaching_courses_experiments_word_reviews_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "publication_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
             }
         },
         "/api/v2/teaching/courses/{course_id}/extension-requests": {
@@ -13050,6 +14010,264 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/CourseContentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v2/teaching/courses/{course_id}/lab-environments": {
+            "get": {
+                "operationId": "api_v2_teaching_courses_lab_environments_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_v2_teaching_courses_lab_environments_create",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Idempotency-Key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Environment"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Environment"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Environment"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v2/teaching/courses/{course_id}/lab-environments/{environment_id}": {
+            "patch": {
+                "operationId": "api_v2_teaching_courses_lab_environments_partial_update",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Idempotency-Key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "header",
+                        "name": "If-Match",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "environment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedEnvironment"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedEnvironment"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedEnvironment"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v2/teaching/courses/{course_id}/lab-environments/{environment_id}/test": {
+            "get": {
+                "operationId": "api_v2_teaching_courses_lab_environments_test_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "environment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_v2_teaching_courses_lab_environments_test_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "environment_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssessmentResponse"
                                 }
                             }
                         },
@@ -17540,6 +18758,37 @@
                     "meta"
                 ]
             },
+            "AnswerExplanation": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string"
+                    },
+                    "next_step": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "next_step",
+                    "reason"
+                ]
+            },
+            "AnswerExplanationResponse": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AnswerExplanation"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "data",
+                    "meta"
+                ]
+            },
             "AnswerWrite": {
                 "type": "object",
                 "properties": {
@@ -17696,37 +18945,6 @@
                     "body_markdown"
                 ]
             },
-            "AnswerExplanation": {
-                "type": "object",
-                "properties": {
-                    "reason": {
-                        "type": "string"
-                    },
-                    "next_step": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "next_step",
-                    "reason"
-                ]
-            },
-            "AnswerExplanationResponse": {
-                "type": "object",
-                "properties": {
-                    "data": {
-                        "$ref": "#/components/schemas/AnswerExplanation"
-                    },
-                    "meta": {
-                        "type": "object",
-                        "additionalProperties": {}
-                    }
-                },
-                "required": [
-                    "data",
-                    "meta"
-                ]
-            },
             "AssessmentResponse": {
                 "type": "object",
                 "properties": {
@@ -17827,6 +19045,11 @@
                 "type": "string",
                 "description": "* `ALL_ACTIVE` - All Active\n* `SELECTED` - Selected"
             },
+            "BlankEnum": {
+                "enum": [
+                    ""
+                ]
+            },
             "BlockerData": {
                 "type": "object",
                 "properties": {
@@ -17868,6 +19091,23 @@
                 ],
                 "type": "string",
                 "description": "* `MANAGE_ENROLLMENT` - Manage Enrollment\n* `MANAGE_CONTENT` - Manage Content\n* `MODERATE_QA` - Moderate Qa\n* `MANAGE_TEMPLATE` - Manage Template\n* `PUBLISH_EXPERIMENT` - Publish Experiment\n* `MANAGE_EXTENSION` - Manage Extension\n* `VIEW_PROGRESS` - View Progress\n* `REVIEW_SUBMISSION` - Review Submission\n* `EXPORT_RESULT` - Export Result\n* `MANAGE_AGENT` - Manage Agent"
+            },
+            "Case": {
+                "type": "object",
+                "properties": {
+                    "input": {
+                        "type": "string",
+                        "maxLength": 16384
+                    },
+                    "output": {
+                        "type": "string",
+                        "maxLength": 16384
+                    }
+                },
+                "required": [
+                    "input",
+                    "output"
+                ]
             },
             "ChapterGenerate": {
                 "type": "object",
@@ -18352,6 +19592,12 @@
             "CourseCreate": {
                 "type": "object",
                 "properties": {
+                    "schedules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourseScheduleCreate"
+                        }
+                    },
                     "code": {
                         "type": "string",
                         "maxLength": 64
@@ -18443,6 +19689,12 @@
                     "owner_name": {
                         "type": "string"
                     },
+                    "teaching_staff_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "status": {
                         "type": "string"
                     },
@@ -18502,6 +19754,7 @@
                     "status",
                     "summary",
                     "teaching_end",
+                    "teaching_staff_ids",
                     "teaching_start",
                     "term_id",
                     "term_name",
@@ -18574,6 +19827,48 @@
                     "meta"
                 ]
             },
+            "CourseScheduleCreate": {
+                "type": "object",
+                "properties": {
+                    "weekday": {
+                        "type": "integer",
+                        "maximum": 7,
+                        "minimum": 1
+                    },
+                    "start_period": {
+                        "type": "integer",
+                        "maximum": 24,
+                        "minimum": 1
+                    },
+                    "end_period": {
+                        "type": "integer",
+                        "maximum": 24,
+                        "minimum": 1
+                    },
+                    "week_start": {
+                        "type": "integer",
+                        "maximum": 60,
+                        "minimum": 1,
+                        "default": 1
+                    },
+                    "week_end": {
+                        "type": "integer",
+                        "maximum": 60,
+                        "minimum": 1,
+                        "default": 16
+                    },
+                    "classroom": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 128
+                    }
+                },
+                "required": [
+                    "end_period",
+                    "start_period",
+                    "weekday"
+                ]
+            },
             "CourseTraceMeta": {
                 "type": "object",
                 "properties": {
@@ -18632,6 +19927,69 @@
                     "counts",
                     "next_tasks",
                     "weekly_study"
+                ]
+            },
+            "DesignQuestion": {
+                "type": "object",
+                "properties": {
+                    "task_type": {
+                        "$ref": "#/components/schemas/TaskTypeEnum"
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "description": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 20000
+                    },
+                    "explanation": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 20000
+                    },
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Option"
+                        }
+                    },
+                    "correct_option_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 6
+                    },
+                    "samples": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Case"
+                        }
+                    },
+                    "hidden_cases": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Case"
+                        }
+                    },
+                    "starter_code": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 100000
+                    },
+                    "timeout_seconds": {
+                        "type": "integer",
+                        "maximum": 30,
+                        "minimum": 1,
+                        "default": 5
+                    }
+                },
+                "required": [
+                    "task_type",
+                    "title"
                 ]
             },
             "DirectInvite": {
@@ -18723,6 +20081,67 @@
                     "meta"
                 ]
             },
+            "DraftPurpose": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true,
+                        "writeOnly": true
+                    },
+                    "choice_count": {
+                        "type": "integer",
+                        "maximum": 50,
+                        "minimum": 0,
+                        "default": 5
+                    },
+                    "programming_count": {
+                        "type": "integer",
+                        "maximum": 50,
+                        "minimum": 0,
+                        "default": 0
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 12000
+                        },
+                        "maxItems": 10
+                    },
+                    "existing_titles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 160
+                        },
+                        "maxItems": 50
+                    },
+                    "context": {
+                        "type": "string",
+                        "maxLength": 50000
+                    },
+                    "purpose": {
+                        "type": "string",
+                        "maxLength": 4000
+                    },
+                    "language": {
+                        "default": "",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/LanguageEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "purpose"
+                ]
+            },
             "DraftWrite": {
                 "type": "object",
                 "properties": {
@@ -18783,6 +20202,13 @@
                     "student_name": {
                         "type": "string"
                     },
+                    "student_number": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "administrative_class": {
+                        "type": "string"
+                    },
                     "cycle_no": {
                         "type": "integer"
                     },
@@ -18829,6 +20255,7 @@
                 },
                 "required": [
                     "activated_at",
+                    "administrative_class",
                     "application_message",
                     "applied_at",
                     "course_code",
@@ -18843,7 +20270,8 @@
                     "row_version",
                     "status",
                     "student_id",
-                    "student_name"
+                    "student_name",
+                    "student_number"
                 ]
             },
             "EnrollmentEventData": {
@@ -18934,6 +20362,44 @@
                     "decision"
                 ]
             },
+            "Environment": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "language": {
+                        "$ref": "#/components/schemas/LanguageEnum"
+                    },
+                    "runtime_adapter_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    },
+                    "image_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    },
+                    "cpu_millicores": {
+                        "type": "integer",
+                        "maximum": 8000,
+                        "minimum": 100
+                    },
+                    "memory_mb": {
+                        "type": "integer",
+                        "maximum": 16384,
+                        "minimum": 64
+                    }
+                },
+                "required": [
+                    "cpu_millicores",
+                    "image_id",
+                    "language",
+                    "memory_mb",
+                    "name",
+                    "runtime_adapter_id"
+                ]
+            },
             "ErrorBody": {
                 "type": "object",
                 "properties": {
@@ -19020,6 +20486,62 @@
                 },
                 "required": [
                     "name"
+                ]
+            },
+            "ExperimentDesign": {
+                "type": "object",
+                "properties": {
+                    "course_chapter_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    },
+                    "remove_report_template": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 180
+                    },
+                    "guidance": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 30000
+                    },
+                    "report_requirements": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 16000
+                    },
+                    "environment_id": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 26
+                    },
+                    "window_start": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "window_end": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "questions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DesignQuestion"
+                        }
+                    },
+                    "part_maxima": {
+                        "$ref": "#/components/schemas/PartMaxima"
+                    }
+                },
+                "required": [
+                    "part_maxima",
+                    "questions",
+                    "title",
+                    "window_end",
+                    "window_start"
                 ]
             },
             "ExperimentGradeSummary": {
@@ -20196,6 +21718,55 @@
                     "provider"
                 ]
             },
+            "Option": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 20000
+                    }
+                },
+                "required": [
+                    "id",
+                    "text"
+                ]
+            },
+            "OverallSubmit": {
+                "type": "object",
+                "properties": {
+                    "choices": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "programs": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/CodeVersion"
+                        }
+                    },
+                    "report_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "nullable": true
+                    },
+                    "confirm_incomplete": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "required": [
+                    "choices",
+                    "programs",
+                    "report_version"
+                ]
+            },
             "OwnershipTransfer": {
                 "type": "object",
                 "properties": {
@@ -20222,6 +21793,31 @@
                 "type": "string",
                 "description": "* `CHOICE` - Choice\n* `PROGRAMMING` - Programming\n* `REPORT` - Report"
             },
+            "PartMaxima": {
+                "type": "object",
+                "properties": {
+                    "CHOICE": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
+                    },
+                    "PROGRAMMING": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
+                    },
+                    "REPORT": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
+                    }
+                },
+                "required": [
+                    "CHOICE",
+                    "PROGRAMMING",
+                    "REPORT"
+                ]
+            },
             "PasswordChange": {
                 "type": "object",
                 "properties": {
@@ -20240,6 +21836,15 @@
                     "current_password",
                     "new_password"
                 ]
+            },
+            "PatchedActivationRenewal": {
+                "type": "object",
+                "properties": {
+                    "row_no": {
+                        "type": "integer",
+                        "minimum": 2
+                    }
+                }
             },
             "PatchedAdminAssignmentUpdate": {
                 "type": "object",
@@ -20346,6 +21951,85 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                    }
+                }
+            },
+            "PatchedEnvironment": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "language": {
+                        "$ref": "#/components/schemas/LanguageEnum"
+                    },
+                    "runtime_adapter_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    },
+                    "image_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    },
+                    "cpu_millicores": {
+                        "type": "integer",
+                        "maximum": 8000,
+                        "minimum": 100
+                    },
+                    "memory_mb": {
+                        "type": "integer",
+                        "maximum": 16384,
+                        "minimum": 64
+                    }
+                }
+            },
+            "PatchedExperimentDesign": {
+                "type": "object",
+                "properties": {
+                    "course_chapter_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    },
+                    "remove_report_template": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 180
+                    },
+                    "guidance": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 30000
+                    },
+                    "report_requirements": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 16000
+                    },
+                    "environment_id": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 26
+                    },
+                    "window_start": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "window_end": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "questions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DesignQuestion"
+                        }
+                    },
+                    "part_maxima": {
+                        "$ref": "#/components/schemas/PartMaxima"
                     }
                 }
             },
@@ -20458,6 +22142,11 @@
                     "display_name": {
                         "type": "string",
                         "maxLength": 64
+                    },
+                    "student_number": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^[A-Za-z0-9._-]{3,32}$"
                     }
                 }
             },
@@ -20813,6 +22502,10 @@
             "PatchedTemplateVersionWrite": {
                 "type": "object",
                 "properties": {
+                    "environment_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    },
                     "runtime_type": {
                         "$ref": "#/components/schemas/TemplateVersionWriteRuntimeTypeEnum"
                     },
@@ -21553,6 +23246,13 @@
             "PublicationWrite": {
                 "type": "object",
                 "properties": {
+                    "publish_now": {
+                        "type": "boolean"
+                    },
+                    "template_row_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
                     "course_chapter_id": {
                         "type": "string",
                         "nullable": true,
@@ -22006,6 +23706,42 @@
                     "redo_until"
                 ]
             },
+            "RegistrationInput": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    },
+                    "username": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^[A-Za-z0-9._-]{3,32}$"
+                    },
+                    "display_name": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 256
+                    },
+                    "student_number": {
+                        "type": "string",
+                        "description": "学生门户注册必填，教师门户不接受此字段；用于教师按学号导入课程。",
+                        "maxLength": 32,
+                        "pattern": "^[A-Za-z0-9._-]{3,32}$"
+                    }
+                },
+                "required": [
+                    "display_name",
+                    "email",
+                    "password",
+                    "username"
+                ]
+            },
             "RegistrationResponse": {
                 "type": "object",
                 "properties": {
@@ -22278,6 +24014,23 @@
                     "meta"
                 ]
             },
+            "ReportComment": {
+                "type": "object",
+                "properties": {
+                    "paragraph": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 1000
+                    }
+                },
+                "required": [
+                    "paragraph",
+                    "text"
+                ]
+            },
             "ReportGrade": {
                 "type": "object",
                 "properties": {
@@ -22290,6 +24043,12 @@
                         "type": "string",
                         "default": "",
                         "maxLength": 1000
+                    },
+                    "comments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportComment"
+                        }
                     }
                 },
                 "required": [
@@ -22306,6 +24065,19 @@
                 },
                 "required": [
                     "submission_version"
+                ]
+            },
+            "ResendEmailCode": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    }
+                },
+                "required": [
+                    "email"
                 ]
             },
             "ResourceProfileCreate": {
@@ -22972,6 +24744,10 @@
                         "format": "date-time",
                         "nullable": true
                     },
+                    "usage": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
                     "row_version": {
                         "type": "integer"
                     }
@@ -22993,7 +24769,8 @@
                     "public_id",
                     "row_version",
                     "runtime_type",
-                    "status"
+                    "status",
+                    "usage"
                 ]
             },
             "RuntimeAdapterListResponse": {
@@ -23281,6 +25058,31 @@
                 },
                 "required": [
                     "status"
+                ]
+            },
+            "StudentActivationInput": {
+                "type": "object",
+                "properties": {
+                    "student_number": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^[A-Za-z0-9._-]{3,32}$"
+                    },
+                    "code": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 128
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 256
+                    }
+                },
+                "required": [
+                    "code",
+                    "password",
+                    "student_number"
                 ]
             },
             "StudentGradeSummary": {
@@ -23656,6 +25458,15 @@
                     "reason",
                     "requested_deadline"
                 ]
+            },
+            "TaskTypeEnum": {
+                "enum": [
+                    "MULTIPLE_CHOICE",
+                    "PROGRAMMING",
+                    "SINGLE_CHOICE"
+                ],
+                "type": "string",
+                "description": "* `MULTIPLE_CHOICE` - MULTIPLE_CHOICE\n* `PROGRAMMING` - PROGRAMMING\n* `SINGLE_CHOICE` - SINGLE_CHOICE"
             },
             "TeacherQualificationUpdateStatusEnum": {
                 "enum": [
@@ -24323,6 +26134,10 @@
                     "status": {
                         "$ref": "#/components/schemas/TemplateVersionDataStatusEnum"
                     },
+                    "environment_snapshot": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
                     "runtime_type": {
                         "type": "string"
                     },
@@ -24399,6 +26214,7 @@
                 "required": [
                     "chapters",
                     "dependencies",
+                    "environment_snapshot",
                     "image_digest",
                     "image_id",
                     "manual_asset_id",
@@ -24470,6 +26286,10 @@
             "TemplateVersionWrite": {
                 "type": "object",
                 "properties": {
+                    "environment_id": {
+                        "type": "string",
+                        "maxLength": 26
+                    },
                     "runtime_type": {
                         "$ref": "#/components/schemas/TemplateVersionWriteRuntimeTypeEnum"
                     },
@@ -25201,13 +27021,20 @@
             "VerifyEmail": {
                 "type": "object",
                 "properties": {
-                    "token": {
+                    "email": {
                         "type": "string",
-                        "maxLength": 256
+                        "format": "email",
+                        "maxLength": 254
+                    },
+                    "code": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "pattern": "^[0-9]{6}$"
                     }
                 },
                 "required": [
-                    "token"
+                    "code",
+                    "email"
                 ]
             },
             "VisibilityEnum": {

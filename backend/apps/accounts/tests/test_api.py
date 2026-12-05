@@ -252,6 +252,7 @@ class AccountApiTests(TestCase):
         expected_operations = {
             ("/api/v2/auth/login", "post"): ("auth", ["USER", "TEACHING", "PLATFORM"]),
             ("/api/v2/auth/register", "post"): ("auth", ["USER", "TEACHING"]),
+            ("/api/v2/auth/resend-email-code", "post"): ("auth", ["USER", "TEACHING"]),
             ("/api/v2/auth/verify-email", "post"): ("auth", ["USER", "TEACHING"]),
             ("/api/v2/me", "get"): ("me", ["USER", "TEACHING", "PLATFORM"]),
             ("/api/v2/me/verification", "get"): ("me", ["USER"]),

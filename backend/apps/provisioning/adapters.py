@@ -7,6 +7,7 @@ from contextlib import suppress
 from typing import Any
 
 from django.conf import settings
+from django.utils import timezone
 
 # 判题执行实际支持的运行时驱动。新增驱动（例如远程 Docker）时只改这一处：
 # precheck 与 runtime_for_driver 都从这里取，避免两处判断不一致。
@@ -222,6 +223,7 @@ class DockerLocalAdapter:
                 "available_memory_mb": int(info.get("MemTotal", 0)) // (1024 * 1024),
                 "driver": "DOCKER_LOCAL",
                 "config_ref": self.config_ref,
+                "usage": self._usage(info),
             }
         except RuntimeAdapterFailure:
             raise
@@ -237,6 +239,52 @@ class DockerLocalAdapter:
                 "config_ref": self.config_ref,
                 "error_code": "RUNTIME_UNAVAILABLE",
             }
+
+    def _usage(self, info: Mapping[str, Any]) -> dict[str, object]:
+        """Measure Docker workloads separately from schedulable capacity."""
+        sampled_at = timezone.now().isoformat()
+        try:
+            cpu_count = int(info.get("NCPU", 0))
+            memory_total = int(info.get("MemTotal", 0))
+            cpu_percent = 0.0
+            memory_used = 0
+            cpu_complete = cpu_count > 0
+            for container in self.client.containers(all=False):
+                stats = self.client.stats(container["Id"], stream=False)
+                current = stats.get("cpu_stats", {})
+                previous = stats.get("precpu_stats", {})
+                cpu_delta = (
+                    current.get("cpu_usage", {}).get("total_usage", 0)
+                    - previous.get("cpu_usage", {}).get("total_usage", 0)
+                )
+                system_delta = current.get("system_cpu_usage", 0) - previous.get(
+                    "system_cpu_usage", 0
+                )
+                if not previous or system_delta <= 0 or cpu_delta < 0:
+                    cpu_complete = False
+                else:
+                    online = current.get("online_cpus") or cpu_count
+                    cpu_percent += cpu_delta / system_delta * online / cpu_count * 100
+                memory = stats["memory_stats"]
+                cache = memory.get("stats", {})
+                inactive = cache.get("total_inactive_file", cache.get("inactive_file", 0))
+                memory_used += max(0, memory["usage"] - inactive)
+            return {
+                "status": "AVAILABLE" if cpu_complete and memory_total > 0 else "PARTIAL",
+                "sampled_at": sampled_at,
+                "cpu_percent": round(min(100, cpu_percent), 1) if cpu_complete else None,
+                "memory_percent": (
+                    round(min(100, memory_used / memory_total * 100), 1)
+                    if memory_total > 0 else None
+                ),
+                "memory_used_mb": round(memory_used / (1024 * 1024), 1),
+                "memory_total_mb": round(memory_total / (1024 * 1024), 1),
+                "cpu_total_cores": cpu_count,
+            }
+        except Exception:
+            # A stats permission error must not mark a reachable Docker engine down,
+            # or turn a missing measurement into an apparent idle engine.
+            return {"status": "UNAVAILABLE", "sampled_at": sampled_at}
 
 
 def runtime_for_driver(driver: str, *, config_ref: str = "") -> DockerLocalAdapter:

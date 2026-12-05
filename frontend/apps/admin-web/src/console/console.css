@@ -1091,6 +1091,28 @@ html:root {
 
 /* Admin content now lives inside the shared AppShell. */
 .admin-console{background:transparent;padding:0;min-width:0}.admin-console .heading{margin-top:20px}
+.admin-console .roster-breadcrumb { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+.admin-console .roster-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+.admin-console .roster-heading h2 { margin:0; font-size:20px; }
+.admin-console .roster-heading p { margin:8px 0 0; }
+.admin-console .course-title { font-weight:600; text-align:left; padding-left:0; }
+.admin-console .roster-identity { display:grid; gap:4px; min-width:0; }
+.admin-console .roster-identity .mono { display:block; overflow-wrap:anywhere; }
+.admin-console .course-import { margin-bottom:20px; }
+.admin-console .course-import summary { cursor:pointer; }
+.admin-console .course-import-body { padding-top:16px; }
+.admin-console .course-import-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.admin-console .course-import-actions label { display:grid; gap:8px; }
+.admin-console .course-import-actions input { max-width:100%; }
+.admin-console .import-history { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:20px 0; }
+.admin-console .activation-code { overflow-wrap:anywhere; white-space:normal; max-width:270px; }
+.admin-console .teacher-courses-table td:first-child { width:35%; }
+.admin-console .course-import-result table { margin-top:16px; }
+@media(max-width:760px) {
+  .admin-console .teacher-courses-table td:first-child { width:100%; }
+  .admin-console .course-import-actions { align-items:stretch; flex-direction:column; }
+  .admin-console .activation-code { max-width:none; }
+}
 @media (max-width:760px){.admin-console .heading{margin-top:16px}}
 
 

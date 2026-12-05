@@ -8,6 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.utils import timezone
 
+from apps.accounts.tests.helpers import create_user
 from apps.agents.lab_agent import AnswerExplanation, WordReview
 from apps.core.models import ObjectAsset
 from apps.experiments.grades import task_grades
@@ -409,6 +410,7 @@ class TestDirectExperiment(TestCase):
         assert b"Check the font" not in hidden.content
         assert hidden.json()["data"]["score"] is None
         assert client.get(path + "/published-grade", **headers).status_code == 404
+        assert client.get(path + "/report/reviewed?preview=1", **headers).status_code == 404
 
         released_at = None
         for key in ("publish-grades", "publish-grades-again"):
@@ -445,6 +447,19 @@ class TestDirectExperiment(TestCase):
         assert self.student.display_name in exported.json()["data"]["csv"]
 
         with patch("apps.reports.assessment_views.asset_bytes", return_value=content):
+            preview = client.get(path + "/report/reviewed?preview=1", **headers)
+            assert preview.status_code == 200, preview.content
+            assert preview["Content-Type"].startswith("text/html")
+            assert "sandbox" in preview["Content-Security-Policy"]
+            assert preview["Cache-Control"] == "private, no-store"
+            assert "Use 12 pt" in preview.content.decode()
+            assert "65.00" in preview.content.decode()
+            assert "Check the font" in preview.content.decode()
+            outsider = create_user(email="review-outsider@example.test", username="review-outsider")
+            other_client, other_headers = self._login("USER", outsider.email)
+            assert other_client.get(
+                path + "/report/reviewed?preview=1", **other_headers,
+            ).status_code == 404
             response = client.get(path + "/report/reviewed", **headers)
             assert response.status_code == 200, response.content if not response.streaming else ""
             with ZipFile(BytesIO(b"".join(response.streaming_content))) as archive:

@@ -1,7 +1,7 @@
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import PlatformAdminAssignment, User
 from apps.core.errors import ResourceNotFound
 from apps.core.pagination import PageSpec
 
@@ -144,6 +144,17 @@ def require_course_capability(*, course: Course, actor: User, capability: str) -
     if staff is None or not _staff_has_capability(staff, capability):
         raise CourseGrantRequired(detail={"course_id": course.public_id, "capability": capability})
     return staff
+
+
+def require_enrollment_manager(*, course: Course, actor: User, portal: str) -> None:
+    """Platform roster operations require a current administrator assignment."""
+    if portal == "PLATFORM":
+        if actor.is_active and PlatformAdminAssignment.objects.filter(
+            user=actor, status=PlatformAdminAssignment.Status.ACTIVE
+        ).exists():
+            return
+        raise CourseGrantRequired(detail={"course_id": course.public_id})
+    require_course_capability(course=course, actor=actor, capability="MANAGE_ENROLLMENT")
 
 
 def require_owner(*, course: Course, actor: User) -> CourseStaff:

@@ -303,6 +303,7 @@ export function newIdempotencyKey(): string {
 /* ── 认证流程 ── */
 
 export interface MeDataRaw {
+  student_number?: string | null;
   public_id: string;
   email: string;
   username: string;
@@ -329,14 +330,17 @@ export const authFlow = {
     });
     return response;
   },
-  register: async (values: { email: string; username: string; display_name: string; password: string }): Promise<void> => {
+  register: async (values: { email: string; username: string; display_name: string; password: string; student_number?: string }): Promise<void> => {
     await request("/auth/register", { method: "POST", body: values });
   },
   activateStudent: async (values: { student_number: string; code: string; password: string }): Promise<void> => {
     await request("/auth/activate-student", { method: "POST", body: values });
   },
-  verifyEmail: async (token: string): Promise<void> => {
-    await request("/auth/verify-email", { method: "POST", body: { token } });
+  resendEmailCode: async (email: string): Promise<void> => {
+    await request("/auth/resend-email-code", { method: "POST", body: { email } });
+  },
+  verifyEmail: async (email: string, code: string): Promise<void> => {
+    await request("/auth/verify-email", { method: "POST", body: { email, code } });
   },
   logout: async (all = false): Promise<void> => {
     await request(`/auth/logout${all ? "-all" : ""}`, { method: "POST" });
