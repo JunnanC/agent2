@@ -740,7 +740,9 @@ def _import_identity(row: dict) -> tuple[str, str]:
     return identity, ""
 
 
-def _precheck_import_rows(job: EnrollmentImportJob, rows: Iterable[str]) -> dict[str, int]:
+def _precheck_import_rows(
+    job: EnrollmentImportJob, rows: Iterable[str], *, allow_account_creation: bool = False
+) -> dict[str, int]:
     numbered = [
         (_normalize_identity(str(row.get("student_number") or "")), row)
         for row in csv.DictReader(rows)
@@ -755,7 +757,12 @@ def _precheck_import_rows(job: EnrollmentImportJob, rows: Iterable[str]) -> dict
             status, error = "ERROR", "INVALID_STUDENT_NUMBER"
         elif duplicates[number] > 1:
             status, error = "ERROR", "DUPLICATE_STUDENT_NUMBER"
-        elif error == "USER_NOT_FOUND" and number and not (row.get("email") or row.get("username")):
+        elif (
+            allow_account_creation
+            and error == "USER_NOT_FOUND"
+            and number
+            and not (row.get("email") or row.get("username"))
+        ):
             if User.objects.filter(username=number).exists() or user_by_login(number) is not None:
                 status, error = "ERROR", "IDENTITY_MISMATCH"
             elif not 1 <= len(name) <= 64:
@@ -791,7 +798,7 @@ def precheck_import(
     job = EnrollmentImportJob.objects.create(
         course=course, created_by=actor, filename=filename[:255]
     )
-    summary = _precheck_import_rows(job, rows)
+    summary = _precheck_import_rows(job, rows, allow_account_creation=context.portal == "PLATFORM")
     EnrollmentImportJob.objects.filter(pk=job.pk).update(
         status=EnrollmentImportJob.Status.READY,
         summary=summary,
@@ -839,7 +846,10 @@ def precheck_import_job(*, job_id: str, actor: User, context: ActorContext) -> E
         return job
     from io import StringIO
 
-    summary = _precheck_import_rows(job, StringIO(job.source_csv.lstrip("\ufeff")))
+    summary = _precheck_import_rows(
+        job, StringIO(job.source_csv.lstrip("\ufeff")),
+        allow_account_creation=context.portal == "PLATFORM",
+    )
     EnrollmentImportJob.objects.filter(pk=job.pk).update(
         status=EnrollmentImportJob.Status.READY,
         summary=summary,
@@ -918,7 +928,7 @@ def _enroll_import_item(
     course = Course.objects.select_for_update().get(pk=job.course_id)
     user = user_by_login(item.normalized_identity)
     nonce = None
-    if user is None and item.status == "CREATE":
+    if user is None and item.status == "CREATE" and context.portal == "PLATFORM":
         nonce = uuid4()
         user = create_user_with_password_hash(
             email=f"{nonce.hex}@students.invalid",
