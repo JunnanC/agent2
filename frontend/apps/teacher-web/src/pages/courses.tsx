@@ -7,6 +7,7 @@ import { Button, ConfirmDialog, Modal, PageHeader, Panel, RequestStateView, useT
 import { AcademicCalendarFields } from "@/components/academic-calendar-fields";
 import { calendarValid, defaultCalendar, resolvedCalendar } from "@/lib/academic-calendar";
 import { CourseInvitation } from "@/components/course-invitation";
+import { CourseCardArt } from "@/components/course-card-art";
 import { COURSE_STATUS_LABEL, apiErrorMessage } from "@/lib/format";
 import { allPages } from "@/lib/all-pages";
 
@@ -129,11 +130,18 @@ export function Courses() {
           {semesterRows.map((semester) => <section className="course-year-semester" key={semester[0]?.course.term_id ?? semester[0]?.label}>
             <h2>{semester[0]?.label} <span className="subtle">{semester.length} 个教学班</span></h2>
             <div className="teacher-courses">{semester.map(({ course }) => <article className="teacher-course" key={course.public_id}>
+              <CourseCardArt courseId={course.public_id} />
               <small>{COURSE_STATUS_LABEL[course.status] ?? course.status}</small>
               <h3>{course.title}</h3>
               <p>{course.active_enrollment_count} 名学生</p>
               <CourseInvitation courseId={course.public_id} />
-              <footer><Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link><Button size="sm" onClick={() => setDeleteTarget(course)}>删除课程</Button><Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link></footer>
+              <footer className="teacher-course-footer">
+                <Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link>
+                <div className="teacher-course-actions" role="group" aria-label={`${course.title}的课程操作`}>
+                  <Button size="sm" onClick={() => setDeleteTarget(course)}>删除课程</Button>
+                  <Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link>
+                </div>
+              </footer>
             </article>)}</div>
           </section>)}
         </RequestStateView>

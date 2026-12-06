@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { assessmentApi, labAssessmentApi, type Assessment } from "@edu/api-client";
+import { groupAssessmentQuestions } from "@/lib/assessment-questions";
 import { AttachmentReport } from "./attachment-report";
 import { AnswerExplanation } from "./answer-explanation";
 import { ReviewQuestionContent } from "./review-question-content";
@@ -58,23 +59,28 @@ export function AssessmentReview({ taskId, data }: { taskId: string; data: Asses
     </header>
     {data.guidance && <details className="panel"><summary>实验指导</summary><p className="assessment-guidance-text">{data.guidance}</p></details>}
     {history.isError && <p role="alert">无法读取提交记录。<button type="button" className="btn sm" onClick={() => void history.refetch()}>重试</button></p>}
-    {data.questions.map((question, index) => {
-      const answer = choice?.answers.find((item) => item.question_id === question.id);
-      const score = choiceSection?.questions?.find((item) => item.id === question.id);
-      const programming = question.task_type === "PROGRAMMING";
-      return <article className="panel assessment-review-question" key={question.id}>
-        <h3>{index + 1}. {question.title}</h3>
-        <p className="subtle">{programming ? "编程题" : question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题"}</p>
-        <ReviewQuestionContent question={question} selectedOptions={answer?.selected_option_ids} />
-        {programming ? <>
-          {question.review_code_available && <ReviewCode taskId={taskId} questionId={question.id} />}
-        </> : <>
-          {history.isSuccess && !answer?.selected_option_ids.length && <p className="subtle">{answer ? "本题未作答" : "暂无正式提交"}</p>}
-          {score?.score != null && <p>本题得分 {score.score} / {score.max_score}</p>}
-        </>}
-        <AnswerExplanation taskId={taskId} questionId={question.id} />
-      </article>;
-    })}
+    {groupAssessmentQuestions(data.questions).map(group => <section className="assessment-review-group" aria-label={group.label} key={group.kind}>
+      <h2>{group.label}（{group.questions.length} 题）</h2>
+      <div className="assessment-review-questions">
+        {group.questions.map((question, index) => {
+          const answer = choice?.answers.find((item) => item.question_id === question.id);
+          const score = choiceSection?.questions?.find((item) => item.id === question.id);
+          const programming = question.task_type === "PROGRAMMING";
+          return <article className="panel assessment-review-question" key={question.id}>
+            <h3>{index + 1}. {question.title}</h3>
+            <p className="subtle">{programming ? "编程题" : question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题"}</p>
+            <ReviewQuestionContent question={question} selectedOptions={answer?.selected_option_ids} />
+            {programming ? <>
+              {question.review_code_available && <ReviewCode taskId={taskId} questionId={question.id} />}
+            </> : <>
+              {history.isSuccess && !answer?.selected_option_ids.length && <p className="subtle">{answer ? "本题未作答" : "暂无正式提交"}</p>}
+              {score?.score != null && <p>本题得分 {score.score} / {score.max_score}</p>}
+            </>}
+            <AnswerExplanation taskId={taskId} questionId={question.id} />
+          </article>;
+        })}
+      </div>
+    </section>)}
     {data.workspace_flow && data.report_required
       ? <AttachmentReport taskId={taskId} readOnly requirements={data.report_requirements} />
       : report?.report && <article className="panel"><h3>已提交实验报告</h3>

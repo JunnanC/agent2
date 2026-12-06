@@ -13,6 +13,7 @@ import { PRECHECK_STATUS_LABEL, apiErrorMessage, formatDateTime } from "@/lib/fo
 import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { precheckFailureMessage } from "@/lib/precheck-errors";
 import { allPages } from "@/lib/all-pages";
+import { PublicationAudienceDialog } from "@/components/publication-audience-dialog";
 
 interface PrecheckStage {
   status: string;
@@ -31,6 +32,7 @@ function PublicationList({ courseId }: { courseId: string }) {
   const toast = useToast();
   const [withdrawTarget, setWithdrawTarget] = useState<Publication | null>(null);
   const [closeTarget, setCloseTarget] = useState<Publication | null>(null);
+  const [publishTarget, setPublishTarget] = useState<Publication | null>(null);
   const navigate = useNavigate();
   const [environmentsOpen, setEnvironmentsOpen] = useState(false);
 
@@ -80,9 +82,9 @@ function PublicationList({ courseId }: { courseId: string }) {
   });
 
   const publish = useMutation({
-    mutationFn: (target: Publication) =>
-      teachingApi.publishPublication(courseId, target.public_id, target.row_version),
-    onSuccess: () => { toast.notify("发布作业已提交，可查看进度"); invalidate(); },
+    mutationFn: ({ target, enrollmentIds }: { target: Publication; enrollmentIds: string[] }) =>
+      teachingApi.publishPublication(courseId, target.public_id, target.row_version, enrollmentIds),
+    onSuccess: () => { setPublishTarget(null); toast.notify("发布作业已提交，可查看进度"); invalidate(); },
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
 
@@ -200,8 +202,8 @@ function PublicationList({ courseId }: { courseId: string }) {
                     ) : null}
                     {allowed.includes("publish") ? (
                       <button type="button" className="btn sm primary" disabled={publish.isPending || templateUpload.isPending}
-                        onClick={() => publish.mutate(row)}>
-                        {publish.isPending && publish.variables === row ? "提交中…" : "发布"}
+                        onClick={() => setPublishTarget(row)}>
+                        {publish.isPending && publish.variables?.target === row ? "提交中…" : "发布"}
                       </button>
                     ) : null}
                     {allowed.includes("withdraw") ? (
@@ -254,6 +256,10 @@ function PublicationList({ courseId }: { courseId: string }) {
       </div>}
 
       {environmentsOpen && <LabEnvironments courseId={courseId} onClose={() => setEnvironmentsOpen(false)} />}
+      <PublicationAudienceDialog courseId={courseId} open={Boolean(publishTarget)} busy={publish.isPending}
+        onClose={() => setPublishTarget(null)} onConfirm={(enrollmentIds) => {
+          if (publishTarget) publish.mutate({ target: publishTarget, enrollmentIds });
+        }} />
       <ConfirmDialog open={withdrawTarget != null} onClose={() => setWithdrawTarget(null)}
         onConfirm={() => { if (withdrawTarget) withdraw.mutate(withdrawTarget); }}
         title="撤回实验？" eyebrow="实验发布" tone="danger" busy={withdraw.isPending}

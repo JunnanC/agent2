@@ -6451,6 +6451,7 @@ export interface components {
             title: string;
             description?: string;
             audience_mode: components["schemas"]["AudienceModeEnum"];
+            selected_enrollment_ids?: string[];
             late_enrollment_policy?: components["schemas"]["LateEnrollmentPolicyEnum"];
             /** Format: date-time */
             assignment_deadline?: string | null;

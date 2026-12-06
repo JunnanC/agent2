@@ -28,6 +28,8 @@ IDEMPOTENCY_EXEMPT_POST_PATHS = frozenset({
     "/api/v2/auth/logout-all",
     "/api/v2/integrations/oauth/token",
     "/api/v2/course-invitations/resolve",
+    # Multipart POST only reads the workbook; cached clients may omit the key.
+    "/api/v2/platform/student-imports/preview",
 })
 
 

@@ -76,6 +76,8 @@ describe("student API contracts", () => {
     expect(String(url)).toContain("/platform/student-imports/preview");
     expect((init?.body as FormData).get("sheet_index")).toBe("1");
     expect((init?.body as FormData).get("header_row")).toBe("3");
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBeTruthy();
+    expect(new Headers(init?.headers).get("Content-Type")).toBeNull();
     const column_mapping = { student_number: 1, display_name: 2, class_name: 3 };
     await platformApi.importStudentFile(file, { sheet_index: 1, header_row: 3, column_mapping }, "mapped-once");
     [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;

@@ -47,6 +47,9 @@ it("keeps the experiment assistant available in the answering workbench", async 
     <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   expect(await screen.findByRole("button", { name: "实验助手" })).toHaveTextContent("course-1:task");
+  const actions = screen.getByRole("link", { name: "返回实验详情" }).closest(".assessment-header-actions");
+  expect(actions).not.toBeNull();
+  expect(within(actions as HTMLElement).getByRole("button", { name: "实验助手" })).toBeVisible();
   client.clear();
 });
 

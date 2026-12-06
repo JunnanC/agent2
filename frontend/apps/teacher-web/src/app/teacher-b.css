@@ -433,6 +433,20 @@ body:has(dialog.teacher-dialog-wide[open]) { overflow: hidden; }
 .teacher-b .course-year-semester > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-block-end: 12px; }
 .teacher-b .course-year-semester > h2 span { font: 13px/1.4 "Segoe UI", "Microsoft YaHei UI", sans-serif; }
 .teacher-portal .teacher-b .course-year-semester .teacher-course h3 { font: 600 20px/1.4 var(--display); margin-block: 12px; overflow-wrap: anywhere; }
+.teacher-portal .teacher-b .teacher-course-footer { align-items: center; gap: 12px; padding-top: 16px; margin-top: 20px; }
+.teacher-b .teacher-course-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.teacher-b .teacher-course-actions .btn { min-height: 40px; padding-inline: 12px; }
+.teacher-b .teacher-course { position: relative; isolation: isolate; overflow: hidden; }
+.teacher-b .teacher-course-art { position: absolute; z-index: -1; pointer-events: none; right: 12px; bottom: 68px; width: 200px; height: 134px; color: #c9c4b8; opacity: .48; }
+.teacher-b .teacher-course-art .course-art-disc { fill: #eeece4; }
+.teacher-b .teacher-course-art[data-illustration="terminal"] { color: #b6c4c0; }
+.teacher-b .teacher-course-art[data-illustration="network"] { color: #c0bccb; }
+.teacher-b .teacher-course-art[data-illustration="flask"] { color: #cdbcb4; }
+.teacher-b .teacher-course-footer { position: relative; background: #fff; }
+.teacher-b .teacher-course > .page-actions { position: relative; width: fit-content; max-width: 100%; background: #fff; }
+@media (width <= 640px) {
+  .teacher-b .teacher-course-art { width: 156px; height: 104px; right: 8px; bottom: 76px; opacity: .32; }
+}
 .teacher-portal .teacher-b .courses-browser { padding: 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
 .teacher-portal .teacher-b .courses-browser .course-year-filters { margin-block-end: 24px; }
 @media (width <= 640px) {

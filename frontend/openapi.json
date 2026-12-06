@@ -23507,6 +23507,13 @@
                     "audience_mode": {
                         "$ref": "#/components/schemas/AudienceModeEnum"
                     },
+                    "selected_enrollment_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 26
+                        }
+                    },
                     "late_enrollment_policy": {
                         "$ref": "#/components/schemas/LateEnrollmentPolicyEnum"
                     },

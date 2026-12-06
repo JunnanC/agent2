@@ -9,7 +9,7 @@ import { TemplateEditor } from "./template-editor";
 vi.mock("@/components/assessment-questions", () => ({ AssessmentQuestions: () => <p>题目编辑</p> }));
 vi.mock("@edu/api-client", () => ({ labAssessmentApi: { environments: vi.fn() }, teachingApi: {
   template: vi.fn(), templateVersions: vi.fn(), templateVersion: vi.fn(), precheckRuns: vi.fn(),
-  precheck: vi.fn(), updateTemplateVersion: vi.fn(), createPublication: vi.fn(), rubrics: vi.fn(),
+  precheck: vi.fn(), updateTemplateVersion: vi.fn(), createPublication: vi.fn(), rubrics: vi.fn(), enrollments: vi.fn(),
 } }));
 const version = { public_id: "v1", status: "DRAFT", row_version: "5", version_no: 1, chapters: [{ tasks: [{ task_type: "SINGLE_CHOICE" }] }] };
 const clients: QueryClient[] = [];
@@ -18,6 +18,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(teachingApi.template).mockResolvedValue({ public_id: "template", name: "排序实验" } as never);
   vi.mocked(teachingApi.templateVersions).mockResolvedValue({ rows: [version], total: 1 } as never);
+  vi.mocked(teachingApi.enrollments).mockResolvedValue({ rows: [
+    { public_id: "enrollment-1", student_id: "student-1", student_name: "张三", student_number: "2026001", status: "ACTIVE" },
+  ], total: 1, page: 1, pageSize: 100 } as never);
   vi.mocked(labAssessmentApi.environments).mockResolvedValue({ rows: [{ public_id: "env", display_name: "课程 Python" }] } as never);
 });
 function show() {
@@ -44,10 +47,14 @@ it("在同一页完成预检并发布纯选择题实验", async () => {
   fireEvent.change(screen.getByLabelText("开放时间"), { target: { value: "2026-12-04T09:00" } });
   fireEvent.change(screen.getByLabelText("截止时间"), { target: { value: "2026-12-05T09:00" } });
   fireEvent.click(screen.getByRole("button", { name: "发布实验" }));
+  await screen.findByRole("checkbox", { name: "选择张三" });
+  fireEvent.click(await screen.findByRole("button", { name: "一键全选" }));
+  fireEvent.click(screen.getByRole("button", { name: "发布给 1 名学生" }));
   expect(await screen.findByRole("heading", { name: "发布列表" }, { timeout: 4000 })).toBeInTheDocument();
   expect(teachingApi.precheck).toHaveBeenCalledWith("course", "v1", "5");
   expect(teachingApi.createPublication).toHaveBeenCalledWith("course", expect.objectContaining({
     publish_now: true, template_version_id: "v1", template_row_version: 7, report_required: false,
+    audience_mode: "SELECTED", selected_enrollment_ids: ["enrollment-1"],
   }), expect.any(String));
 });
 
@@ -60,6 +67,9 @@ it("预检失败时保留当前页并显示原因", async () => {
   fireEvent.change(screen.getByLabelText("开放时间"), { target: { value: "2026-12-04T09:00" } });
   fireEvent.change(screen.getByLabelText("截止时间"), { target: { value: "2026-12-05T09:00" } });
   fireEvent.click(screen.getByRole("button", { name: "发布实验" }));
+  await screen.findByRole("checkbox", { name: "选择张三" });
+  fireEvent.click(await screen.findByRole("button", { name: "一键全选" }));
+  fireEvent.click(screen.getByRole("button", { name: "发布给 1 名学生" }));
   expect(await screen.findByText(/参考解未通过公开示例/, {}, { timeout: 4000 })).toBeInTheDocument();
   expect(teachingApi.createPublication).not.toHaveBeenCalled();
 });
