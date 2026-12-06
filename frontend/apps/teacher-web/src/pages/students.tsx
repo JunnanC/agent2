@@ -9,6 +9,7 @@ import {
 import { REPORT_REVIEW_STATUS_LABEL } from "@/lib/format";
 import { formatDateTime } from "@/lib/task-format";
 import { allPages } from "@/lib/all-pages";
+import type { AssessmentPart } from "@edu/api-client";
 
 interface ProgressRow {
   public_id: string;
@@ -20,6 +21,7 @@ interface ProgressRow {
   max_score?: string;
   effective_deadline?: string | null;
   report_required?: boolean;
+  parts?: AssessmentPart[];
 }
 
 const SUBMITTED_STATUSES = ["SUBMITTED", "UNDER_REVIEW", "COMPLETED", "APPROVED"];
@@ -68,8 +70,8 @@ export function Students() {
     queryKey: keys.reviews(courseId, { status: "PENDING" }),
     queryFn: () => assessmentTeachingApi.reviews(courseId).then(rows => ({
       allRows: rows,
-      rows: rows.filter(row => row.kind === "PROGRAMMING" && row.review_status === "PENDING"),
-      total: rows.filter(row => row.kind === "PROGRAMMING" && row.review_status === "PENDING").length,
+      rows: rows.filter(row => ["PROGRAMMING", "REPORT"].includes(row.kind) && row.review_status === "PENDING"),
+      total: rows.filter(row => ["PROGRAMMING", "REPORT"].includes(row.kind) && row.review_status === "PENDING").length,
     })),
   });
 
@@ -200,6 +202,12 @@ export function Students() {
               },
               {
                 key: "report", header: "报告", render: (row: ProgressRow) => {
+                  const part = row.parts?.find(item => item.kind === "REPORT");
+                  if (row.parts?.length) {
+                    const label = !part ? "不适用" : part.status === "GRADED" ? "已评阅"
+                      : part.status === "SUBMITTED" ? "已提交" : part.status === "RETURNED" ? "已退回" : "未提交";
+                    return <StatusBadge tone={part?.status === "GRADED" ? "good" : part?.status === "RETURNED" ? "warn" : "neutral"}>{label}</StatusBadge>;
+                  }
                   const review = pendingReviews.data?.allRows.find(item => item.task_id === row.public_id && item.kind === "PROGRAMMING");
                   const chip = review?.review_status
                     ? { label: REPORT_REVIEW_STATUS_LABEL[review.review_status] ?? "状态未知", tone: ["RETURNED", "PENDING"].includes(review.review_status) ? "warn" as const : "good" as const }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { assessmentPartLabel, assessmentTeachingApi } from "@edu/api-client";
 import type { TeacherAssessmentReview } from "@edu/api-client";
@@ -51,7 +52,7 @@ export function AssessmentReviews({ courseId, publicationId, initialTaskId = "" 
     queryFn: () => assessmentTeachingApi.review(courseId, taskId).then(review => review as ExamReview), enabled: !!taskId });
   const section = detail.data?.sections.find((s) => s.kind === "PROGRAMMING");
   const pendingRows = (rows.data ?? []).filter(
-    (row) => row.kind === "PROGRAMMING" && row.review_status === "PENDING",
+    (row) => ["PROGRAMMING", "REPORT"].includes(row.kind) && row.review_status === "PENDING",
   );
   const queueRows = useMemo(() => {
     const grouped = new Map<string, ReviewQueueRow>();
@@ -59,7 +60,7 @@ export function AssessmentReviews({ courseId, publicationId, initialTaskId = "" 
       const current = grouped.get(row.task_id);
       if (current) {
         if (!current.kinds.includes(row.kind)) current.kinds.push(row.kind);
-        if (row.kind === "PROGRAMMING") {
+        if (row.kind === "REPORT" || row.kind === "PROGRAMMING" && !current.kinds.includes("REPORT")) {
           current.review_status = row.review_status;
           current.version_no = row.version_no;
         }
@@ -70,7 +71,7 @@ export function AssessmentReviews({ courseId, publicationId, initialTaskId = "" 
           title: row.title,
           version_no: row.version_no,
           kinds: [row.kind],
-          review_status: row.kind === "PROGRAMMING" ? row.review_status : undefined,
+          review_status: ["PROGRAMMING", "REPORT"].includes(row.kind) ? row.review_status : undefined,
           workspace_flow: row.workspace_flow,
         });
       }
@@ -137,7 +138,7 @@ export function AssessmentReviews({ courseId, publicationId, initialTaskId = "" 
               ? "warn" as const
               : row.review_status === "COMPLETED" ? "good" as const : "neutral" as const;
             const kinds = row.workspace_flow
-              ? row.kinds.map((kind) => kind === "OVERALL" ? "实验整体交卷" : kind === "CHOICE" ? "选择题" : "编程题").join(" + ")
+              ? row.kinds.map((kind) => kind === "OVERALL" ? "实验整体交卷" : assessmentPartLabel[kind as keyof typeof assessmentPartLabel] ?? kind).join(" + ")
               : row.kinds.includes("CHOICE") && row.kinds.includes("PROGRAMMING")
               ? "选择题 + 编程与报告"
               : row.kinds.includes("CHOICE") ? "选择题" : "编程与报告";
@@ -148,7 +149,7 @@ export function AssessmentReviews({ courseId, publicationId, initialTaskId = "" 
               <span className="assessment-review-queue-student">{row.student_name}</span>
               <strong>{row.title}</strong>
               <span className="subtle">{kinds}{!row.workspace_flow && ` · 第 ${row.version_no} 次提交`}</span>
-              <StatusBadge tone={reviewTone}>{row.workspace_flow ? "有提交记录" : reviewLabel}</StatusBadge>
+              <StatusBadge tone={reviewTone}>{reviewLabel}</StatusBadge>
             </button>;
           })}
         </div>
@@ -163,6 +164,7 @@ export function AssessmentReviews({ courseId, publicationId, initialTaskId = "" 
       {taskId && detail.isLoading && <p className="subtle">正在载入学生答卷…</p>}
       {taskId && detail.error && <p role="alert">学生答卷载入失败，请重试。</p>}
       {detail.data && <>
+        {selectedTask?.kinds.includes("REPORT") && <Link className="btn" to={`?task=${encodeURIComponent(taskId)}&tab=reports`}>查看实验报告与批阅</Link>}
         <ExamPaper review={detail.data} title={selectedTask?.title ?? "实验答卷"} taskId={taskId} />
         {section && !detail.data.parts?.length && <Panel className="assessment-report-review" title={<>
           <h2>评审操作</h2>

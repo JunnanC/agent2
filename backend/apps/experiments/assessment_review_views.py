@@ -332,10 +332,27 @@ class AssessmentReviewListView(APIView):
         } for row in submitted.order_by("-submitted_at")[:500]]
         direct_ids = {row["task_id"] for row in overall_rows}
         program_rows = [row for row in program_rows if row["task_id"] not in direct_ids]
+        from apps.reports.models import ReportSubmission
+
+        reports = ReportSubmission.objects.filter(task__course=course).filter(
+            Q(task__publication__template_version__isnull=False)
+            | Q(task__assessmentsession__submitted_at__isnull=False)
+        ).select_related("task__student", "task__publication").order_by("-submitted_at")
+        if publication_id := request.query_params.get("publication_id"):
+            reports = reports.filter(task__publication__public_id=publication_id)
+        report_rows = [{
+            "task_id": report.task.public_id,
+            "student_name": report.task.student.display_name,
+            "title": report.task.publication.title,
+            "kind": "REPORT", "status": report.status,
+            "review_status": "COMPLETED" if report.status == "GRADED"
+            else "RETURNED" if report.status == "RETURNED" else "PENDING",
+            "version_no": report.row_version, "workspace_flow": True,
+        } for report in reports[:500]]
         return _response(
             request,
             {
-                "rows": overall_rows + program_rows + [
+                "rows": overall_rows + program_rows + report_rows + [
                     {
                         "task_id": section.task.public_id,
                         "student_name": section.task.student.display_name,

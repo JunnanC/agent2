@@ -246,6 +246,10 @@ export const timetableApi = {
     request<import("./types").EditableCourseSchedule>(`/teaching/courses/${courseId}/timetable/${scheduleId}`, {
       method: "PUT", body: weeks, ifMatch: rowVersion,
     }).then((r) => r.data),
+  addCourseSchedules: (courseId: string, schedules: import("./types").CourseScheduleCreate[]) =>
+    request<import("./types").EditableCourseSchedule[]>(`/teaching/courses/${courseId}/timetable`, {
+      method: "POST", body: { schedules }, idempotencyKey: newIdempotencyKey(),
+    }).then((r) => r.data),
   teaching: (query?: { term_id?: string }) => request<TimetableData>("/teaching/timetable", { query }).then((r) => r.data),
   imports: () => request<TimetableImport[]>("/teaching/timetable-imports").then(toList),
   importJob: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}`).then((r) => r.data),

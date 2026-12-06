@@ -19,6 +19,64 @@ from ..models import ProgrammingSubmission, PublicationTask
 
 
 class WorkspaceAssessmentTests(TestCase):
+    def test_report_only_submission_is_in_review_queue_and_publication_filter(self) -> None:
+        type(self.publication).objects.filter(pk=self.publication.pk).update(template_version=None)
+        asset = ObjectAsset.objects.create(
+            bucket="test", object_key="submitted-report", digest_sha256="b" * 64,
+            size_bytes=1, owner_type="TASK", owner_ref=self.task.public_id,
+            purpose="REPORT_ATTACHMENT", scan_status="CLEAN",
+        )
+        report = ReportSubmission.objects.create(
+            task=self.task, asset=asset, submitted_at=timezone.now(),
+        )
+        teacher, headers = self._login("TEACHING", self.owner.email)
+        url = f"/api/v2/teaching/courses/{self.course.public_id}/assessment-reviews"
+        response = teacher.get(url, {"publication_id": self.publication.public_id}, **headers)
+        assert response.status_code == 200, response.content
+        assert response.json()["data"]["rows"] == []
+        from ..models import AssessmentSession
+
+        AssessmentSession.objects.create(task=self.task, submitted_at=timezone.now())
+        response = teacher.get(url, {"publication_id": self.publication.public_id}, **headers)
+        row, = [row for row in response.json()["data"]["rows"] if row["kind"] == "REPORT"]
+        assert row["task_id"] == self.task.public_id
+        assert row["kind"] == "REPORT" and row["review_status"] == "PENDING"
+        ReportSubmission.objects.filter(pk=report.pk).update(status="GRADED", score=0)
+        response = teacher.get(url, **headers)
+        row, = [row for row in response.json()["data"]["rows"] if row["kind"] == "REPORT"]
+        assert row["review_status"] == "COMPLETED"
+        response = teacher.get(url, {"publication_id": "another-publication"}, **headers)
+        assert response.json()["data"]["rows"] == []
+
+    def test_progress_uses_published_snapshot_including_zero_scores(self) -> None:
+        from ..grades import task_grades
+        from ..models import PublishedExperimentGrade
+
+        type(self.publication).objects.filter(pk=self.publication.pk).update(
+            template_version=None, grades_published_at=timezone.now(), report_required=False,
+        )
+        self.task = type(self.task).objects.select_related("publication").get(pk=self.task.pk)
+        PublishedExperimentGrade.objects.create(task=self.task, result={
+            "score": "0.00", "max_score": "100.00", "status": "NOT_SUBMITTED",
+            "parts": [{"kind": "CHOICE", "status": "NOT_SUBMITTED",
+                       "score": "0.00", "max_score": "100.00"}],
+        })
+        for student in (False, True):
+            grade = task_grades([self.task], student=student)[self.task.pk]
+            assert grade["score"] == "0.00" and grade["max_score"] == "100.00"
+            assert grade["parts"][0]["score"] == "0.00"
+        teacher, headers = self._login("TEACHING", self.owner.email)
+        response = teacher.get(f"/api/v2/teaching/courses/{self.course.public_id}/tasks", **headers)
+        assert response.status_code == 200, response.content
+        assert response.json()["data"][0]["score"] == "0.00"
+
+    def test_unpublished_direct_grade_is_not_exposed_as_a_total(self) -> None:
+        from ..grades import task_grades
+
+        type(self.publication).objects.filter(pk=self.publication.pk).update(template_version=None)
+        self.task = type(self.task).objects.select_related("publication").get(pk=self.task.pk)
+        assert task_grades([self.task], student=True)[self.task.pk]["score"] is None
+
     def setUp(self) -> None:
         from .test_assessment import AssessmentTests
 

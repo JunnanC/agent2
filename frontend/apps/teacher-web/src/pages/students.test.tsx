@@ -12,6 +12,22 @@ vi.mock("@edu/api-client", () => ({
 
 afterEach(cleanup);
 
+it("shows published zero scores and the new report part status", async () => {
+  vi.mocked(teachingApi.progress).mockResolvedValue({ rows: [{
+    public_id: "zero", student_name: "零分学生", title: "新实验", status: "COMPLETED",
+    progress: 100, score: "0.00", report_required: true,
+    parts: [{ kind: "REPORT", status: "GRADED", score: "0.00", max_score: "100" }],
+  }], total: 1 } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/courses/course/students"]}>
+    <Routes><Route path="/courses/:courseId/students" element={<Students />} /></Routes>
+  </MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText("0.00")).toBeInTheDocument();
+  expect(screen.getByText("已评阅")).toBeInTheDocument();
+  expect(screen.queryByText("待评分")).not.toBeInTheDocument();
+  client.clear();
+});
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(teachingApi.progress).mockResolvedValue({

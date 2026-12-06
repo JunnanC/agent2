@@ -49,7 +49,7 @@ export function TeacherDialog({ title, onClose, children, actions, busy = false,
     };
   }, []);
   // The native dialog handles keyboard focus and Escape. The pointer handler closes its backdrop.
-  /* eslint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */
+  /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
   return <dialog ref={dialog} aria-labelledby={id} className={wide ? "teacher-dialog-wide" : undefined}
     onKeyDown={(event) => {
       // Keep a nested shared modal's Escape from also cancelling the native dialog.
@@ -69,5 +69,5 @@ export function TeacherDialog({ title, onClose, children, actions, busy = false,
     </div>
     <div className="dialog-body">{children}{actions && <div className="actions">{actions}</div>}</div>
   </dialog>;
-  /* eslint-enable jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */
+  /* eslint-enable jsx-a11y/no-noninteractive-element-interactions */
 }

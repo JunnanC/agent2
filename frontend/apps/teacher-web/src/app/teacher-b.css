@@ -455,6 +455,11 @@ body:has(dialog.teacher-dialog-wide[open]) { overflow: hidden; }
 }
 
 .teacher-b .course-schedule-settings { display: grid; gap: 12px; }
+.teacher-b .course-schedule-add, .teacher-b .course-schedule-editor-list { display: grid; gap: 12px; }
+.teacher-b .course-schedule-add { padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
+.teacher-b .course-schedule-add h3 { margin: 0; }
+.teacher-b .course-schedule-editor { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.teacher-b .course-schedule-editor legend { padding-inline: 6px; font-weight: 700; }
 .teacher-b .course-schedule-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr); gap: 24px; padding-block: 20px; border-top: 1px solid var(--line); }
 .teacher-b .course-schedule-summary h3 { font-size: 16px; margin-bottom: 8px; }
 .teacher-b .course-schedule-summary p + p { margin-top: 6px; }

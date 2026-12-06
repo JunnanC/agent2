@@ -29,6 +29,10 @@ export function LabGradeRelease({ courseId, publicationId }: { courseId: string;
       void client.invalidateQueries({ queryKey: keys.teachingProgress(courseId, {}) });
       void client.invalidateQueries({ queryKey: ["course-grade-analysis", courseId] });
       void client.invalidateQueries({ queryKey: ["review-publication", courseId, publicationId] });
+      void client.invalidateQueries({ queryKey: ["teaching-analytics", courseId, "progress"] });
+      void client.invalidateQueries({ queryKey: ["assessment-reviews", courseId] });
+      void client.invalidateQueries({ queryKey: ["assessment-review", courseId] });
+      void client.invalidateQueries({ queryKey: ["teaching-reviews", courseId] });
     },
     onError: (error) => {
       toast.notify(apiErrorMessage(error), "error");
