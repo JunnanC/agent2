@@ -69,6 +69,23 @@ describe("student API contracts", () => {
     expect(new Headers(init?.headers).get("Idempotency-Key")).toBe("batch-once");
   });
 
+  it("previews student columns and submits the administrator mapping with activation enabled", async () => {
+    const file = new File(["xlsx"], "students.xlsx");
+    await platformApi.previewStudentFile(file, 1, 3);
+    let [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    expect(String(url)).toContain("/platform/student-imports/preview");
+    expect((init?.body as FormData).get("sheet_index")).toBe("1");
+    expect((init?.body as FormData).get("header_row")).toBe("3");
+    const column_mapping = { student_number: 1, display_name: 2, class_name: 3 };
+    await platformApi.importStudentFile(file, { sheet_index: 1, header_row: 3, column_mapping }, "mapped-once");
+    [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    expect(String(url)).toContain("/platform/student-imports");
+    expect(JSON.parse(String((init?.body as FormData).get("column_mapping")))).toEqual(column_mapping);
+    expect((init?.body as FormData).get("activation_required")).toBe("true");
+    expect((init?.body as FormData).has("initial_password")).toBe(false);
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBe("mapped-once");
+  });
+
   it("supports OIDC start and callback wrappers", async () => {
     const start = await oidcApi.start("campus");
     expect(start.authorization_url).toContain("/authorize");

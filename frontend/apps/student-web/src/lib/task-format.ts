@@ -7,11 +7,11 @@ export function formatDateTime(value?: string | null): string {
   return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-export function formatDate(value?: string | null): string {
+export function formatDate(value?: string | null, includeYear = false): string {
   if (!value) return "未设置";
   const date = new Date(value.length === 10 ? `${value}T12:00:00` : value);
   if (Number.isNaN(date.getTime())) return value;
-  return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+  return `${includeYear ? `${date.getFullYear()} 年 ` : ""}${date.getMonth() + 1} 月 ${date.getDate()} 日`;
 }
 
 export function relativeTime(value?: string | null): string {

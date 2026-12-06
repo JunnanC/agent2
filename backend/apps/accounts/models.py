@@ -73,6 +73,20 @@ class User(VersionedModel):
         return self.username
 
 
+class StudentAccountActivation(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="student_activation")
+    created_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="issued_student_activations"
+    )
+    nonce = models.UUIDField(unique=True, editable=False)
+    expires_at = models.DateTimeField()
+    class_name = models.CharField(max_length=128, blank=True, default="")
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "accounts_student_activation"
+
+
 class IdentityVerification(VersionedModel):
     class IdentityType(models.TextChoices):
         SCHOOL = "SCHOOL"

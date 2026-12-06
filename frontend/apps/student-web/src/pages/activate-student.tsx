@@ -34,7 +34,7 @@ export function ActivateStudent() {
       {activated ? <p role="status">账号已激活，请用学号和新密码登录。</p> : <>
         <label className="form-label" htmlFor="activation-number">学号</label>
         <input className="field" id="activation-number" name="student_number" autoComplete="username" required maxLength={32} />
-        <label className="form-label" htmlFor="activation-code">教师发放的激活码</label>
+        <label className="form-label" htmlFor="activation-code">激活码</label>
         <input className="field" id="activation-code" name="code" autoComplete="off" spellCheck={false} required maxLength={128} />
         <label className="form-label" htmlFor="activation-password">新密码</label>
         <input className="field" id="activation-password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} />
