@@ -4825,6 +4825,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/teaching/courses/{course_id}/timetable/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["api_v2_teaching_courses_timetable_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7105,6 +7121,7 @@ export interface components {
          */
         TeacherQualificationUpdateStatusEnum: "SUSPENDED" | "REVOKED" | "REJECTED";
         TeachingCourseTimetableData: {
+            can_edit: boolean;
             course_id: string;
             class_type: components["schemas"]["ClassTypeEnum"];
             term: components["schemas"]["TimetableTerm"];
@@ -7437,6 +7454,8 @@ export interface components {
             course_code: string;
             course_title: string;
             instructor_name: string;
+            public_id: string;
+            row_version: number;
             /** Format: date */
             starts_on: string | null;
             /** Format: date */
@@ -7660,6 +7679,17 @@ export interface components {
          * @enum {string}
          */
         SemesterEnum: "第一学期" | "第二学期" | "短学期";
+        CourseScheduleWeeks: {
+            week_start: number;
+            week_end: number;
+            week_parity: components["schemas"]["WeekParityEnum"];
+        };
+        TimetableScheduleResponse: {
+            data: components["schemas"]["TimetableSchedule"];
+            meta?: {
+                [key: string]: unknown;
+            };
+        };
     };
     responses: never;
     parameters: never;
@@ -17017,6 +17047,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TermTimetableResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_timetable_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                course_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseScheduleWeeks"];
+                "application/x-www-form-urlencoded": components["schemas"]["CourseScheduleWeeks"];
+                "multipart/form-data": components["schemas"]["CourseScheduleWeeks"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimetableScheduleResponse"];
                 };
             };
         };

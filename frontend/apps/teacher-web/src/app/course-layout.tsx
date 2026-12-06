@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { teachingApi } from "@edu/api-client";
-import type { Announcement } from "@edu/api-client";
+import type { Announcement, Publication } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Button, Panel, RequestStateView, EmptyState, ToastProvider, useToast } from "@edu/ui";
 import { CourseMaterials } from "@/components/course-materials";
@@ -13,6 +13,7 @@ import { Analytics } from "@/pages/analytics";
 import { Enrollments } from "@/pages/enrollments";
 import { Students } from "@/pages/students";
 import { CourseAgentSettings } from "@/components/course-agent-settings";
+import { CourseScheduleSettings } from "@/components/course-schedule-settings";
 import { Publishing } from "@/pages/publishing";
 import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { isReportPublication, reviewLink, schoolDateTime, useAgendaPublications, usePublicationReports } from "@/lib/teaching-agenda";
@@ -24,6 +25,7 @@ const courseActions = [
 ] as const;
 
 const courseTools = [
+  { label: "上课时间", icon: "calendar", hint: "调整开始周、结束周和单双周", View: CourseScheduleSettings },
   { label: "实验进度", icon: "chart", hint: "查看本班学生的完成情况", View: Students },
   { label: "实验发布", icon: "flask", hint: "安排实验、查看发布状态", View: Publishing },
   { label: "课程公告", icon: "bell", hint: "向本班学生发送通知", View: CourseAnnouncements },
@@ -96,6 +98,8 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const toast = useToast();
+  const [deadlinePublication, setDeadlinePublication] = useState<Publication | null>(null);
+  const [deadlineValue, setDeadlineValue] = useState("");
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
   const publications = useAgendaPublications(courseId);
   const experiments = publications.data ?? [];
@@ -110,6 +114,19 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
     mutationFn: () => teachingApi.publishCourse(courseId, String(course.data?.row_version ?? "")),
     onSuccess: () => { void client.invalidateQueries({ queryKey: keys.teachingCourses() }); toast.notify("课程已发布，学生可申请加入"); },
     onError: (error) => toast.notify(error.message, "error"),
+  });
+  const updateDeadline = useMutation({
+    mutationFn: () => {
+      if (!deadlinePublication || !deadlineValue) throw new Error("请选择截止时间");
+      return teachingApi.updatePublication(courseId, deadlinePublication.public_id,
+        { window_end: new Date(`${deadlineValue}:00+08:00`).toISOString() }, deadlinePublication.row_version);
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.publications(courseId) });
+      setDeadlinePublication(null);
+      toast.notify("提交截止时间已更新");
+    },
+    onError: (error) => toast.notify(error instanceof Error ? error.message : "截止时间更新失败", "error"),
   });
   const rows = experiments.map((publication, index): ExperimentRow => {
     const released = Boolean(publication.grades_published_at);
@@ -126,8 +143,14 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
       href: published || released ? reviewLink(courseId, publication.public_id) :
         `/courses/${courseId}/experiments/${publication.public_id}/edit`,
       action: released ? "查看结果" : published ? "查看实验" : "编辑草稿",
-      extraAction: publication.allowed_actions?.includes("publish") ? <button type="button" className="btn sm"
-        disabled={publishExperiment.isPending} onClick={() => publishExperiment.mutate(publication)}>发布</button> : undefined,
+      extraAction: <>
+        {publication.status === "PUBLISHED" && <button type="button" className="text-button" onClick={() => {
+          setDeadlinePublication(publication);
+          setDeadlineValue(toSchoolDateTimeLocal(publication.window_end ?? publication.assignment_deadline ?? ""));
+        }}>修改截止</button>}
+        {publication.allowed_actions?.includes("publish") && <button type="button" className="btn sm"
+          disabled={publishExperiment.isPending} onClick={() => publishExperiment.mutate(publication)}>发布</button>}
+      </>,
     };
   });
   return <>
@@ -137,9 +160,42 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
       <TeacherIcon name="plus" />新建实验</button>}
       state={publications.isPending ? <p className="empty" role="status">正在读取实验…</p> :
         publications.isError ? <p className="empty" role="alert">无法读取实验。 <button type="button" className="text-button" onClick={() => void publications.refetch()}>重试</button></p> : undefined} />
+    {deadlinePublication && <TeacherDialog title="修改提交截止时间" busy={updateDeadline.isPending}
+      onClose={() => setDeadlinePublication(null)} actions={<>
+        <button type="button" className="btn" disabled={updateDeadline.isPending} onClick={() => setDeadlinePublication(null)}>取消</button>
+        <button type="submit" form="publication-deadline-form" className="btn primary" disabled={updateDeadline.isPending || !deadlineValue}>
+          {updateDeadline.isPending ? "保存中…" : "保存"}
+        </button>
+      </>}>
+      <form className="fields" id="publication-deadline-form" onSubmit={(event) => { event.preventDefault(); updateDeadline.mutate(); }}>
+        <p>实验：<strong>{deadlinePublication.title}</strong></p>
+        <label className="deadline-field">新的提交截止时间
+          <input className="field" type="datetime-local" required value={deadlineValue}
+            min={minimumDeadline(deadlinePublication.window_start)}
+            onChange={(event) => setDeadlineValue(event.target.value)} />
+        </label>
+        <p className="muted">保存后会同步更新学生尚未结束的任务，已单独延期的学生保持原截止时间。</p>
+      </form>
+    </TeacherDialog>}
     {reports.some((query) => query.isError) && <p className="empty" role="alert">部分报告提交数暂不可用。 <button type="button" className="text-button"
       onClick={() => reports.forEach((query) => { if (query.isError) void query.refetch(); })}>重试</button></p>}
   </>;
+}
+
+function toSchoolDateTimeLocal(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(date);
+  const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${fields.year}-${fields.month}-${fields.day}T${fields.hour}:${fields.minute}`;
+}
+
+function minimumDeadline(value?: string | null) {
+  if (!value) return undefined;
+  return toSchoolDateTimeLocal(new Date(new Date(value).getTime() + 60_000).toISOString());
 }
 
 export function StudentDetail() {

@@ -29,6 +29,7 @@ from .adapters import (
     digest_arguments,
     source_text,
 )
+from .course_research import CourseResearch
 from .errors import (
     AgentEvaluationRequired,
     AgentProfileStateConflict,
@@ -62,7 +63,8 @@ from .models import (
     ToolPolicy,
 )
 from .ports import RetrievalCandidate
-from .web_search import baidu_search, search_url
+from .web_pages import read_web_page
+from .web_search import baidu_search
 
 
 def _audit(
@@ -874,9 +876,9 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     )
     authorized = _authorized_candidates(session=session, candidates=candidates)
     safe_candidates = [candidate for candidate, _version in authorized]
-    searched = not safe_candidates
-    if searched:
-        safe_candidates = baidu_search(user_message.body)
+    research = CourseResearch(
+        citation_offset=len(safe_candidates), search=baidu_search, read=read_web_page,
+    )
     gateway = ApprovedModelGateway()
     from .streaming import write_snapshot
 
@@ -903,6 +905,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
         on_delta=on_delta,
         history=[{"role": item.role.lower(), "content": item.body[:4000]}
                  for item in reversed(history)],
+        research=research,
     )
     session.student.refresh_from_db(fields=["last_login_at"])
     if not current_messages(session).filter(pk=user_message.pk).exists():
@@ -919,8 +922,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
         status=AgentMessage.Status.COMPLETE,
         trace_id=trace_id,
     )
-    web_sources = [{"title": item.title, "snippet": item.snippet, "url": item.url}
-                   for item in safe_candidates if item.source_version_id.startswith("web:")]
+    web_sources = research.sources()
     trace = RetrievalTrace.objects.create(
         session=session,
         message=assistant,
@@ -931,11 +933,10 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
             "course_id": session.course.public_id,
             "task_id": session.task.public_id if session.task else None,
             "web_sources": web_sources,
-            "web_search": {"provider": "BAIDU", "url": search_url(user_message.body),
-                           "status": "FOUND" if web_sources else "NO_RESULTS"}
-            if searched else None,
+            "web_search": research.summary(),
+            "research_tools": research.calls,
         },
-        result_count=len(safe_candidates),
+        result_count=len(safe_candidates) + len(web_sources),
         filtered_count=len(candidates) - len(authorized),
         trace_id=trace_id,
     )

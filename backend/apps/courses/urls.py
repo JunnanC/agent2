@@ -38,6 +38,7 @@ from .timetable_views import (
     AdministrativeClassMembersView,
     PlatformTeachingClassMembersView,
     PlatformTermClassesView,
+    TeachingCourseScheduleWeeksView,
     TeachingCourseTimetableView,
     TeachingTimetableCalendarView,
     TeachingTimetableImportConfirmView,
@@ -81,6 +82,10 @@ from .views import (
 )
 
 urlpatterns = [
+    path(
+        "teaching/courses/<str:course_id>/timetable/<str:schedule_id>",
+        TeachingCourseScheduleWeeksView.as_view(),
+    ),
     path("platform/courses/<str:course_id>/enrollment-imports", PlatformImportView.as_view()),
     path(
         "platform/courses/<str:course_id>/enrollment-imports/precheck",

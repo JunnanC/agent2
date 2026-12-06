@@ -6,7 +6,7 @@ from contextlib import closing
 from io import BytesIO
 from typing import Any
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from openpyxl import load_workbook
 
@@ -24,7 +24,44 @@ from .models import (
     StudentScheduleEntry,
     TimetableImportJob,
 )
-from .services import ActorContext, create_course, publish_course
+from .selectors import require_owner
+from .services import ActorContext, _audit, create_course, publish_course
+
+
+@transaction.atomic
+def update_course_schedule_weeks(
+    *, course_id: str, schedule_id: str, actor: User, expected_version: int,
+    week_start: int, week_end: int, week_parity: str, context: ActorContext,
+) -> CourseSchedule:
+    try:
+        course = Course.objects.select_for_update().get(
+            public_id=course_id, deleted_at__isnull=True,
+        )
+    except Course.DoesNotExist as exc:
+        raise ResourceNotFound() from exc
+    require_owner(course=course, actor=actor)
+    if course.status in (Course.Status.CLOSED, Course.Status.ARCHIVED):
+        raise ContentStateConflict(detail={"course": "已关闭或归档的课程不能修改排课"})
+    try:
+        schedule = CourseSchedule.objects.get(public_id=schedule_id, course=course)
+    except CourseSchedule.DoesNotExist as exc:
+        raise ResourceNotFound() from exc
+    changes = {"week_start": week_start, "week_end": week_end, "week_parity": week_parity}
+    before = {key: getattr(schedule, key) for key in changes}
+    try:
+        with transaction.atomic():
+            compare_and_swap(
+                CourseSchedule, pk=schedule.pk, expected_version=expected_version, changes=changes,
+            )
+    except IntegrityError as exc:
+        raise ContentStateConflict(detail={"schedule": "修改后与已有上课时段重复"}) from exc
+    schedule.refresh_from_db()
+    _audit(
+        context, action="course.schedule.update", target_type="course_schedule",
+        target_ref=schedule.public_id, course_ref=course.public_id, before=before, after=changes,
+    )
+    return schedule
+
 
 TIMETABLE_FIELDS = {
     "course_code": "教务教学班编号",

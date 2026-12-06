@@ -18376,6 +18376,77 @@
                     }
                 }
             }
+        },
+        "/api/v2/teaching/courses/{course_id}/timetable/{schedule_id}": {
+            "put": {
+                "operationId": "api_v2_teaching_courses_timetable_update",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "If-Match",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "schedule_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourseScheduleWeeks"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourseScheduleWeeks"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourseScheduleWeeks"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TimetableScheduleResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -25564,6 +25635,9 @@
             "TeachingCourseTimetableData": {
                 "type": "object",
                 "properties": {
+                    "can_edit": {
+                        "type": "boolean"
+                    },
                     "course_id": {
                         "type": "string"
                     },
@@ -25581,6 +25655,7 @@
                     }
                 },
                 "required": [
+                    "can_edit",
                     "class_type",
                     "course_id",
                     "schedules",
@@ -26574,6 +26649,12 @@
                     "instructor_name": {
                         "type": "string"
                     },
+                    "public_id": {
+                        "type": "string"
+                    },
+                    "row_version": {
+                        "type": "integer"
+                    },
                     "starts_on": {
                         "type": "string",
                         "format": "date",
@@ -26626,6 +26707,8 @@
                     "end_period",
                     "ends_on",
                     "instructor_name",
+                    "public_id",
+                    "row_version",
                     "source",
                     "start_period",
                     "starts_on",
@@ -27303,6 +27386,44 @@
                 ],
                 "type": "string",
                 "description": "* `第一学期` - 第一学期\n* `第二学期` - 第二学期\n* `短学期` - 短学期"
+            },
+            "CourseScheduleWeeks": {
+                "type": "object",
+                "properties": {
+                    "week_start": {
+                        "type": "integer",
+                        "maximum": 60,
+                        "minimum": 1
+                    },
+                    "week_end": {
+                        "type": "integer",
+                        "maximum": 60,
+                        "minimum": 1
+                    },
+                    "week_parity": {
+                        "$ref": "#/components/schemas/WeekParityEnum"
+                    }
+                },
+                "required": [
+                    "week_end",
+                    "week_parity",
+                    "week_start"
+                ]
+            },
+            "TimetableScheduleResponse": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/TimetableSchedule"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "data"
+                ]
             }
         },
         "securitySchemes": {

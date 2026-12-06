@@ -7,6 +7,7 @@ from typing import Any
 
 from apps.core.models import ObjectAsset
 
+from .course_research import CourseResearch
 from .models import AgentSourceVersion, ModelRoute
 from .ports import ModelReply, RetrievalCandidate
 
@@ -174,6 +175,7 @@ class ApprovedModelGateway:
         token_budget: int,
         on_delta: Callable[[str], None] | None = None,
         history: list[dict[str, str]] | None = None,
+        research: CourseResearch | None = None,
     ) -> ModelReply:
         primary = (
             ModelRoute.objects.filter(status=ModelRoute.Status.ACTIVE)
@@ -204,12 +206,14 @@ class ApprovedModelGateway:
                 if on_delta:
                     on_delta(reply.body)
             elif route.provider in {"OPENAI_COMPATIBLE", "OPENAI", "DEEPSEEK"}:
-                reply = self._chat(route, mode, prompt, context, token_budget, on_delta, history)
+                reply = self._chat(
+                    route, mode, prompt, context, token_budget, on_delta, history, research,
+                )
             else:
                 continue
             if time.monotonic() - started > route.timeout_seconds:
                 continue
-            input_tokens = max(1, len(prompt) // 4)
+            input_tokens = reply.input_token_count or max(1, len(prompt) // 4)
             cost = (
                 input_tokens * route.cost_per_1k_input_minor
                 + reply.token_count * route.cost_per_1k_output_minor
@@ -222,10 +226,21 @@ class ApprovedModelGateway:
         route: ModelRoute, mode: str, prompt: str, context: list[RetrievalCandidate],
         token_budget: int, on_delta: Callable[[str], None] | None,
         history: list[dict[str, str]] | None,
+        research: CourseResearch | None = None,
     ) -> ModelReply:
         import json
 
         from .rubric_agent import structured_chat_model
+
+        if research is not None:
+            from .research_answer import research_answer
+
+            return research_answer(
+                model=structured_chat_model(), model_name=route.model_name,
+                max_tokens=min(token_budget, route.max_tokens), timeout=route.timeout_seconds,
+                mode=mode, prompt=prompt, context=context, research=research,
+                on_delta=on_delta, history=history,
+            )
 
         model = structured_chat_model().bind(
             model=route.model_name, max_tokens=min(token_budget, route.max_tokens, 768),

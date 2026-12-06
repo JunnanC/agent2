@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformPortal, IsTeachingPortal, IsUserPortal
-from apps.core.concurrency import compare_and_swap
+from apps.core.concurrency import compare_and_swap, parse_if_match
 from apps.core.errors import ResourceNotFound
 from apps.core.pagination import PageSpec
 from apps.courses.models import (
@@ -38,10 +38,12 @@ from .tasks import run_timetable_import
 from .timetable_serializers import (
     AdministrativeClassMemberWriteSerializer,
     AdministrativeClassWriteSerializer,
+    CourseScheduleWeeksSerializer,
     GenericTimetableResponseSerializer,
     TeachingCourseTimetableResponseSerializer,
     TermTimetableResponseSerializer,
     TimetableMappingSerializer,
+    TimetableScheduleResponseSerializer,
     TimetableUploadSerializer,
 )
 from .timetable_services import (
@@ -51,6 +53,7 @@ from .timetable_services import (
     end_administrative_class_membership,
     start_timetable_import,
     timetable_import_data,
+    update_course_schedule_weeks,
     update_timetable_import_mapping,
 )
 
@@ -91,6 +94,8 @@ def _class_data(course: Course) -> dict[str, str]:
 
 def _schedule_data(item: CourseSchedule) -> dict[str, Any]:
     return {
+        "public_id": item.public_id,
+        "row_version": item.row_version,
         "starts_on": timezone.localdate(item.course.teaching_start).isoformat()
         if item.course.teaching_start
         else None,
@@ -364,10 +369,33 @@ class TeachingCourseTimetableView(APIView):
             {
                 "course_id": course.public_id,
                 "class_type": "TEACHING",
+                "can_edit": course.owner_id == request.user.pk and course.status not in (
+                    Course.Status.CLOSED, Course.Status.ARCHIVED,
+                ),
                 "term": _term_data(course.term),
                 "schedules": [_schedule_data(item) for item in schedules],
             },
         )
+
+
+class TeachingCourseScheduleWeeksView(APIView):
+    permission_classes = [IsTeachingPortal]
+
+    @extend_schema(
+        request=CourseScheduleWeeksSerializer, responses={200: TimetableScheduleResponseSerializer},
+        parameters=[OpenApiParameter("If-Match", str, location="header", required=True)],
+    )
+    def put(self, request: HttpRequest, course_id: str, schedule_id: str) -> Response:
+        from .views import _context
+
+        serializer = CourseScheduleWeeksSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        schedule = update_course_schedule_weeks(
+            course_id=course_id, schedule_id=schedule_id, actor=request.user,
+            expected_version=parse_if_match(request.headers.get("If-Match")),
+            context=_context(request), **serializer.validated_data,
+        )
+        return _response(request, _schedule_data(schedule))
 
 
 def _administrative_class_data(item: AdministrativeClass) -> dict[str, Any]:

@@ -9,6 +9,8 @@ export function useStudentTimetable() {
   const timetable = useQuery({
     queryKey: keys.timetable(term),
     queryFn: () => timetableApi.retrieve(term ? { term_id: term } : undefined),
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
   });
   const selectTerm = (id: string) => {
     const next = new URLSearchParams(params);

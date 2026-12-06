@@ -163,16 +163,15 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
           <span className="agent-message-role">{message.role === "USER" ? "我" : "助手"}</span>
           {message.role === "USER" ? <p className="agent-user-text">{message.body}</p> : <Markdown source={assistantText(message.body)} />}
           {message.status === "FAILED" && <p role="alert">回复生成失败，可重新提问。</p>}
-          {message.citations.length > 0 && <details className="agent-citations"><summary>课程资料来源（{message.citations.length}）</summary>{message.citations.map((citation) => <div className="item" key={citation.public_id}><div><strong>{citation.title}</strong><p>{citation.accessible ? citation.snippet : "引用内容暂不可访问"}</p></div>
+          {message.citations.length > 0 && <details className="agent-citations"><summary>课程资料来源（{message.citations.length}）</summary>{message.citations.map((citation, index) => <div className="item" key={citation.public_id}><div><strong>[{index + 1}] {citation.title}</strong><p>{citation.accessible ? citation.snippet : "引用内容暂不可访问"}</p></div>
             {citation.accessible && citation.asset_id && <Button size="sm" disabled={download.isPending} onClick={() => download.mutate(citation.asset_id!)}>下载引用</Button>}</div>)}</details>}
-          {message.web_search && <p className="subtle">{message.web_search.status === "FOUND"
-            ? "课程资料未命中，已参考百度搜索结果。" : "课程资料未命中，百度搜索暂未返回可用资料。"}
-            {/^https:\/\/www\.baidu\.com\/s\?/.test(message.web_search.url) && <> <a href={message.web_search.url} target="_blank" rel="noopener noreferrer">在百度查看</a></>}
+          {message.web_search && message.web_search.status !== "NO_RESULTS" && <p className="subtle">{message.web_search.status === "FOUND"
+            ? "已读取网页资料并结合问题整理回答。" : "找到搜索结果但无法读取正文，回答中的未核实内容请以课程资料为准。"}
           </p>}
           {!!message.web_sources?.length && <details className="agent-citations">
             <summary>网页资料来源（{message.web_sources.length}）</summary>
             {message.web_sources.map((source, index) => <div className="item" key={`${message.public_id}-web-${index}`}><div>
-              <strong>{/^https?:\/\//.test(source.url)
+              <strong>{source.reference != null && `[${source.reference}] `}{/^https?:\/\//.test(source.url)
                 ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a> : source.title}</strong>
               <p>{source.snippet}</p>
             </div></div>)}

@@ -21,6 +21,105 @@ PROXY_HEADERS = {
 class CourseApiTests(TestCase):
     password = "ValidPassword!234"
 
+    def test_schedule_weeks_update_syncs_timetables_and_checks_versions(self) -> None:
+        from .helpers import create_draft_course
+
+        course = create_draft_course(self.teacher)
+        slot = CourseSchedule.objects.create(
+            course=course, weekday=1, start_period=1, end_period=2, week_start=1, week_end=16,
+        )
+        untouched = CourseSchedule.objects.create(
+            course=course, weekday=3, start_period=3, end_period=4, week_start=1, week_end=16,
+        )
+        Enrollment.objects.create(
+            course=course, student=self.student, cycle_no=1, status="ACTIVE",
+            applied_at=timezone.now(),
+        )
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        headers = {"HTTP_X_CSRFTOKEN": csrf, "HTTP_X_PORTAL": "TEACHING", **PROXY_HEADERS}
+        path = f"/api/v2/teaching/courses/{course.public_id}/timetable"
+        data = client.get(path, **headers).json()["data"]
+        assert data["can_edit"] is True
+        assert data["schedules"][0]["public_id"] == slot.public_id
+        payload = {"week_start": 2, "week_end": 14, "week_parity": "EVEN"}
+        assert client.put(
+            f"{path}/{slot.public_id}", payload, content_type="application/json", **headers,
+        ).status_code == 428
+        response = client.put(
+            f"{path}/{slot.public_id}", payload, content_type="application/json",
+            HTTP_IF_MATCH=f'"{slot.row_version}"', **headers,
+        )
+        assert response.status_code == 200, response.content
+        assert response.json()["data"]["row_version"] == slot.row_version + 1
+        assert client.put(
+            f"{path}/{slot.public_id}", payload, content_type="application/json",
+            HTTP_IF_MATCH=f'"{slot.row_version}"', **headers,
+        ).status_code == 412
+        for key, value in payload.items():
+            assert client.get(path, **headers).json()["data"]["schedules"][0][key] == value
+        untouched.refresh_from_db()
+        assert untouched.week_start == 1 and untouched.week_end == 16
+        student = Client()
+        self._login(student, portal="USER", identifier=self.student.email)
+        response = student.get(
+            "/api/v2/me/timetable", {"term_id": course.term.public_id},
+            HTTP_X_PORTAL="USER", **PROXY_HEADERS,
+        )
+        assert response.status_code == 200, response.content
+        changed = response.json()["data"]["schedules"][0]
+        assert all(changed[key] == value for key, value in payload.items())
+
+    def test_schedule_weeks_validation_permissions_and_duplicate_rollback(self) -> None:
+        from .helpers import create_draft_course, create_teacher
+
+        course = create_draft_course(self.teacher)
+        other = create_draft_course(create_teacher(suffix="schedule-other"), code="OTHER-SLOT")
+        slot = CourseSchedule.objects.create(
+            course=course, weekday=1, start_period=1, end_period=2, week_start=1, week_end=16,
+        )
+        CourseSchedule.objects.create(
+            course=course, weekday=1, start_period=1, end_period=2,
+            week_start=2, week_end=14, week_parity="EVEN",
+        )
+        other_slot = CourseSchedule.objects.create(
+            course=other, weekday=1, start_period=1, end_period=2,
+        )
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        headers = {"HTTP_X_CSRFTOKEN": csrf, "HTTP_X_PORTAL": "TEACHING",
+                   "HTTP_IF_MATCH": f'"{slot.row_version}"', **PROXY_HEADERS}
+        base = f"/api/v2/teaching/courses/{course.public_id}/timetable"
+        valid = {"week_start": 3, "week_end": 15, "week_parity": "ODD"}
+        for invalid in (
+            {"week_start": 0}, {"week_end": 61}, {"week_start": 20},
+            {"week_parity": "INVALID"}, {"week_start": 4, "week_end": 4},
+            {"week_start": 2.5},
+        ):
+            response = client.put(
+                f"{base}/{slot.public_id}", {**valid, **invalid},
+                content_type="application/json", **headers,
+            )
+            assert response.status_code == 400, response.content
+        response = client.put(
+            f"{base}/{slot.public_id}", {"week_start": 2, "week_end": 14, "week_parity": "EVEN"},
+            content_type="application/json", **headers,
+        )
+        assert response.status_code == 409, response.content
+        assert client.put(
+            f"{base}/{other_slot.public_id}", valid, content_type="application/json", **headers,
+        ).status_code == 404
+        assert client.put(
+            f"/api/v2/teaching/courses/{other.public_id}/timetable/{other_slot.public_id}", valid,
+            content_type="application/json", **headers,
+        ).status_code == 403
+        Course.objects.filter(pk=course.pk).update(status="CLOSED")
+        assert client.put(
+            f"{base}/{slot.public_id}", valid, content_type="application/json", **headers,
+        ).status_code == 409
+        slot.refresh_from_db()
+        assert slot.week_start == 1 and slot.week_end == 16 and slot.row_version == 1
+
     def test_calendar_changes_only_owned_courses_and_student_timetable_follows(self) -> None:
         from .helpers import create_draft_course, create_teacher
 
@@ -120,6 +219,7 @@ class CourseApiTests(TestCase):
                 "title": "学期课程",
                 "visibility": "UNLISTED",
                 "academic_term": calendar,
+                "schedules": [{"weekday": 1, "start_period": 1, "end_period": 2}],
             },
             content_type="application/json",
             HTTP_X_CSRFTOKEN=csrf,
@@ -131,6 +231,18 @@ class CourseApiTests(TestCase):
         course = Course.objects.get(public_id=response.json()["data"]["public_id"])
         assert course.term.name == "2026-2027 学年第一学期"
         assert timezone.localdate(course.teaching_end).isoformat() == "2026-12-27"
+        with patch(
+            "apps.courses.timetable_views.timezone.now",
+            return_value=datetime(2026, 11, 24, tzinfo=UTC),
+        ):
+            timetable = client.get(
+                "/api/v2/teaching/timetable", HTTP_X_PORTAL="TEACHING", **PROXY_HEADERS
+            )
+        assert timetable.status_code == 200, timetable.content
+        timetable_data = timetable.json()["data"]
+        assert timetable_data["term"]["public_id"] == course.term.public_id
+        assert [row["course_id"] for row in timetable_data["classes"]] == [course.public_id]
+        assert [row["course_id"] for row in timetable_data["schedules"]] == [course.public_id]
         data = QueryDict("", mutable=True)
         for key, value in calendar.items():
             data[f"academic_term.{key}"] = str(value)

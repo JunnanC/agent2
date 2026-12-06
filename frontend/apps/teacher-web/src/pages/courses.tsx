@@ -72,13 +72,18 @@ export function Courses() {
   const semesterRows = [...semesters.values()].sort(([left], [right]) =>
     (left?.startsOn ?? "").localeCompare(right?.startsOn ?? ""));
 
+  function openCreate() {
+    setCalendar(defaultCalendar(timetable.data?.term));
+    setCreateOpen(true);
+  }
+
   const create = useMutation({
     mutationFn: () => teachingApi.createCourse({ title: title.trim(), summary: summary.trim(), visibility, enrollment_mode: "APPROVAL", academic_term: resolvedCalendar(calendar, slot.week_end), schedules: scheduled ? [slot] : [] }),
     onSuccess: (course) => {
       toast.notify(`课程「${course.title}」已创建`);
       setCreateOpen(false);
       setTitle(""); setSummary("");
-      void courses.refetch();
+      void client.invalidateQueries({ queryKey: keys.teachingCourses() });
       void client.invalidateQueries({ queryKey: keys.teachingTimetable() });
       navigate(`/courses/${course.public_id}`);
     },
@@ -99,7 +104,7 @@ export function Courses() {
 
   return (
     <>
-      <PageHeader title="我的课程" actions={<Button variant="primary" onClick={() => setCreateOpen(true)}>新建课程</Button>} />
+      <PageHeader title="我的课程" actions={<Button variant="primary" onClick={openCreate}>新建课程</Button>} />
       <Panel className="courses-browser">
         <RequestStateView
           loading={courses.isLoading}
@@ -110,7 +115,7 @@ export function Courses() {
             <div className="state-block">
               <strong>还没有课程</strong>
               <p>创建课程后，可邀请学生并配置实验。</p>
-              <Button variant="primary" onClick={() => setCreateOpen(true)}>新建课程</Button>
+              <Button variant="primary" onClick={openCreate}>新建课程</Button>
             </div>
           )}
         >
