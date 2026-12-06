@@ -366,6 +366,7 @@ def test_every_first_party_model_table_has_runtime_grants() -> None:
         "First-party model tables missing runtime grants: " f"{sorted(missing_tables)}"
     )
     expected_grants = {
+        "accounts_student_activation": {"SELECT", "INSERT", "UPDATE"},
         "accounts_password_reset_challenge": {"SELECT", "INSERT", "UPDATE", "DELETE"},
         "experiments_answer_draft": {"SELECT", "INSERT", "UPDATE"},
         "experiments_code_draft": {"SELECT", "INSERT", "UPDATE"},
