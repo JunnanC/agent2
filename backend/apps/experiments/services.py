@@ -7,7 +7,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, F
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -598,6 +598,52 @@ def update_publication(
     require_course_capability(
         course=course, actor=actor, capability=CourseStaffGrant.Capability.PUBLISH_EXPERIMENT
     )
+    if publication.status == TaskPublication.Status.PUBLISHED:
+        if set(data) != {"window_end"}:
+            raise PublicationStateConflict(detail={"status": publication.status})
+        old_end = publication.window_end
+        new_end = data["window_end"]
+        if new_end <= publication.window_start:
+            raise PublicationValidationError(detail={"reason": "INVALID_WINDOW"})
+        if publication.assignment_deadline is not None:
+            if publication.assignment_deadline == old_end:
+                data["assignment_deadline"] = new_end
+            elif publication.assignment_deadline > new_end:
+                raise PublicationValidationError(detail={"reason": "INVALID_ASSIGNMENT_DEADLINE"})
+        if publication.score_release_at is not None:
+            if publication.score_release_at == old_end:
+                data["score_release_at"] = new_end
+            elif publication.score_release_at < new_end:
+                raise PublicationValidationError(detail={"score_release_at": "before_deadline"})
+        published_changes = {
+            key: value
+            for key, value in data.items()
+            if key in {"window_end", "assignment_deadline", "score_release_at"}
+        }
+        changed = compare_and_swap(
+            TaskPublication,
+            pk=publication.pk,
+            expected_version=expected_version,
+            changes=published_changes,
+        )
+        ExperimentTask.objects.filter(
+            publication=publication,
+            effective_deadline=old_end,
+        ).exclude(
+            status__in=(
+                ExperimentTask.Status.COMPLETED,
+                ExperimentTask.Status.CANCELLED,
+                ExperimentTask.Status.EXPIRED,
+                ExperimentTask.Status.FAILED,
+            )
+        ).update(
+            effective_deadline=new_end,
+            row_version=F("row_version") + 1,
+            updated_at=timezone.now(),
+        )
+        return TaskPublication.objects.select_related(
+            "course", "template_version__template", "rubric_version__rubric"
+        ).get(pk=changed.pk)
     if publication.status != TaskPublication.Status.DRAFT:
         raise PublicationStateConflict(detail={"status": publication.status})
     if publication.direct_assessment:

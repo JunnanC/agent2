@@ -1,3 +1,5 @@
+from typing import Any
+
 from rest_framework import serializers
 
 from .academic_calendar import AcademicCalendarSerializer
@@ -50,6 +52,8 @@ class TimetableClassSerializer(serializers.Serializer):
 
 
 class TimetableScheduleSerializer(TimetableClassSerializer):
+    public_id = serializers.CharField()
+    row_version = serializers.IntegerField()
     starts_on = serializers.DateField(allow_null=True)
     ends_on = serializers.DateField(allow_null=True)
     source = serializers.ChoiceField(choices=["PLATFORM"])
@@ -62,6 +66,20 @@ class TimetableScheduleSerializer(TimetableClassSerializer):
     week_end = serializers.IntegerField(allow_null=True)
     week_parity = serializers.ChoiceField(choices=["ALL", "ODD", "EVEN"])
     classroom = serializers.CharField(allow_blank=True)
+
+
+class CourseScheduleWeeksSerializer(serializers.Serializer):
+    week_start = serializers.IntegerField(min_value=1, max_value=60)
+    week_end = serializers.IntegerField(min_value=1, max_value=60)
+    week_parity = serializers.ChoiceField(choices=["ALL", "ODD", "EVEN"])
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        start, end, parity = attrs["week_start"], attrs["week_end"], attrs["week_parity"]
+        if end < start:
+            raise serializers.ValidationError({"week_end": "结束周不能早于开始周"})
+        if start == end and parity != "ALL" and (start % 2 == 1) != (parity == "ODD"):
+            raise serializers.ValidationError({"week_parity": "周次范围内没有符合单双周的教学周"})
+        return attrs
 
 
 class TermTimetableDataSerializer(serializers.Serializer):
@@ -77,6 +95,7 @@ class TermTimetableResponseSerializer(GenericTimetableResponseSerializer):
 
 
 class TeachingCourseTimetableDataSerializer(serializers.Serializer):
+    can_edit = serializers.BooleanField()
     course_id = serializers.CharField()
     class_type = serializers.ChoiceField(choices=["TEACHING"])
     term = TimetableTermSerializer()
@@ -85,3 +104,7 @@ class TeachingCourseTimetableDataSerializer(serializers.Serializer):
 
 class TeachingCourseTimetableResponseSerializer(GenericTimetableResponseSerializer):
     data = TeachingCourseTimetableDataSerializer()
+
+
+class TimetableScheduleResponseSerializer(GenericTimetableResponseSerializer):
+    data = TimetableScheduleSerializer()

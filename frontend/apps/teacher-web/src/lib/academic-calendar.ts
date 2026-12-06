@@ -7,7 +7,7 @@ export function defaultCalendar(term?: TimetableTerm): AcademicCalendar {
   const start = term?.calendar?.starts_on || `${year}-${month >= 8 ? "09" : "03"}-01`;
   const namedYear = term?.name.match(/^(\d{4})[-–—]\d{4}/);
   return { academic_year: namedYear ? Number(namedYear[1]) : year - (month < 8 ? 1 : 0),
-    semester: term?.name.includes("第二") || (!term?.calendar && month < 8) ? "第二学期" : "第一学期",
+    semester: term?.name.includes("短学期") ? "短学期" : term?.name.includes("第二") || (!term?.calendar && month < 8) ? "第二学期" : "第一学期",
     starts_on: start, ends_on: term?.calendar?.ends_on || "" };
 }
 

@@ -433,3 +433,24 @@ body:has(dialog.teacher-dialog-wide[open]) { overflow: hidden; }
 .teacher-b .course-year-semester > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-block-end: 12px; }
 .teacher-b .course-year-semester > h2 span { font: 13px/1.4 "Segoe UI", "Microsoft YaHei UI", sans-serif; }
 .teacher-portal .teacher-b .course-year-semester .teacher-course h3 { font: 600 20px/1.4 var(--display); margin-block: 12px; overflow-wrap: anywhere; }
+.teacher-portal .teacher-b .courses-browser { padding: 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
+.teacher-portal .teacher-b .courses-browser .course-year-filters { margin-block-end: 24px; }
+@media (width <= 640px) {
+  .teacher-portal .teacher-b .courses-browser { padding: 14px; }
+  .teacher-portal .teacher-b .courses-browser .course-year-filters { margin-block-end: 18px; }
+}
+
+.teacher-b .course-schedule-settings { display: grid; gap: 12px; }
+.teacher-b .course-schedule-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr); gap: 24px; padding-block: 20px; border-top: 1px solid var(--line); }
+.teacher-b .course-schedule-summary h3 { font-size: 16px; margin-bottom: 8px; }
+.teacher-b .course-schedule-summary p + p { margin-top: 6px; }
+.teacher-b .course-schedule-form { display: grid; gap: 12px; min-width: 0; }
+/* Three equal fields plus two 12px gaps fill the form's available width. */
+.teacher-b .course-schedule-form fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border: 0; padding: 0; min-width: 0; }
+.teacher-b .course-schedule-form label { display: grid; gap: 8px; min-width: 0; font-size: 14px; }
+.teacher-b .course-schedule-form .field { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.teacher-b .course-schedule-save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+@media (width <= 640px) {
+  .teacher-b .course-schedule-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .teacher-b .course-schedule-form :is(input, select, button) { min-height: 44px; }
+}

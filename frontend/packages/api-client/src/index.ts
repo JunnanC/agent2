@@ -8,7 +8,7 @@ import type {
   RuntimeAdapter, StudentDashboard, Task, TeachingCourseList, Template,
   TemplateChapter, TemplateTask, ToolPolicy, TemplateVersion, UsageCost, Verification,
   AgentMessage, AgentMode, CourseResourceSummary,
-  LearningHistoryData, NotificationPreferences, TimetableData, TimetableImport, TimetableSchedule, AgentProfile, AgentSession,
+  LearningHistoryData, NotificationPreferences, TimetableData, TimetableImport, AgentProfile, AgentSession,
   AgentToolCall, ToolRequest, ToolDecision, AgentFeedback, VerificationUpdate, NotificationPreferenceUpdate,
   EnrollmentExitCheck, CourseQuestion, CourseAnswer, DownloadGrant, DownloadGrantRevoke,
   ReportAttachmentData, ReportAttachmentUpload, ReportAttachmentCreate, LearningRecommendation, LearningRiskSignal,
@@ -239,9 +239,13 @@ export const timetableApi = {
   retrieve: meApi.timetable,
   platform: (query: { term_id?: string; role?: string; person_id?: string; q?: string; page?: number }) =>
     request<TimetableData>("/platform/term-classes", { query }).then((r) => r.data),
-  teachingCourse: (courseId: string) => request<{ term?: TimetableData["term"]; schedules: TimetableSchedule[] }>(
+  teachingCourse: (courseId: string) => request<import("./types").CourseTimetableData>(
     `/teaching/courses/${courseId}/timetable`,
   ).then((r) => r.data),
+  setCourseScheduleWeeks: (courseId: string, scheduleId: string, weeks: import("./types").CourseScheduleWeeks, rowVersion: number) =>
+    request<import("./types").EditableCourseSchedule>(`/teaching/courses/${courseId}/timetable/${scheduleId}`, {
+      method: "PUT", body: weeks, ifMatch: rowVersion,
+    }).then((r) => r.data),
   teaching: (query?: { term_id?: string }) => request<TimetableData>("/teaching/timetable", { query }).then((r) => r.data),
   imports: () => request<TimetableImport[]>("/teaching/timetable-imports").then(toList),
   importJob: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}`).then((r) => r.data),

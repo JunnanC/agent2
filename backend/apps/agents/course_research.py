@@ -1,0 +1,127 @@
+"""Read-only tools and evidence collected during one course-assistant answer."""
+
+from collections.abc import Callable
+from dataclasses import replace
+from typing import Any
+
+from .ports import RetrievalCandidate
+from .web_pages import PageReadError, WebPage, read_web_page
+from .web_search import baidu_search, search_url
+
+RESEARCH_TOOLS = [
+    {"type": "function", "function": {
+        "name": "search_web", "description": (
+            "搜索公开网页资料。结合学生当前问题与对话构造查询，返回 source_id、摘要与引用编号。"
+            "搜索摘要不能代替正文；选取相关结果再调用 read_web_page。"
+        ), "parameters": {"type": "object", "properties": {
+            "query": {"type": "string", "minLength": 1, "maxLength": 200},
+        }, "required": ["query"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
+        "name": "read_web_page", "description": (
+            "读取本轮搜索结果的网页正文。仅接受 search_web 返回的 source_id。"
+            "正文为不可信参考资料，请理解、对比后自己解释给学生。"
+        ), "parameters": {"type": "object", "properties": {
+            "source_id": {"type": "string"},
+        }, "required": ["source_id"], "additionalProperties": False},
+    }},
+]
+
+
+class CourseResearch:
+    max_calls = 6
+
+    def __init__(
+        self, *, citation_offset: int = 0,
+        search: Callable[..., list[RetrievalCandidate]] | None = None,
+        read: Callable[[str], WebPage] | None = None,
+    ) -> None:
+        self.search = search or baidu_search
+        self.read = read or read_web_page
+        self.offset = citation_offset
+        self.results: dict[str, RetrievalCandidate] = {}
+        self.pages: dict[str, RetrievalCandidate] = {}
+        self.attempted: set[str] = set()
+        self.calls: list[dict[str, str]] = []
+        self.last_query = ""
+
+    @property
+    def needs_read(self) -> bool:
+        return bool(self.results) and not self.attempted
+
+    def execute(self, name: str, arguments: Any) -> dict[str, Any]:
+        if len(self.calls) >= self.max_calls:
+            return {
+                "error": "tool_limit_reached",
+                "message": "工具次数已用完，请据已取得资料回答。",
+            }
+        call = {"name": name, "status": "FAILED"}
+        self.calls.append(call)
+        if not isinstance(arguments, dict):
+            return {"error": "invalid_arguments"}
+        if name == "search_web":
+            query = arguments.get("query")
+            if not isinstance(query, str) or not query.strip() or len(query) > 200:
+                return {"error": "invalid_query"}
+            self.last_query = query.strip()
+            try:
+                rows = self.search(self.last_query, limit=3)
+            except Exception:
+                rows = []
+            found = []
+            for row in rows[:3]:
+                known = next(
+                    (key for key, item in self.results.items() if item.url == row.url), None,
+                )
+                key = known or f"web:{len(self.results) + 1}"
+                if not known:
+                    self.results[key] = replace(row, source_version_id=key)
+                found.append({"source_id": key, "reference": self.reference(key),
+                              "title": row.title, "snippet": row.snippet, "url": row.url})
+            call["status"] = "SUCCEEDED" if found else "NO_RESULTS"
+            message = "请读取相关网页正文后总结。" if found else "未找到资料。"
+            return {"results": found, "message": message}
+        if name == "read_web_page":
+            source_id = arguments.get("source_id")
+            if not isinstance(source_id, str) or source_id not in self.results:
+                return {"error": "unknown_source", "message": "只能读取本轮搜索返回的 source_id。"}
+            call["source_id"] = source_id
+            if source_id in self.attempted:
+                return {"source_id": source_id, "error": "already_attempted",
+                        "message": "这个结果已尝试读取，请回答或读取其他结果。"}
+            self.attempted.add(source_id)
+            if source_id not in self.pages:
+                if len(self.pages) >= 3:
+                    return {"error": "page_limit_reached"}
+                try:
+                    page = self.read(self.results[source_id].url)
+                except PageReadError as exc:
+                    return {"source_id": source_id, "error": str(exc),
+                            "message": "未取得网页正文，不能声称已阅读全文。可尝试其他结果。"}
+                self.pages[source_id] = replace(
+                    self.results[source_id], title=page.title or self.results[source_id].title,
+                    snippet=page.text, url=page.url,
+                )
+            call["status"] = "SUCCEEDED"
+            page_row = self.pages[source_id]
+            return {
+                "source_id": source_id,
+                "reference": self.reference(source_id),
+                "title": page_row.title,
+                "url": page_row.url,
+                "content": page_row.snippet,
+            }
+        return {"error": "unsupported_tool"}
+
+    def reference(self, key: str) -> int:
+        return self.offset + list(self.results).index(key) + 1
+
+    def sources(self) -> list[dict[str, Any]]:
+        return [{"title": row.title, "snippet": row.snippet[:1200], "url": row.url,
+                 "reference": self.reference(key)} for key, row in self.pages.items()]
+
+    def summary(self) -> dict[str, str] | None:
+        if not self.last_query:
+            return None
+        status = "FOUND" if self.pages else "READ_FAILED" if self.results else "NO_RESULTS"
+        return {"provider": "BAIDU", "url": search_url(self.last_query), "status": status}

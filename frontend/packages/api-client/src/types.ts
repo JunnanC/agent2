@@ -130,6 +130,20 @@ export interface TimetableSchedule {
   instructor_name: string;
 }
 
+export interface CourseScheduleWeeks {
+  week_start: number;
+  week_end: number;
+  week_parity: "ALL" | "ODD" | "EVEN";
+}
+
+export type EditableCourseSchedule = TimetableSchedule & { public_id: string; row_version: number };
+
+export interface CourseTimetableData {
+  term: TimetableTerm;
+  can_edit: boolean;
+  schedules: EditableCourseSchedule[];
+}
+
 export interface TimetableImport {
   public_id: string;
   kind: "STUDENT" | "TEACHER";
@@ -212,8 +226,8 @@ export interface AgentToolCall {
 export interface AgentMessage {
   public_id: string; role: string; body: string; status: string; created_at: Iso8601;
   citations: Array<{ public_id: string; title: string; snippet: string; accessible: boolean; asset_id: string | null }>;
-  web_sources?: Array<{ title: string; snippet: string; url: string }>;
-  web_search?: { provider: "BAIDU"; url: string; status: "FOUND" | "NO_RESULTS" } | null;
+  web_sources?: Array<{ title: string; snippet: string; url: string; reference?: number }>;
+  web_search?: { provider: "BAIDU"; url: string; status: "FOUND" | "NO_RESULTS" | "READ_FAILED" } | null;
   tool_calls: AgentToolCall[];
 }
 export interface CourseAnswer {

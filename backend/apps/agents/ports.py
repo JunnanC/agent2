@@ -21,6 +21,7 @@ class ModelReply:
     tool_requests: list[dict[str, Any]] = field(default_factory=list)
     cost_minor: int = 0
     model_route: str = ""
+    input_token_count: int = 0
 
 
 class KnowledgeRetriever(Protocol):
