@@ -30,7 +30,7 @@ export function LearningHistory() {
               {term.courses.map((course) => <div className="history-course" key={course.enrollment.public_id}>
                 <div className="history-course-head">
                   <strong>{course.course_title}</strong>
-                  <small>{course.course_code} · 第 {course.enrollment.cycle_no} 次选课</small>
+                  <small>第 {course.enrollment.cycle_no} 次选课</small>
                 </div>
                 {!course.experiments.length && <p className="subtle">暂无实验记录</p>}
                 {course.experiments.map((experiment) => <div className="item" key={experiment.task_id}>

@@ -188,7 +188,7 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
             rowKey={(row: Enrollment) => row.public_id}
             columns={[
               { key: "student", header: "学生", render: (row: Enrollment) => <strong>{row.student_name}</strong> },
-              { key: "course", header: "课程", render: (row: Enrollment) => row.course_title ?? row.course_code ?? "—" },
+              { key: "course", header: "课程", render: (row: Enrollment) => row.course_title ?? "—" },
               { key: "message", header: "申请说明", render: (row: Enrollment) => row.application_message || "—" },
               { key: "applied", header: "申请时间", render: (row: Enrollment) => formatDateTime(row.applied_at) },
               {

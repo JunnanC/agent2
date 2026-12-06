@@ -33,7 +33,7 @@ export function TermClasses({ teachers, students }: { teachers: Account[]; stude
         <option value="">请选择</option>
         {people.map((item) => <option key={item.public_id} value={item.public_id}>{item.display_name || item.username} · {item.username}</option>)}
       </select></label>}
-      <label>在结果中查找{" "}<input className="field" value={q} placeholder="班名或教务编号" onChange={(event) => update({ q: event.target.value, page: "" }, true)} /></label>
+      <label>在结果中查找{" "}<input className="field" value={q} placeholder="课程名称" onChange={(event) => update({ q: event.target.value, page: "" }, true)} /></label>
     </div>
     <ClassTimetable title="学期教学班与课表" data={data.data} loading={data.isLoading} error={data.error}
       retry={() => void data.refetch()} onTermChange={(id) => update({ term: id, page: "" })}

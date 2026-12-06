@@ -59,10 +59,10 @@ function EnrolledCourseAgent() {
       onChange={(event) => setCourseId(event.target.value)}>
       <option value="">请选择课程</option>
       {courses.map((course) => <option key={course.course_id} value={course.course_id}>
-        {course.course_title || course.course_code || course.course_id}
+        {course.course_title || "课程"}
       </option>)}
     </select></label>}
-    {selectedCourse ? <><div className="agent-scope"><strong>{selectedCourse.course_title || selectedCourse.course_code}</strong>
+    {selectedCourse ? <><div className="agent-scope"><strong>{selectedCourse.course_title || "课程"}</strong>
       <button className="btn sm" type="button" onClick={() => setCourseId("")}>切换课程</button></div>
       <AgentConversation key={selectedCourse.course_id} courseId={selectedCourse.course_id} /></>
       : <p className="subtle">选择课程后，开始课程问答。</p>}

@@ -53,7 +53,7 @@ export function TeacherCourses({ teacher, courses, onAccount, refresh }: {
     </nav>
     {courseId && !selected ? <p className="empty">该课程不在此教师的授课列表中，请返回课程列表重新选择。</p> : selected ? <>
       <div className="roster-heading">
-        <div><h2>{selected.title}</h2><p className="muted">{selected.code} · {selected.term_name || "未设置学期"} · {teacher.display_name}</p></div>
+        <div><h2>{selected.title}</h2><p className="muted">{selected.term_name || "未设置学期"} · {teacher.display_name}</p></div>
         <Status value={selected.status} />
       </div>
       {selected.status !== "PUBLISHED"
@@ -80,12 +80,12 @@ export function TeacherCourses({ teacher, courses, onAccount, refresh }: {
         </select></label>
       </div>
       <List key={termId} rows={taught.filter((course) => !termId || course.term_id === termId)}
-        text={(course) => `${course.title} ${course.code} ${course.term_name ?? ""}`}
+        text={(course) => `${course.title} ${course.term_name ?? ""}`}
         states={[["PUBLISHED", "已发布"], ["DRAFT", "草稿"], ["CLOSED", "已关闭"], ["ARCHIVED", "已归档"]]}
-        state={(course) => course.status} placeholder="搜索课程名称或课程代码"
+        state={(course) => course.status} placeholder="搜索课程名称"
         headings={["课程", "学期", "学生人数", "状态", "操作"]} tableClassName="teacher-courses-table"
         render={(course) => <tr key={course.public_id}>
-          <td data-label="课程"><div className="roster-identity"><button className="link course-title" onClick={() => update({ course: course.public_id, job: "" })}>{course.title}</button><span className="mono muted">{course.code}</span></div></td>
+          <td data-label="课程"><div className="roster-identity"><button className="link course-title" onClick={() => update({ course: course.public_id, job: "" })}>{course.title}</button></div></td>
           <td data-label="学期">{course.term_name || "—"}</td>
           <td data-label="学生人数" className="num">{course.active_enrollment_count}</td>
           <td data-label="状态"><Status value={course.status} /></td>
