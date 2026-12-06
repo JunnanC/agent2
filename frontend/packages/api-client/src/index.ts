@@ -246,6 +246,10 @@ export const timetableApi = {
     request<import("./types").EditableCourseSchedule>(`/teaching/courses/${courseId}/timetable/${scheduleId}`, {
       method: "PUT", body: weeks, ifMatch: rowVersion,
     }).then((r) => r.data),
+  addCourseSchedules: (courseId: string, schedules: import("./types").CourseScheduleCreate[]) =>
+    request<import("./types").EditableCourseSchedule[]>(`/teaching/courses/${courseId}/timetable`, {
+      method: "POST", body: { schedules }, idempotencyKey: newIdempotencyKey(),
+    }).then((r) => r.data),
   teaching: (query?: { term_id?: string }) => request<TimetableData>("/teaching/timetable", { query }).then((r) => r.data),
   imports: () => request<TimetableImport[]>("/teaching/timetable-imports").then(toList),
   importJob: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}`).then((r) => r.data),
@@ -534,9 +538,9 @@ export const teachingApi = {
       method: "PATCH", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
-  publishPublication: (courseId: string, publicationId: string, ifMatch: string, reuseKey?: string) =>
+  publishPublication: (courseId: string, publicationId: string, ifMatch: string, selectedEnrollmentIds: string[] = [], reuseKey?: string) =>
     request<Publication>(`/teaching/courses/${courseId}/experiments/${publicationId}/publish`, {
-      method: "POST", body: {}, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
+      method: "POST", body: { selected_enrollment_ids: selectedEnrollmentIds }, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
   createRetakePublication: (
@@ -641,7 +645,7 @@ export const platformApi = {
     body.append("sheet_index", String(sheetIndex));
     if (headerRow !== undefined) body.append("header_row", String(headerRow));
     return request<StudentImportPreview>("/platform/student-imports/preview", {
-      method: "POST", body,
+      method: "POST", body, idempotencyKey: newIdempotencyKey(),
     }).then((r) => r.data);
   },
   importStudentFile: (file: File, options: string | StudentImportOptions, idempotencyKey: string) => {

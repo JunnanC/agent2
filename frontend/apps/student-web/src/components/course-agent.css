@@ -1,5 +1,10 @@
 .course-agent-floating > div { width: min(560px, calc(100vw - 32px)); overflow: visible; }
 .course-agent-floating > div > .panel { display: flex; flex-direction: column; max-height: calc(100dvh - 150px); overflow: hidden; }
+.course-agent-floating.course-agent-header { position: relative; inset: auto; flex: none; }
+.course-agent-floating.course-agent-header > div { position: absolute; top: calc(100% + 8px); right: 0; bottom: auto; width: min(420px, calc(100vw - 48px)); }
+.course-agent-floating.course-agent-header > div > .panel { max-height: inherit; }
+.course-agent-header .course-agent-launcher { flex-direction: row; gap: 6px; min-width: 0; min-height: 40px; padding: 4px 8px; }
+.course-agent-header .course-agent-launcher-icon { width: 24px; height: 24px; }
 .course-agent-floating .panel-title, .agent-scope { flex-shrink: 0; }
 .agent-scope { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .agent-scope strong { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }

@@ -4690,7 +4690,7 @@ export interface paths {
         };
         get: operations["api_v2_teaching_courses_timetable_retrieve"];
         put?: never;
-        post?: never;
+        post: operations["api_v2_teaching_courses_timetable_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6451,6 +6451,7 @@ export interface components {
             title: string;
             description?: string;
             audience_mode: components["schemas"]["AudienceModeEnum"];
+            selected_enrollment_ids?: string[];
             late_enrollment_policy?: components["schemas"]["LateEnrollmentPolicyEnum"];
             /** Format: date-time */
             assignment_deadline?: string | null;
@@ -7116,6 +7117,8 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             row_version: number;
+            /** Format: date-time */
+            grades_published_at?: string | null;
         };
         /**
          * @description * `ASSIGNED` - Assigned
@@ -7764,6 +7767,22 @@ export interface components {
         StudentImportSheet: {
             index: number;
             name: string;
+        };
+        CourseScheduleAdd: {
+            weekday: number;
+            start_period: number;
+            end_period: number;
+            /** @default 1 */
+            week_start: number;
+            /** @default 16 */
+            week_end: number;
+            /** @default ALL */
+            week_parity: components["schemas"]["WeekParityEnum"];
+            /** @default  */
+            classroom: string;
+        };
+        CourseScheduleCollection: {
+            schedules: components["schemas"]["CourseScheduleAdd"][];
         };
     };
     responses: never;
@@ -16906,6 +16925,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeachingCourseTimetableResponse"];
+                };
+            };
+        };
+    };
+    api_v2_teaching_courses_timetable_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseScheduleCollection"];
+                "application/x-www-form-urlencoded": components["schemas"]["CourseScheduleCollection"];
+                "multipart/form-data": components["schemas"]["CourseScheduleCollection"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenericTimetableResponse"];
                 };
             };
         };

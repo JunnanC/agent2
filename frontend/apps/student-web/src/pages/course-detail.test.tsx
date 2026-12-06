@@ -169,7 +169,7 @@ it("课程详情中确认退出后返回课程列表", async () => {
   expect(studentApi.dropEnrollment).toHaveBeenCalledWith("en-1", { reason: "选课调整" }, "4");
 });
 
-it("点击公告读取完整 Markdown 正文，关闭后可以查看日历事件详情", async () => {
+it("点击公告读取完整 Markdown 正文，关闭后保留公告并移除课程日历", async () => {
   vi.mocked(studentApi.courseDetail).mockResolvedValue(course);
   vi.mocked(studentApi.courseAnnouncements).mockResolvedValue({ ...empty, rows: [{ public_id: "notice-1", title: "课程导学与实验环境说明", body: "请先安装 **Java 环境**。", published_at: "2026-11-17T13:18:00" }] });
   vi.mocked(studentApi.courseCalendarEvents).mockResolvedValue({ ...empty, rows: [{ public_id: "event-1", title: "实验二答疑", starts_at: "2026-11-20T14:00:00", start_at: "2026-11-20T14:00:00", end_at: "2026-11-20T15:00:00", description: "请带上自己的代码与问题。" }] });
@@ -179,16 +179,17 @@ it("点击公告读取完整 Markdown 正文，关闭后可以查看日历事件
   expect(within(dialog).getByText("Java 环境")).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: "关闭" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /实验二答疑/ }));
-  expect(within(screen.getByRole("dialog")).getByText("请带上自己的代码与问题。")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /课程导学与实验环境说明/ })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /实验二答疑/ })).not.toBeInTheDocument();
+  expect(studentApi.courseCalendarEvents).not.toHaveBeenCalled();
 });
 
-it.each([true, false])("日历实验使用任务 ID 跳转，答题可用性为 %s", async available => {
+it.each([true, false])("课程实验列表使用任务 ID 跳转，答题可用性为 %s", async available => {
   vi.mocked(studentApi.courseDetail).mockResolvedValue(course);
   vi.mocked(taskApi.list).mockResolvedValue({ ...empty, rows: [{ public_id: "task-1", course_id: "course-1", publication_id: "pub-1", title: "第一次编程实验", status: "ASSIGNED", progress: 0, row_version: "1", blockers: [], allowed_actions: [], assessment_available: available,
     window_start: new Date(Date.now() - 60_000).toISOString(), effective_deadline: new Date(Date.now() + 60_000).toISOString() }] });
   show();
-  const entry = await screen.findByRole("link", { name: /第一次编程实验.*实验任务/ });
+  const entry = await screen.findByRole("link", { name: "第一次编程实验" });
   expect(entry).toHaveAttribute("href", `/experiments/task-1${available ? "/assessment" : ""}`);
   fireEvent.click(entry);
   expect(await screen.findByText(available ? "实验答题页" : "实验详情页")).toBeInTheDocument();

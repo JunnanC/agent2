@@ -173,8 +173,13 @@ it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实�
   fireEvent.click(await dialog.findByRole("button", { name: /已截止实验/ }));
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
   expect(screen.getByRole("dialog", { name: "已截止实验" })).toBeInTheDocument();
-  const list = await dialog.findByRole("list", { name: "实验题目" });
-  const rows = list.querySelectorAll<HTMLElement>(":scope > li");
+  const choiceList = await dialog.findByRole("list", { name: "选择题列表" });
+  const programList = dialog.getByRole("list", { name: "编程题列表" });
+  expect(dialog.getByRole("heading", { name: "选择题（2 题）" })).toBeVisible();
+  expect(dialog.getByRole("heading", { name: "编程题（1 题）" })).toBeVisible();
+  const choiceRows = choiceList.querySelectorAll<HTMLElement>(":scope > li");
+  const programRows = programList.querySelectorAll<HTMLElement>(":scope > li");
+  const rows = [choiceRows[0]!, programRows[0]!, choiceRows[1]!];
   expect(rows).toHaveLength(3);
   expect(within(rows[0]!).getByText("栈按什么顺序出栈？")).toBeVisible();
   expect(within(rows[0]!).getByText("后进先出")).toBeVisible();

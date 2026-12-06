@@ -259,12 +259,12 @@ class ExperimentServiceTests(TestCase):
                 publication_id=self.publication.public_id,
                 actor=self.owner,
                 expected_version=self.publication.row_version,
-                selected_ids=[self.enrollment.public_id],
+                selected_ids=[inactive.public_id],
                 context=context(self.owner),
             )
         self.assertEqual(
             raised.exception.detail["selected_enrollment_ids"],
-            "全部在读学生模式不能指定单独受众",
+            "指定学生包含不存在、非在读或其他课程的选课记录",
         )
 
         publication.refresh_from_db()

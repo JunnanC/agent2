@@ -31,5 +31,6 @@ class CoreUtilityTests(SimpleTestCase):
                 "/api/v2/auth/logout-all",
                 "/api/v2/integrations/oauth/token",
                 "/api/v2/course-invitations/resolve",
+                "/api/v2/platform/student-imports/preview",
             },
         )

@@ -136,6 +136,13 @@ export interface CourseScheduleWeeks {
   week_parity: "ALL" | "ODD" | "EVEN";
 }
 
+export interface CourseScheduleCreate extends CourseScheduleWeeks {
+  weekday: number;
+  start_period: number;
+  end_period: number;
+  classroom: string;
+}
+
 export type EditableCourseSchedule = TimetableSchedule & { public_id: string; row_version: number };
 
 export interface CourseTimetableData {
@@ -333,6 +340,7 @@ export interface Task {
   student_name?: string;
   score?: string | null;
   max_score?: string;
+  grades_published_at?: Iso8601 | null;
   retake_of_task_id?: string | null;
   has_retake?: boolean;
   retake_task_id?: string | null;

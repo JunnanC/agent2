@@ -8,6 +8,7 @@ import { Panel, RequestStateView, useToast } from "@edu/ui";
 import { AssessmentQuestions } from "@/components/assessment-questions";
 import { LabEnvironments } from "@/components/lab-environments";
 import { RubricCreate } from "@/components/rubric-create";
+import { PublicationAudienceDialog } from "@/components/publication-audience-dialog";
 import { TEMPLATE_VERSION_STATUS_LABEL, apiErrorMessage } from "@/lib/format";
 import { precheckFailureMessage } from "@/lib/precheck-errors";
 
@@ -30,6 +31,7 @@ export function TemplateEditor() {
   const [reportOptions, setReportOptions] = useState(false);
   const [reportRequired, setReportRequired] = useState(false);
   const [rubricVersionId, setRubricVersionId] = useState("");
+  const [audienceOpen, setAudienceOpen] = useState(false);
   const publishRequest = useRef<{ payload: string; key: string } | null>(null);
   const templateQuery = useQuery({ queryKey: ["teaching-template", courseId, templateId], queryFn: () => teachingApi.template(courseId, templateId) });
   const template = templateQuery.data;
@@ -60,16 +62,23 @@ export function TemplateEditor() {
       setError("请为实验报告选择评分表。");
       return;
     }
+    setError("");
+    setAudienceOpen(true);
+  }
+
+  async function confirmPublish(selectedEnrollmentIds: string[]) {
+    if (!template || !version || busy) return;
+    setAudienceOpen(false);
     setPublishing(true);
     try {
       await update(async () => {
         const settled = ["PUBLISHED", "PRECHECK_PASSED"];
-        let current = target;
-        if (!settled.includes(target.status)) {
-          if (target.status !== "PRECHECKING") await teachingApi.precheck(courseId, target.public_id, target.row_version);
+        let current = version;
+        if (!settled.includes(version.status)) {
+          if (version.status !== "PRECHECKING") await teachingApi.precheck(courseId, version.public_id, version.row_version);
           for (let attempt = 0; attempt < 30; attempt++) {
             await new Promise((resolve) => setTimeout(resolve, 1500));
-            current = await teachingApi.templateVersion(courseId, target.public_id);
+            current = await teachingApi.templateVersion(courseId, version.public_id);
             if (current.status !== "PRECHECKING") break;
           }
           if (current.status === "PRECHECK_FAILED") {
@@ -84,7 +93,8 @@ export function TemplateEditor() {
           publish_now: true,
           title: template.name,
           description: template.description ?? "",
-          audience_mode: "ALL_ACTIVE",
+          audience_mode: "SELECTED",
+          selected_enrollment_ids: selectedEnrollmentIds,
           window_start: new Date(start).toISOString(),
           window_end: new Date(end).toISOString(),
           report_required: hasProgramming && reportRequired,
@@ -163,6 +173,8 @@ export function TemplateEditor() {
         </form>
       </Panel>}
     </>}
+    <PublicationAudienceDialog courseId={courseId} open={audienceOpen} busy={publishing}
+      onClose={() => setAudienceOpen(false)} onConfirm={(ids) => void confirmPublish(ids)} />
     {error && (!version || version.status === "WITHDRAWN") && <p className="template-workspace-error" role="alert">{error}</p>}
     {environmentsOpen && <LabEnvironments courseId={courseId} onClose={() => setEnvironmentsOpen(false)} />}
   </div>;

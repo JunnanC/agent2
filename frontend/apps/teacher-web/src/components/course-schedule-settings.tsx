@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { timetableApi, type CourseScheduleWeeks, type CourseTimetableData, type EditableCourseSchedule } from "@edu/api-client";
+import { timetableApi, type CourseScheduleCreate, type CourseScheduleWeeks, type CourseTimetableData, type EditableCourseSchedule } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Button, RequestStateView, useToast } from "@edu/ui";
 import { ApiError } from "@edu/auth-client";
@@ -71,11 +71,31 @@ function ScheduleWeeksRow({ courseId, schedule, canEdit, termWeeks, reload }: {
 }
 
 export function CourseScheduleSettings({ courseId }: { courseId: string }) {
+  const client = useQueryClient();
+  const toast = useToast();
   const timetable = useQuery({ queryKey: keys.teachingCourseTimetable(courseId), queryFn: () => timetableApi.teachingCourse(courseId) });
+  const [newSchedule, setNewSchedule] = useState<CourseScheduleCreate>({
+    weekday: 1, start_period: 1, end_period: 2, week_start: 1, week_end: 16, week_parity: "ALL", classroom: "",
+  });
   const calendar = timetable.data?.term.calendar;
   const monday = calendar ? new Date(`${calendar.starts_on}T00:00:00Z`) : undefined;
   if (monday) monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
   const termWeeks = calendar && monday ? Math.floor((Date.parse(`${calendar.ends_on}T00:00:00Z`) - +monday) / 604_800_000) + 1 : undefined;
+  const addSchedule = useMutation({
+    mutationFn: () => timetableApi.addCourseSchedules(courseId, [newSchedule]),
+    onSuccess: (created) => {
+      client.setQueryData<CourseTimetableData>(keys.teachingCourseTimetable(courseId), (old) => old && {
+        ...old, schedules: [...old.schedules, ...created].sort((a, b) => a.weekday - b.weekday || a.start_period - b.start_period),
+      });
+      void client.invalidateQueries({ queryKey: keys.teachingTimetable() });
+      toast.notify("上课时间段已添加，课表已同步更新");
+      setNewSchedule({ ...newSchedule, weekday: 1, start_period: 1, end_period: 2, classroom: "" });
+    },
+  });
+  const validNewSchedule = newSchedule.start_period >= 1 && newSchedule.end_period >= newSchedule.start_period && newSchedule.end_period <= 24 &&
+    newSchedule.week_start >= 1 && newSchedule.week_end >= newSchedule.week_start && newSchedule.week_end <= 60 &&
+    (newSchedule.week_start !== newSchedule.week_end || newSchedule.week_parity === "ALL" ||
+      ((newSchedule.week_start % 2 === 1) === (newSchedule.week_parity === "ODD")));
   return <div className="course-schedule-settings">
     <p>分别设置每个上课时段的周次，保存后同步更新教师和学生课表。</p>
     {calendar ? <p className="small">学期：{calendar.starts_on} 至 {calendar.ends_on}，开始日期所在周为第 1 周。单双周按教学周计算。</p>
@@ -86,5 +106,23 @@ export function CourseScheduleSettings({ courseId }: { courseId: string }) {
       {timetable.data?.schedules.map((schedule) => <ScheduleWeeksRow key={`${schedule.public_id}-${schedule.row_version}`} courseId={courseId}
         schedule={schedule} canEdit={timetable.data.can_edit} termWeeks={termWeeks} reload={() => void timetable.refetch()} />)}
     </RequestStateView>
+    {timetable.data?.can_edit && <form className="course-schedule-add" onSubmit={(event) => { event.preventDefault(); if (validNewSchedule) addSchedule.mutate(); }}>
+      <h3>添加上课时间段</h3>
+      <div className="lab-fields">
+        <label>星期<select className="field" value={newSchedule.weekday} onChange={(event) => setNewSchedule({ ...newSchedule, weekday: Number(event.target.value) })}>
+          {["一", "二", "三", "四", "五", "六", "日"].map((day, index) => <option value={index + 1} key={day}>星期{day}</option>)}
+        </select></label>
+        {([["start_period", "开始节次"], ["end_period", "结束节次"], ["week_start", "开始周"], ["week_end", "结束周"]] as const).map(([key, label]) => <label key={key}>{label}
+          <input className="field" type="number" min={1} max={key.includes("period") ? 24 : 60} value={newSchedule[key]} onChange={(event) => setNewSchedule({ ...newSchedule, [key]: Number(event.target.value) })} />
+        </label>)}
+        <label>授课周<select className="field" value={newSchedule.week_parity} onChange={(event) => setNewSchedule({ ...newSchedule, week_parity: event.target.value as CourseScheduleCreate["week_parity"] })}>
+          <option value="ALL">每周</option><option value="ODD">单周</option><option value="EVEN">双周</option>
+        </select></label>
+        <label>教室<input className="field" value={newSchedule.classroom} onChange={(event) => setNewSchedule({ ...newSchedule, classroom: event.target.value })} /></label>
+      </div>
+      {!validNewSchedule && <p role="alert">请检查节次和周次范围，以及单双周设置。</p>}
+      {addSchedule.isError && <p role="alert">{scheduleError(addSchedule.error)}</p>}
+      <Button type="submit" disabled={!validNewSchedule || addSchedule.isPending}>{addSchedule.isPending ? "添加中…" : "添加上课时间段"}</Button>
+    </form>}
   </div>;
 }

@@ -21,6 +21,55 @@ PROXY_HEADERS = {
 class CourseApiTests(TestCase):
     password = "ValidPassword!234"
 
+    def test_add_schedules_replays_syncs_students_and_rolls_back_duplicate_batch(self) -> None:
+        from .helpers import create_draft_course, create_teacher
+
+        course = create_draft_course(self.teacher)
+        Enrollment.objects.create(
+            course=course, student=self.student, cycle_no=1, status="ACTIVE",
+            applied_at=timezone.now(),
+        )
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        headers = {"HTTP_X_CSRFTOKEN": csrf, "HTTP_X_PORTAL": "TEACHING", **PROXY_HEADERS}
+        path = f"/api/v2/teaching/courses/{course.public_id}/timetable"
+        slots = [
+            {"weekday": day, "start_period": 1, "end_period": 2,
+             "week_start": 1, "week_end": 16, "classroom": "A101"}
+            for day in (1, 3)
+        ]
+        assert client.post(
+            path, {"schedules": slots}, content_type="application/json", **headers,
+        ).status_code == 428
+        for _ in range(2):
+            response = client.post(
+                path, {"schedules": slots}, content_type="application/json",
+                HTTP_IDEMPOTENCY_KEY="add-two-slots", **headers,
+            )
+            assert response.status_code == 201, response.content
+        assert response["X-Idempotent-Replayed"] == "true"
+        assert CourseSchedule.objects.filter(course=course).count() == 2
+        student = Client(enforce_csrf_checks=True)
+        self._login(student, portal="USER", identifier=self.student.email)
+        response = student.get(
+            "/api/v2/me/timetable", {"term_id": course.term.public_id},
+            HTTP_X_PORTAL="USER", **PROXY_HEADERS,
+        )
+        assert response.status_code == 200, response.content
+        assert {row["weekday"] for row in response.json()["data"]["schedules"]} == {1, 3}
+        response = client.post(
+            path, {"schedules": [{**slots[0], "weekday": 5}, slots[0]]},
+            content_type="application/json", HTTP_IDEMPOTENCY_KEY="duplicate-slot", **headers,
+        )
+        assert response.status_code == 409, response.content
+        assert CourseSchedule.objects.filter(course=course).count() == 2
+        other = create_draft_course(create_teacher(suffix="add-slots-other"), code="ADD-OTHER")
+        response = client.post(
+            f"/api/v2/teaching/courses/{other.public_id}/timetable", {"schedules": slots},
+            content_type="application/json", HTTP_IDEMPOTENCY_KEY="other-slots", **headers,
+        )
+        assert response.status_code == 403, response.content
+
     def test_schedule_weeks_update_syncs_timetables_and_checks_versions(self) -> None:
         from .helpers import create_draft_course
 

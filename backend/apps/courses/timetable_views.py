@@ -14,6 +14,7 @@ from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformPortal, IsTeachingPortal, IsUserPortal
 from apps.core.concurrency import compare_and_swap, parse_if_match
 from apps.core.errors import ResourceNotFound
+from apps.core.idempotency import StoredResponse
 from apps.core.pagination import PageSpec
 from apps.courses.models import (
     AcademicTerm,
@@ -38,6 +39,7 @@ from .tasks import run_timetable_import
 from .timetable_serializers import (
     AdministrativeClassMemberWriteSerializer,
     AdministrativeClassWriteSerializer,
+    CourseScheduleCollectionSerializer,
     CourseScheduleWeeksSerializer,
     GenericTimetableResponseSerializer,
     TeachingCourseTimetableResponseSerializer,
@@ -47,6 +49,7 @@ from .timetable_serializers import (
     TimetableUploadSerializer,
 )
 from .timetable_services import (
+    add_course_schedules,
     assign_administrative_class_member,
     create_administrative_class,
     create_timetable_import_job,
@@ -375,6 +378,29 @@ class TeachingCourseTimetableView(APIView):
                 "term": _term_data(course.term),
                 "schedules": [_schedule_data(item) for item in schedules],
             },
+        )
+
+    @extend_schema(
+        request=CourseScheduleCollectionSerializer,
+        responses={201: GenericTimetableResponseSerializer},
+    )
+    def post(self, request: HttpRequest, course_id: str) -> Response:
+        from .views import _body, _context, _idempotent_response
+
+        serializer = CourseScheduleCollectionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        def operation() -> StoredResponse:
+            schedules = add_course_schedules(
+                course_id=course_id, actor=request.user,
+                schedules=serializer.validated_data["schedules"], context=_context(request),
+            )
+            return StoredResponse(
+                201, _body(request, [_schedule_data(item) for item in schedules]), {},
+            )
+
+        return _idempotent_response(
+            request, payload=serializer.validated_data, operation=operation,
         )
 
 

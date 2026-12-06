@@ -15,8 +15,29 @@ vi.mock("@edu/api-client", () => ({ teachingApi: {
   createPublication: vi.fn(),
   precheckRuns: vi.fn(async () => ({ rows: [{ status: "PASSED", stage_results: [] }] })),
   precheck: vi.fn(),
+  enrollments: vi.fn(), publishPublication: vi.fn(),
 } }));
 afterEach(cleanup);
+it("opens student search before publishing and sends only the selected enrollment", async () => {
+  vi.mocked(teachingApi.publications).mockResolvedValueOnce({ rows: [{ public_id: "p1", status: "DRAFT", title: "部分学生实验", row_version: "3", allowed_actions: ["publish"] }] } as never);
+  vi.mocked(teachingApi.enrollments).mockResolvedValue({ rows: [
+    { public_id: "en-1", student_name: "张三", student_number: "001201", status: "ACTIVE" },
+    { public_id: "en-2", student_name: "李四", student_number: "001202", status: "ACTIVE" },
+  ], total: 2 } as never);
+  vi.mocked(teachingApi.publishPublication).mockResolvedValue({ status: "PUBLISHED" } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/courses/c1/publishing"]}><Routes>
+    <Route path="/courses/:courseId/publishing" element={<Publishing />} />
+  </Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "发布" }));
+  await screen.findByRole("checkbox", { name: "选择张三" });
+  expect(teachingApi.publishPublication).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("textbox", { name: "搜索学生" }), { target: { value: "001202" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "选择李四" }));
+  fireEvent.click(screen.getByRole("button", { name: "发布给 1 名学生" }));
+  await waitFor(() => expect(teachingApi.publishPublication).toHaveBeenCalledWith("c1", "p1", "3", ["en-2"]));
+  client.clear();
+});
 it("预检没有阶段记录时仍显示失败状态和原因", async () => {
   vi.mocked(teachingApi.precheckRuns).mockResolvedValueOnce({ rows: [{
     public_id: "failed-run", template_version_id: "v1",
