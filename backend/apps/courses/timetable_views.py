@@ -581,9 +581,5 @@ class PlatformTermClassesView(APIView):
                 )
         query = (params.get("q") or "").strip()
         if query:
-            courses = courses.filter(
-                Q(title__icontains=query)
-                | Q(timetable_code__icontains=query)
-                | Q(code__icontains=query)
-            )
+            courses = courses.filter(Q(title__icontains=query))
         return _response(request, _term_timetable(courses.distinct(), term, page))

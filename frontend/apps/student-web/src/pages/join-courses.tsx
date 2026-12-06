@@ -81,12 +81,12 @@ export function JoinCourses() {
     const query = search.trim().toLowerCase();
     const rows = tab === "discover" ? (catalog.data?.rows ?? []).filter((course) => !joinedCourseIds.has(course.public_id))
       : (enrollments.data?.rows ?? []).filter((row) => row.status === "PENDING").map((row) => ({
-          public_id: row.course_id, title: row.course_title ?? row.course_id, code: row.course_code ?? "",
+          public_id: row.course_id, title: row.course_title ?? row.course_id,
           summary: row.decision_note, owner_name: undefined, active_enrollment_count: 0, capacity: null,
           enrollment_end: null,
         }));
     return rows
-      .filter((course) => !query || `${course.title} ${course.code} ${course.summary ?? ""}`.toLowerCase().includes(query));
+      .filter((course) => !query || `${course.title} ${course.summary ?? ""}`.toLowerCase().includes(query));
   }, [catalog.data, enrollments.data, tab, search, joinedCourseIds]);
 
   const statusWording = (courseId: string) => {
@@ -145,7 +145,6 @@ export function JoinCourses() {
                   <article className="join-course-card" key={course.public_id}>
                     <div className="join-course-card-top">
                       <div>
-                        <div className="join-course-code">{course.code}</div>
                         <h2 style={{ fontSize: 16 }}>{course.title}</h2>
                       </div>
                       <span className="join-course-subject-icon" aria-hidden="true">书</span>

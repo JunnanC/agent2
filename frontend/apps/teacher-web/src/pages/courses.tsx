@@ -63,7 +63,7 @@ export function Courses() {
   const query = search.trim().toLowerCase();
   for (const row of rows) {
     const { course, year, label } = row;
-    if (year !== activeYear || !`${course.title} ${course.code}`.toLowerCase().includes(query)) continue;
+    if (year !== activeYear || !course.title.toLowerCase().includes(query)) continue;
     const key = course.term_id ?? label;
     const group = semesters.get(key);
     if (group) group.push(row);
@@ -129,7 +129,7 @@ export function Courses() {
           {semesterRows.map((semester) => <section className="course-year-semester" key={semester[0]?.course.term_id ?? semester[0]?.label}>
             <h2>{semester[0]?.label} <span className="subtle">{semester.length} 个教学班</span></h2>
             <div className="teacher-courses">{semester.map(({ course }) => <article className="teacher-course" key={course.public_id}>
-              <small>{course.code} · {COURSE_STATUS_LABEL[course.status] ?? course.status}</small>
+              <small>{COURSE_STATUS_LABEL[course.status] ?? course.status}</small>
               <h3>{course.title}</h3>
               <p>{course.active_enrollment_count} 名学生</p>
               <CourseInvitation courseId={course.public_id} />
@@ -151,7 +151,6 @@ export function Courses() {
         )}>
         <label className="form-label" htmlFor="c-title">课程名称 <span>必填</span></label>
         <input id="c-title" className="field" value={title} onChange={(event) => setTitle(event.target.value)} />
-        <p className="subtle">课程代码在创建后自动生成。</p>
         <label className="form-label" htmlFor="c-summary">课程简介 <span>选填</span></label>
         <textarea id="c-summary" className="field" rows={3} value={summary} onChange={(event) => setSummary(event.target.value)} />
         <AcademicCalendarFields value={calendar} onChange={setCalendar} weekEnd={slot.week_end} disabled={create.isPending} />

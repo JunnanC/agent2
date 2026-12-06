@@ -29,7 +29,7 @@ export function Home() {
   const tasks = useMemo(() => tasksQuery.data?.rows ?? [], [tasksQuery.data]);
   const courseNames = useMemo(() => new Map((enrollmentsQuery.data?.rows ?? []).map((enrollment) => [
     enrollment.course_id,
-    enrollment.course_title || enrollment.course_code || enrollment.course_id,
+    enrollment.course_title || "课程",
   ])), [enrollmentsQuery.data]);
   const calendarItems = useMemo<(CalendarItem & { taskId: string })[]>(() => {
     const rows: (CalendarItem & { taskId: string })[] = [];
@@ -56,7 +56,7 @@ export function Home() {
           taskId: task.public_id,
           date,
           title: task.title,
-          context: courseNames.get(task.course_id) || course.course_title || course.course_code,
+          context: courseNames.get(task.course_id) || course.course_title || "课程",
           subtitle: `完成度 ${task.progress}% · 截止 ${formatDate(deadline)}`,
           statusLabel: studentTaskStatus(task),
           statusTone: taskStatusTone(task.status),

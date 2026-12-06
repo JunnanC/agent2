@@ -218,9 +218,7 @@ def paged_courses(
 ) -> tuple[QuerySet[Course], int]:
     courses = visible_courses(actor=actor, portal=portal).order_by("code", "id")
     if query:
-        courses = courses.filter(
-            Q(code__icontains=query) | Q(title__icontains=query) | Q(summary__icontains=query)
-        )
+        courses = courses.filter(Q(title__icontains=query) | Q(summary__icontains=query))
     if status:
         courses = courses.filter(status=status)
     if enrollment_open is not None:
