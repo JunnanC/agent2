@@ -156,7 +156,7 @@ export function CourseDetail({ discussionPage = false }: { discussionPage?: bool
             <dl className="course-overview-facts">
               <div><dt>任课教师</dt><dd>{detail.data.owner_name || "—"}</dd></div>
               {detail.data.term_name && <div><dt>学期</dt><dd>{detail.data.term_name === "Legacy Current Term" ? "当前学期" : detail.data.term_name}</dd></div>}
-              {detail.data.teaching_end && <div><dt>课程截止</dt><dd>{formatDate(detail.data.teaching_end)}</dd></div>}
+              {detail.data.teaching_end && <div><dt>课程截止</dt><dd>{formatDate(detail.data.teaching_end, true)}</dd></div>}
             </dl>
           </Panel>
 

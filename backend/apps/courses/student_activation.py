@@ -85,6 +85,13 @@ def renew_activation(
 def activate_student(
     *, student_number: str, code: str, password: str, context: ActorContext
 ) -> None:
+    from apps.accounts.student_activation import PREFIX, activate_platform_student
+
+    if code.startswith(PREFIX):
+        activate_platform_student(
+            student_number=student_number, code=code, password=password, context=context
+        )
+        return
     try:
         nonce = UUID(hex=_signer().unsign(code))
     except (BadSignature, ValueError) as exc:

@@ -1,18 +1,30 @@
+import base64
+import json
+import os
+from datetime import timedelta
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 
+from django.contrib.auth.hashers import is_password_usable
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
-from openpyxl import Workbook
+from django.utils import timezone
+from openpyxl import Workbook, load_workbook
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIRequestFactory, force_authenticate
 
-from apps.accounts.models import User
+from apps.accounts.errors import InvalidVerificationToken
+from apps.accounts.models import StudentAccountActivation, User
 from apps.accounts.selectors import user_by_login
 from apps.accounts.services import ActorContext, authenticate_credentials
-from apps.accounts.student_import_views import PlatformStudentImportView
-from apps.accounts.student_imports import import_students, student_file_csv
+from apps.accounts.student_import_views import (
+    PlatformStudentImportPreviewView,
+    PlatformStudentImportView,
+)
+from apps.accounts.student_imports import import_students, student_file_csv, student_file_preview
 from apps.core.models import AuditLog, IdempotencyRecord
+from apps.courses.student_activation import activate_student
 
 from .helpers import create_user, grant_admin
 
@@ -180,7 +192,8 @@ class StudentImportTests(TestCase):
     def test_csv_result_uses_file_line_number_after_blank_lines(self, relay):
         result = import_students(
             csv_payload="学生学号,学生姓名\n\n001234,张三\n\n001234,重复\n",
-            context=self.context, initial_password=PASSWORD,
+            context=self.context,
+            initial_password=PASSWORD,
         )
         assert [row["row_number"] for row in result] == [3, 5]
 
@@ -210,3 +223,174 @@ class StudentImportTests(TestCase):
         with self.assertRaises(ValidationError):
             student_file_csv(SimpleUploadedFile("students.xlsx", content.getvalue()))
         assert User.objects.count() == 1
+
+
+class MappedStudentImportTests(TestCase):
+    def setUp(self):
+        self.admin = create_user()
+        grant_admin(self.admin)
+        self.context = ActorContext(self.admin.public_id, "PLATFORM", "a" * 32)
+
+    def workbook(self):
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(["学生信息登记表"])
+        sheet.append([])
+        sheet.append(["编号", "校内编号", "同学", "教学班", "忽略此列"])
+        sheet.append([1, "001234", "张三", "软件 1 班", "=1+1"])
+        sheet.append([2, "001234", "重复", "软件 1 班"])
+        sheet.append([])
+        sheet.append([3, "001235", "", "软件 2 班"])
+        sheet.append([4, 1236, "李四", "软件 2 班"])
+        sheet["B8"].number_format = "000000"
+        workbook.create_sheet("空表")
+        content = BytesIO()
+        workbook.save(content)
+        return content.getvalue()
+
+    def request(self, content, *, preview=False, portal="PLATFORM", key="mapped-once", **options):
+        data = {"file": SimpleUploadedFile("students.xlsx", content), **options}
+        if isinstance(data.get("column_mapping"), dict):
+            data["column_mapping"] = json.dumps(data["column_mapping"])
+        req = APIRequestFactory().post(
+            "/api/v2/platform/student-imports" + ("/preview" if preview else ""),
+            data,
+            format="multipart",
+        )
+        req.portal, req.trace_id, req.idempotency_key = portal, "a" * 32, key
+        force_authenticate(req, user=self.admin)
+        view = PlatformStudentImportPreviewView if preview else PlatformStudentImportView
+        return view.as_view()(req)
+
+    def test_preview_accepts_arbitrary_headers_and_empty_sheet_without_creating(self):
+        response = self.request(self.workbook(), preview=True, header_row=3)
+        assert response.status_code == 200, response.data
+        data = response.data["data"]
+        assert data["header_row"] == 3
+        assert data["columns"][1]["label"] == "校内编号"
+        assert data["row_count"] == 4
+        assert data["preview_rows"][-1]["values"][1] == "001236"
+        assert (
+            self.request(self.workbook(), preview=True, sheet_index=1).data["data"]["columns"] == []
+        )
+        assert self.request(self.workbook(), preview=True, portal="TEACHING").status_code == 403
+        assert User.objects.count() == 1
+
+    @patch("apps.accounts.services.enqueue_relay_after_commit")
+    def test_mapping_activation_export_and_idempotent_replay(self, relay):
+        content = self.workbook()
+        options = {
+            "header_row": 3,
+            "activation_required": "true",
+            "column_mapping": {"student_number": 1, "display_name": 2, "class_name": 3},
+        }
+        first = self.request(content, **options)
+        assert first.status_code == 200, first.data
+        assert self.request(content, **options).data == first.data
+        changed = {**options, "column_mapping": {"student_number": 0, "display_name": 2}}
+        assert self.request(content, **changed).status_code == 422
+        rows = first.data["data"]["rows"]
+        assert [row["row_number"] for row in rows] == [4, 5, 7, 8]
+        assert [row["status"] for row in rows] == ["CREATED", "FAILED", "FAILED", "CREATED"]
+        assert "activation_code" not in rows[1]
+        user = User.objects.get(student_number="001234")
+        assert not is_password_usable(user.password)
+        assert user.student_activation.class_name == "软件 1 班"
+        excel = first.data["data"]["activation_excel"]
+        workbook = load_workbook(BytesIO(base64.b64decode(excel["content_base64"])))
+        sheet = workbook.active
+        assert sheet.max_row == 3
+        assert sheet["A2"].value == "001234"
+        assert sheet["A3"].value == "001236"
+        assert sheet["C2"].value == "软件 1 班"
+        assert sheet["D2"].value == rows[0]["activation_code"]
+        assert sheet["A2"].data_type == "s"
+        assert sheet["E2"].is_date
+        assert User.objects.count() == 3
+        code = rows[0]["activation_code"]
+        for invalid_number, invalid_code in (("001236", code), ("001234", code + "x")):
+            with self.assertRaises(InvalidVerificationToken):
+                activate_student(
+                    student_number=invalid_number,
+                    code=invalid_code,
+                    password=PASSWORD,
+                    context=self.context,
+                )
+        activate_student(
+            student_number="001234", code=code, password=PASSWORD, context=self.context
+        )
+        assert authenticate_credentials("001234", PASSWORD) == user
+        with self.assertRaises(InvalidVerificationToken):
+            activate_student(
+                student_number="001234", code=code, password=PASSWORD, context=self.context
+            )
+        StudentAccountActivation.objects.filter(user__student_number="001236").update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        with self.assertRaises(InvalidVerificationToken):
+            activate_student(
+                student_number="001236",
+                code=rows[-1]["activation_code"],
+                password=PASSWORD,
+                context=self.context,
+            )
+
+    def test_invalid_mappings_and_formulas_are_rejected_before_creation(self):
+        for mapping in (
+            {},
+            {"student_number": 1},
+            {"student_number": 1, "display_name": 1},
+            {"student_number": 99, "display_name": 2},
+            {"student_number": True, "display_name": 2},
+            {"student_number": 1, "display_name": 4},
+            {"student_number": 1, "display_name": 2, "password": 3},
+            [],
+        ):
+            response = self.request(
+                self.workbook(), header_row=3, activation_required="true", column_mapping=mapping
+            )
+            assert response.status_code == 400, response.data
+        assert User.objects.count() == 1
+
+    @patch("apps.accounts.services.enqueue_relay_after_commit")
+    def test_csv_mapping_duplicate_labels_extra_columns_and_formula_like_text(self, relay):
+        upload = SimpleUploadedFile(
+            "学生.csv", "标题\n编号,编号,分组,忽略\n001234,=姓名,软件班,任意".encode()
+        )
+        payload = student_file_csv(
+            upload,
+            header_row=2,
+            column_mapping={"student_number": 0, "display_name": 1, "class_name": 2},
+        )
+        result = import_students(
+            csv_payload=payload, context=self.context, activation_required=True
+        )
+        assert result[0]["display_name"] == "=姓名"
+        from apps.accounts.student_imports import activation_excel
+
+        exported = activation_excel(result)
+        workbook = load_workbook(BytesIO(base64.b64decode(exported["content_base64"])))
+        assert workbook.active["B2"].data_type == "s"
+
+    @patch("apps.accounts.services.enqueue_relay_after_commit")
+    def test_provided_workbook(self, relay):
+        source = os.environ.get("STUDENT_IMPORT_REGRESSION_FILE")
+        if not source:
+            self.skipTest("Set STUDENT_IMPORT_REGRESSION_FILE to check a local workbook")
+        path = Path(source)
+        preview = student_file_preview(SimpleUploadedFile(path.name, path.read_bytes()))
+        assert preview["header_row"] == 3
+        assert preview["suggested_mapping"] == {
+            "student_number": 1,
+            "display_name": 2,
+            "class_name": 3,
+        }
+        response = self.request(
+            path.read_bytes(),
+            header_row=3,
+            activation_required="true",
+            column_mapping=preview["suggested_mapping"],
+        )
+        assert response.status_code == 200, response.data
+        assert all(row["status"] == "CREATED" for row in response.data["data"]["rows"])
+        assert len(response.data["data"]["rows"]) == preview["row_count"]

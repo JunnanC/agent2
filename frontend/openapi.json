@@ -6303,8 +6303,7 @@
                                 "$ref": "#/components/schemas/StudentImportInput"
                             }
                         }
-                    },
-                    "required": true
+                    }
                 },
                 "security": [
                     {
@@ -18447,6 +18446,54 @@
                     }
                 }
             }
+        },
+        "/api/v2/platform/student-imports/preview": {
+            "post": {
+                "operationId": "api_v2_platform_student_imports_preview_create",
+                "tags": [
+                    "platform-accounts"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StudentImportPreviewInput"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StudentImportPreviewInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StudentImportPreviewInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StudentImportPreviewResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                },
+                "x-portals": [
+                    "PLATFORM"
+                ]
+            }
         }
     },
     "components": {
@@ -25293,9 +25340,18 @@
                         "items": {
                             "$ref": "#/components/schemas/StudentImportRow"
                         }
+                    },
+                    "activation_excel": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/StudentActivationExcel"
+                            }
+                        ],
+                        "nullable": true
                     }
                 },
                 "required": [
+                    "activation_excel",
                     "rows"
                 ]
             },
@@ -25316,6 +25372,20 @@
                         "type": "string",
                         "writeOnly": true,
                         "maxLength": 256
+                    },
+                    "sheet_index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "default": 0
+                    },
+                    "header_row": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "column_mapping": {},
+                    "activation_required": {
+                        "type": "boolean",
+                        "default": false
                     }
                 }
             },
@@ -25346,6 +25416,16 @@
                     },
                     "display_name": {
                         "type": "string"
+                    },
+                    "class_name": {
+                        "type": "string"
+                    },
+                    "activation_code": {
+                        "type": "string"
+                    },
+                    "activation_expires_at": {
+                        "type": "string",
+                        "format": "date-time"
                     },
                     "status": {
                         "$ref": "#/components/schemas/StudentImportRowStatusEnum"
@@ -27423,6 +27503,158 @@
                 },
                 "required": [
                     "data"
+                ]
+            },
+            "StudentActivationExcel": {
+                "type": "object",
+                "properties": {
+                    "filename": {
+                        "type": "string"
+                    },
+                    "content_base64": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "content_base64",
+                    "filename"
+                ]
+            },
+            "StudentImportPreviewColumn": {
+                "type": "object",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "index",
+                    "label"
+                ]
+            },
+            "StudentImportPreviewData": {
+                "type": "object",
+                "properties": {
+                    "sheets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StudentImportSheet"
+                        }
+                    },
+                    "sheet_index": {
+                        "type": "integer"
+                    },
+                    "header_row": {
+                        "type": "integer"
+                    },
+                    "total_rows": {
+                        "type": "integer"
+                    },
+                    "row_count": {
+                        "type": "integer"
+                    },
+                    "columns": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StudentImportPreviewColumn"
+                        }
+                    },
+                    "preview_rows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StudentImportPreviewRow"
+                        }
+                    },
+                    "suggested_mapping": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "required": [
+                    "columns",
+                    "header_row",
+                    "preview_rows",
+                    "row_count",
+                    "sheet_index",
+                    "sheets",
+                    "suggested_mapping",
+                    "total_rows"
+                ]
+            },
+            "StudentImportPreviewInput": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "writeOnly": true
+                    },
+                    "sheet_index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "default": 0
+                    },
+                    "header_row": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                },
+                "required": [
+                    "file"
+                ]
+            },
+            "StudentImportPreviewResponse": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/StudentImportPreviewData"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "data",
+                    "meta"
+                ]
+            },
+            "StudentImportPreviewRow": {
+                "type": "object",
+                "properties": {
+                    "row_number": {
+                        "type": "integer"
+                    },
+                    "values": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "row_number",
+                    "values"
+                ]
+            },
+            "StudentImportSheet": {
+                "type": "object",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "index",
+                    "name"
                 ]
             }
         },
