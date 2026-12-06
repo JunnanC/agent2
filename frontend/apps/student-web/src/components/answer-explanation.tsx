@@ -24,14 +24,23 @@ export function AnswerExplanation({ taskId, questionId, heading, unavailable, ch
     {heading ? <div className="experiment-dialog-row">{heading}{action}</div> : action}
     {children}
     {unavailable && <p className="subtle">{unavailable}</p>}
-    {explanation.isPending && <p role="status">正在根据本次作答生成解析…</p>}
+    {explanation.isPending && <p role="status">正在生成题目解析…</p>}
     {explanation.isError && <p role="alert">{status === 429 ? "请求过于频繁，请稍后再试。" : "AI 解析暂时无法生成，请重试。"}</p>}
     {explanation.data && <div id={resultId} hidden={collapsed} role="status"
       className={heading ? "assessment-ai-explanation assessment-guidance-text" : "assessment-guidance-text"}>
       <h3>AI 解析</h3>
       <p>{explanation.data.reason}</p>
+      {explanation.data.solution_files.length > 0 && <div className="assessment-ai-solution">
+        <h4>{explanation.data.solution_verified ? "标准参考代码" : "AI 生成参考代码"} · {explanation.data.solution_language}</h4>
+        {explanation.data.solution_files.map((file) => <section key={file.path}>
+          <strong>{file.path}</strong>
+          <pre><code>{file.content}</code></pre>
+        </section>)}
+      </div>}
       <p><strong>下一步</strong> {explanation.data.next_step}</p>
-      <small className="subtle">AI 生成，仅供参考</small>
+      <small className="subtle">{explanation.data.solution_verified
+        ? "参考代码已通过题目预检，解析文字由 AI 生成。"
+        : "AI 生成，仅供参考。"}</small>
     </div>}
   </section>;
 }

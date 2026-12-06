@@ -336,6 +336,10 @@
 .assessment-ai-explanation { margin-top: 12px; padding: 12px; border-inline-start: 2px solid var(--teal); background: var(--surface-soft); }
 .assessment-ai-explanation h3 { margin: 0; font-size: 1rem; }
 .assessment-ai-explanation p { margin: 8px 0; }
+.assessment-ai-solution { margin-block: 12px; }
+.assessment-ai-solution h4 { margin: 0 0 8px; font-size: 0.95rem; }
+.assessment-ai-solution section + section { margin-top: 10px; }
+.assessment-ai-solution pre { max-height: 520px; overflow: auto; padding: 12px; background: #251f1c; color: #f7f3ed; border-radius: 8px; }
 .assessment-guidance .assessment-question-list { display: grid; }
 .assessment-guidance .assessment-question-list .btn {
   justify-content: start;

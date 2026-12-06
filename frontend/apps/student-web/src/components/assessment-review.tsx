@@ -50,7 +50,7 @@ export function AssessmentReview({ taskId, data }: { taskId: string; data: Asses
     <header className="panel">
       <h2>实验答卷</h2>
       <p className="subtle">已截止 · 只读{grade.data && ` · 总分 ${grade.data.score} / ${grade.data.max_score}`}</p>
-      {data.direct_assessment && !data.grades_published_at && <p>成绩待教师发布，发布后可查看逐题解析。</p>}
+      {data.direct_assessment && !data.grades_published_at && <p>成绩待教师发布，可使用 AI 解析学习题目。</p>}
       {(data.parts?.length ? data.parts : data.sections).map((part) => <p key={part.kind}>
         {partLabels[part.kind]}：{part.score != null ? `${part.score} / ${part.max_score ?? "—"} 分`
           : part.status === "NOT_SUBMITTED" ? "未提交" : "成绩待公布"}
@@ -67,18 +67,12 @@ export function AssessmentReview({ taskId, data }: { taskId: string; data: Asses
         <p className="subtle">{programming ? "编程题" : question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题"}</p>
         <ReviewQuestionContent question={question} selectedOptions={answer?.selected_option_ids} />
         {programming ? <>
-          {question.ai_explanation_available && <ReviewCode taskId={taskId} questionId={question.id} />}
+          {question.review_code_available && <ReviewCode taskId={taskId} questionId={question.id} />}
         </> : <>
           {history.isSuccess && !answer?.selected_option_ids.length && <p className="subtle">{answer ? "本题未作答" : "暂无正式提交"}</p>}
           {score?.score != null && <p>本题得分 {score.score} / {score.max_score}</p>}
         </>}
-        {question.explanation && <details><summary>教师题解</summary><p className="assessment-guidance-text">{question.explanation}</p></details>}
-        {question.ai_explanation_available ? <AnswerExplanation taskId={taskId} questionId={question.id} />
-          : <div className="assessment-ai-explanation">
-            <button type="button" className="btn sm" disabled>AI 解析</button>
-            <p className="subtle">{data.direct_assessment && !data.grades_published_at
-              ? "成绩发布后可用。" : "本题暂无可公开的评分记录。"}</p>
-          </div>}
+        <AnswerExplanation taskId={taskId} questionId={question.id} />
       </article>;
     })}
     {data.workspace_flow && data.report_required

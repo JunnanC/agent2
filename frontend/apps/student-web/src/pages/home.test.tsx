@@ -161,6 +161,8 @@ it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实�
   ] } as Assessment);
   vi.mocked(assessmentApi.explainAnswer).mockImplementation(async (_taskId, questionId) => ({
     reason: questionId === "code" ? "边界条件分析" : "选项分析", next_step: "再检查一个样例。",
+    solution_language: questionId === "code" ? "python" : "", solution_verified: false,
+    solution_files: questionId === "code" ? [{ path: "main.py", content: "print(max(map(int, input().split())))" }] : [],
   }));
 
   show([closed, active]);
@@ -184,10 +186,13 @@ it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实�
   expect(await within(rows[0]!).findByText("选项分析")).toBeInTheDocument();
   fireEvent.click(within(rows[1]!).getByRole("button", { name: "AI 解析" }));
   expect(await within(rows[1]!).findByText("边界条件分析")).toBeInTheDocument();
+  expect(within(rows[1]!).getByText("print(max(map(int, input().split())))")).toBeVisible();
   expect(assessmentApi.explainAnswer).toHaveBeenNthCalledWith(1, "closed", "choice");
   expect(assessmentApi.explainAnswer).toHaveBeenNthCalledWith(2, "closed", "code");
-  expect(within(rows[2]!).getByRole("button", { name: "AI 解析" })).toBeDisabled();
-  expect(within(rows[2]!).getByText("成绩发布后可用。")).toBeInTheDocument();
+  fireEvent.click(within(rows[2]!).getByRole("button", { name: "AI 解析" }));
+  expect(await within(rows[2]!).findByText("选项分析")).toBeVisible();
+  expect(assessmentApi.explainAnswer).toHaveBeenNthCalledWith(3, "closed", "waiting");
+  expect(screen.queryByText("成绩发布后可用。")).not.toBeInTheDocument();
   expect(screen.queryByText("任务详情页面")).not.toBeInTheDocument();
 
   fireEvent.click(dialog.getByRole("button", { name: "返回实验列表" }));

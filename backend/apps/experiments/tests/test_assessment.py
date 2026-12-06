@@ -100,17 +100,18 @@ class AssessmentTests(TestCase):
         self.question.refresh_from_db()
         assert self.question.marking_spec == self.marking
 
-    def test_ai_explains_legacy_choices_when_existing_answer_visibility_opens(self) -> None:
+    def test_ai_explains_legacy_choices_before_answer_visibility_opens(self) -> None:
         saved = self.save(["a"], self.draft()["row_version"])
         self.submit(saved["row_version"])
         kwargs = {"actor": self.student, "task_id": self.task.public_id}
         with patch("apps.experiments.assessment_explanations.structured_lab_response") as model:
-            with self.assertRaises(StateConflict):
-                assessment_explanation(**kwargs, question_id=self.question.public_id)
-            model.assert_not_called()
             model.return_value = AnswerExplanation(
                 reason="B is correct.", next_step="Review stacks.",
             )
+            assert assessment_data(**kwargs)["questions"][0]["ai_explanation_available"]
+            assert assessment_explanation(
+                **kwargs, question_id=self.question.public_id,
+            )["reason"] == "B is correct."
             with patch("apps.experiments.assessment.timezone.now", return_value=(
                 self.publication.window_end + timedelta(seconds=1)
             )):
@@ -133,17 +134,17 @@ class AssessmentTests(TestCase):
         )
         kwargs = {"actor": self.student, "task_id": self.task.public_id}
         with patch("apps.experiments.assessment_explanations.structured_lab_response") as model:
+            model.return_value = AnswerExplanation(
+                reason="B is correct.", next_step="Review stacks.",
+            )
             for now in (release_at - timedelta(seconds=1), release_at + timedelta(seconds=1)):
                 with patch("apps.experiments.assessment.timezone.now", return_value=now):
                     question = assessment_data(**kwargs)["questions"][0]
                     assert "correct_option_ids" not in question
-                    assert "ai_explanation_available" not in question
-                    with self.assertRaises(StateConflict):
-                        assessment_explanation(**kwargs, question_id=self.question.public_id)
-            model.assert_not_called()
-            model.return_value = AnswerExplanation(
-                reason="B is correct.", next_step="Review stacks.",
-            )
+                    assert question["ai_explanation_available"]
+                    assert assessment_explanation(
+                        **kwargs, question_id=self.question.public_id,
+                    )["reason"] == "B is correct."
             with patch("apps.experiments.assessment.timezone.now", return_value=redo_until):
                 assert assessment_data(**kwargs)["questions"][0]["ai_explanation_available"]
                 assert assessment_explanation(

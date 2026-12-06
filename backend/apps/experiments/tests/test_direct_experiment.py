@@ -4,12 +4,13 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.utils import timezone
 
 from apps.accounts.tests.helpers import create_user
-from apps.agents.lab_agent import AnswerExplanation, WordReview
+from apps.agents.lab_agent import AnswerExplanation, ProgrammingAnswerExplanation, WordReview
 from apps.core.models import ObjectAsset
 from apps.experiments.grades import task_grades
 from apps.experiments.models import (
@@ -59,6 +60,7 @@ class TestDirectExperiment(TestCase):
         return WorkspaceAssessmentTests._login(self, portal, email)
 
     def setUp(self) -> None:
+        cache.clear()
         self.owner, self.course, self.version, _rubric = create_domain(suffix="direct-experiment")
         self.enrollment = create_enrollment(self.course)
         self.student = self.enrollment.student
@@ -171,7 +173,7 @@ class TestDirectExperiment(TestCase):
             {"input": "open", "output": "open"}
         ]
 
-    def test_ai_explains_only_the_students_published_current_choice_submission(self) -> None:
+    def test_ai_explains_only_the_students_current_choice_submission_before_release(self) -> None:
         other = create_enrollment(self.course, suffix="explanation-other")
         other_client, other_headers = self._login("USER", other.student.email)
         publication = self.make_publication()
@@ -192,14 +194,12 @@ class TestDirectExperiment(TestCase):
         paper_path = f"/api/v2/tasks/{task.public_id}/assessment"
         with patch("apps.experiments.assessment_explanations.structured_lab_response") as model:
             question_data = client.get(paper_path, **headers).json()["data"]["questions"][0]
-            assert "ai_explanation_available" not in question_data
-            assert client.post(path, HTTP_IDEMPOTENCY_KEY="early", **headers).status_code == 409
+            assert question_data["ai_explanation_available"]
             assert other_client.post(
                 path, HTTP_IDEMPOTENCY_KEY="wrong-student", **other_headers,
             ).status_code == 404
             model.assert_not_called()
 
-            TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
             assert client.get(paper_path, **headers).json()["data"]["questions"][0][
                 "ai_explanation_available"
             ]
@@ -219,6 +219,119 @@ class TestDirectExperiment(TestCase):
             assert data["verdict"] == "CORRECT"
             assert data["selected_options"] == ["A"]
             assert data["correct_options"] == ["A"]
+
+    def test_ai_explains_unsubmitted_and_blank_choices_using_correct_options(self) -> None:
+        publication = self.make_publication()
+        question = publication.chapter_snapshots.get().task_snapshots.get()
+        task = publication.tasks.get(student=self.student)
+        path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
+        client, headers = self.student_client, self.student_headers
+        with patch(
+            "apps.experiments.assessment_explanations.structured_lab_response",
+            return_value=AnswerExplanation(reason="A is correct.", next_step="Review A."),
+        ) as model:
+            for blank_submission in (False, True):
+                if blank_submission:
+                    section = AssessmentSection.objects.create(
+                        task=task, kind="CHOICE", status="SUBMITTED",
+                    )
+                    submission = SectionSubmission.objects.create(
+                        section=section, version_no=1, submitted_at=timezone.now(),
+                    )
+                    answer = QuestionSubmission.objects.create(
+                        submission=submission, question=question, selected_option_ids=[],
+                    )
+                    QuestionGrade.objects.create(answer=answer, status="COMPLETED", score=0)
+                    AssessmentSection.objects.filter(pk=section.pk).update(
+                        current_submission=submission,
+                    )
+                response = client.post(
+                    path, HTTP_IDEMPOTENCY_KEY=f"blank-{blank_submission}", **headers,
+                )
+                assert response.status_code == 200, response.content
+                data = model.call_args.kwargs["data"]
+                assert data["verdict"] == "UNANSWERED"
+                assert data["selected_options"] == []
+                assert data["correct_options"] == ["A"]
+                assert data["teacher_explanation"] == "Release explanation"
+                assert response.json()["data"]["solution_files"] == []
+            assert model.call_count == 2
+
+    def test_unsubmitted_program_explanation_includes_full_reference_code(self) -> None:
+        publication = self.make_publication(program=True)
+        question = publication.chapter_snapshots.get().task_snapshots.get()
+        task = publication.tasks.get(student=self.student)
+        path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
+        reference = "# reference\n" + "# explanation\n" * 1000 + "print(input())\n"
+        question.marking_spec = {
+            **question.marking_spec, "reference_solutions": {"python": {"main.py": reference}},
+        }
+        cache.set(
+            f"assessment-ai-explanation:v2:{task.public_id}:{question.public_id}:question:python",
+            {"reason": "Old explanation without code"},
+        )
+        with (
+            patch("apps.experiments.assessment._question", return_value=question),
+            patch(
+                "apps.experiments.assessment_explanations.structured_lab_response",
+                return_value=AnswerExplanation(
+                    reason="Read and echo input.", next_step="Try a sample.",
+                ),
+            ) as model,
+        ):
+            paper = self.student_client.get(
+                f"/api/v2/tasks/{task.public_id}/assessment", **self.student_headers,
+            ).json()["data"]
+            assert paper["questions"][0]["ai_explanation_available"]
+            assert not paper["questions"][0]["review_code_available"]
+            response = self.student_client.post(
+                path, HTTP_IDEMPOTENCY_KEY="unsubmitted-reference", **self.student_headers,
+            )
+            assert response.status_code == 200, response.content
+            result = response.json()["data"]
+            assert result["solution_verified"] and result["solution_language"] == "python"
+            assert result["solution_files"] == [{"path": "main.py", "content": reference}]
+            data = model.call_args.kwargs["data"]
+            assert "verdict" not in data and "code" not in data
+            assert "private" not in str(data)
+            assert "没有可用的正式作答记录" in model.call_args.kwargs["system"]
+            assert self.student_client.get(
+                path.removesuffix("ai-explanation") + "review-code", **self.student_headers,
+            ).status_code == 409
+
+    def test_generated_program_code_is_required_and_invalid_response_can_be_retried(self) -> None:
+        publication = self.make_publication(program=True)
+        question = publication.chapter_snapshots.get().task_snapshots.get()
+        task = publication.tasks.get(student=self.student)
+        path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
+        with patch("apps.experiments.assessment_explanations.structured_lab_response") as model:
+            for index, files in enumerate((
+                [], [{"path": "main.py", "content": "   "}],
+                [{"path": "other.py", "content": "print(input())"}],
+                [{"path": "../main.py", "content": "print(input())"}],
+            )):
+                model.return_value = SimpleNamespace(model_dump=lambda files=files: {
+                    "reason": "Echo input.", "next_step": "Try a sample.", "solution_files": files,
+                })
+                response = self.student_client.post(
+                    path, HTTP_IDEMPOTENCY_KEY=f"invalid-code-{index}", **self.student_headers,
+                )
+                assert response.status_code == 409, response.content
+                assert model.call_args.args[0] is ProgrammingAnswerExplanation
+            files = [
+                {"path": "main.py", "content": "from helper import echo\necho()"},
+                {"path": "helper.py", "content": "def echo():\n    print(input())"},
+            ]
+            model.return_value = ProgrammingAnswerExplanation(
+                reason="Read and echo input.", next_step="Try a sample.", solution_files=files,
+            )
+            response = self.student_client.post(
+                path, HTTP_IDEMPOTENCY_KEY="retry-with-code", **self.student_headers,
+            )
+            assert response.status_code == 200, response.content
+            assert response.json()["data"]["solution_files"] == files
+            assert not response.json()["data"]["solution_verified"]
+            assert model.call_count == 5
 
     def test_ai_program_explanation_omits_private_cases_and_output(self) -> None:
         publication = self.make_publication(program=True)
@@ -256,13 +369,17 @@ class TestDirectExperiment(TestCase):
                 "main.py": "print('public')",
             }) as read_source,
             patch("apps.experiments.assessment_explanations.structured_lab_response", return_value=(
-                AnswerExplanation(
+                ProgrammingAnswerExplanation(
                     reason="Check the input handling.", next_step="Test a public case.",
+                    solution_files=[{"path": "main.py", "content": "print(input())"}],
                 )
             )) as model,
         ):
             response = client.post(path, HTTP_IDEMPOTENCY_KEY="explain-failure", **headers)
             assert response.status_code == 200, response.content
+            assert response.json()["data"]["solution_files"] == [
+                {"path": "main.py", "content": "print(input())"},
+            ]
             read_source.assert_called_once_with(run.snapshot)
             data = model.call_args.kwargs["data"]
             assert (data["verdict"], data["passed_cases"], data["total_cases"]) == ("FAILED", 1, 2)

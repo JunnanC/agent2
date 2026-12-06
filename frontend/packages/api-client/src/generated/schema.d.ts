@@ -4998,6 +4998,13 @@ export interface components {
         AnswerExplanation: {
             reason: string;
             next_step: string;
+            solution_language: string;
+            solution_verified: boolean;
+            solution_files: components["schemas"]["AnswerExplanationFile"][];
+        };
+        AnswerExplanationFile: {
+            path: string;
+            content: string;
         };
         AnswerExplanationResponse: {
             data: components["schemas"]["AnswerExplanation"];
