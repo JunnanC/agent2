@@ -42,10 +42,21 @@ class LabDraft(BaseModel):
     programming_questions: list[DraftProgramming] = Field(default_factory=list, max_length=50)
 
 
+class ExplanationFile(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    path: str = Field(min_length=1, max_length=256)
+    content: str = Field(min_length=1, max_length=12000)
+
+
 class AnswerExplanation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     reason: str = Field(min_length=1, max_length=1400)
     next_step: str = Field(min_length=1, max_length=700)
+    solution_files: list[ExplanationFile] = Field(default_factory=list, max_length=8)
+
+
+class ProgrammingAnswerExplanation(AnswerExplanation):
+    solution_files: list[ExplanationFile] = Field(min_length=1, max_length=8)
 
 
 class ReportComment(BaseModel):

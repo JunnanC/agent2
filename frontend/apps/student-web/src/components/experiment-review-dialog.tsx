@@ -67,9 +67,7 @@ export function ExperimentReviewDialog({ tasks, loading, error, onRetry, onClose
               heading={<div className="experiment-question-heading">
                 <h3>{index + 1}. {question.title}</h3>
                 <small>{question.task_type === "PROGRAMMING" ? "编程题" : question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题"}</small>
-              </div>}
-              unavailable={question.ai_explanation_available ? undefined : paper.direct_assessment && !paper.grades_published_at
-                ? "成绩发布后可用。" : "本题暂无可公开的评分记录。"}>
+              </div>}>
               <div className="experiment-question-content"><ReviewQuestionContent question={question} expandSamples /></div>
             </AnswerExplanation>
           </li>)}

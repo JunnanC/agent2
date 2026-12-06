@@ -166,18 +166,19 @@ it("shows the submitted answer sheet and per-question score after the deadline",
   client.clear();
 });
 
-it("generates a published answer explanation and lets the student retry after failure", async () => {
+it("explains an unsubmitted answer before grades are released and allows retry after failure", async () => {
   const paper = await assessmentApi.get("task");
   vi.mocked(assessmentApi.get).mockResolvedValueOnce({ ...paper,
     direct_assessment: true, workspace_available: true, review_only: true,
-    grades_published_at: "2026-11-30T00:00:00Z",
-    questions: paper.questions.map(question => ({ ...question, ai_explanation_available: true })),
+    grades_published_at: null,
+    questions: paper.questions.map(question => ({ ...question, explanation: "旧教师题解" })),
     sections: paper.sections.map(section => ({ ...section, editable: false })),
   });
   let rejectRequest: (error: Error) => void = () => {};
   vi.mocked(assessmentApi.explainAnswer)
     .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRequest = reject; }))
-    .mockResolvedValueOnce({ reason: "栈按后进先出处理。", next_step: "画出两次入栈后的出栈顺序。" });
+    .mockResolvedValueOnce({ reason: "栈按后进先出处理。", next_step: "画出两次入栈后的出栈顺序。",
+      solution_language: "", solution_verified: false, solution_files: [] });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
     <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
@@ -185,6 +186,8 @@ it("generates a published answer explanation and lets the student retry after fa
 
   await screen.findByRole("heading", { name: "实验答卷", level: 2 });
   const question = within(screen.getByRole("article"));
+  expect(screen.queryByText("旧教师题解")).not.toBeInTheDocument();
+  expect(await question.findByText("暂无正式提交")).toBeVisible();
   expect(assessmentApi.enterWorkspace).not.toHaveBeenCalled();
   expect(assessmentApi.choiceDraft).not.toHaveBeenCalled();
   fireEvent.click(question.getByRole("button", { name: "AI 解析" }));

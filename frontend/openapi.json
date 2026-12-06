@@ -18955,11 +18955,44 @@
                     },
                     "next_step": {
                         "type": "string"
+                    },
+                    "solution_language": {
+                        "type": "string",
+                        "maxLength": 32
+                    },
+                    "solution_verified": {
+                        "type": "boolean"
+                    },
+                    "solution_files": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                            "$ref": "#/components/schemas/AnswerExplanationFile"
+                        }
                     }
                 },
                 "required": [
                     "next_step",
-                    "reason"
+                    "reason",
+                    "solution_language",
+                    "solution_verified",
+                    "solution_files"
+                ]
+            },
+            "AnswerExplanationFile": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "maxLength": 256
+                    },
+                    "content": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "content",
+                    "path"
                 ]
             },
             "AnswerExplanationResponse": {

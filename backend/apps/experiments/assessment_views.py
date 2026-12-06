@@ -115,9 +115,17 @@ class AssessmentView(APIView):
         return _response(request, assessment_data(actor=request.user, task_id=task_id))
 
 
+class AnswerExplanationFileSerializer(serializers.Serializer):
+    path = serializers.CharField(max_length=256)
+    content = serializers.CharField(allow_blank=True)
+
+
 class AnswerExplanationSerializer(serializers.Serializer):
     reason = serializers.CharField()
     next_step = serializers.CharField()
+    solution_language = serializers.CharField(max_length=32, allow_blank=True)
+    solution_verified = serializers.BooleanField()
+    solution_files = AnswerExplanationFileSerializer(many=True, max_length=200)
 
 
 class AnswerExplanationResponseSerializer(AssessmentResponseSerializer):

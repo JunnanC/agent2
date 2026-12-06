@@ -27,6 +27,7 @@ export interface ProgrammingQuestion extends QuestionBase {
   starter_files: Partial<Record<AssessmentLanguage, Record<string, string>>>;
   limits: Partial<Record<AssessmentLanguage, { timeout_seconds: number; memory_mb: number }>>;
   submitted?: boolean;
+  review_code_available?: boolean;
   case_count?: number | null;
   case_results?: CaseResult[];
   explanation?: string;
@@ -178,7 +179,11 @@ export const assessmentApi = {
     score?: string; max_score?: string; passed_cases?: number; total_cases?: number;
   }>(`${questionPath(taskId, questionId)}/review-code`).then((response) => response.data),
   explainAnswer: (taskId: string, questionId: string) =>
-    request<{ reason: string; next_step: string }>(`${questionPath(taskId, questionId)}/ai-explanation`, {
+    request<{
+      reason: string; next_step: string; solution_language: string;
+      solution_verified: boolean;
+      solution_files: Array<{ path: string; content: string }>;
+    }>(`${questionPath(taskId, questionId)}/ai-explanation`, {
       method: "POST", idempotencyKey: newIdempotencyKey(),
     }).then((response) => response.data),
   get: (taskId: string) =>
