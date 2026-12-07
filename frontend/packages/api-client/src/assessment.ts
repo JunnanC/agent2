@@ -289,6 +289,7 @@ export interface ReportQueueItem {
   status: string;
   submitted_at: string;
   review_status?: string;
+  released_at?: string | null;
 }
 
 export const assessmentPartsApi = {
