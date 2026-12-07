@@ -283,7 +283,7 @@ export const taskApi = {
     request<{ allowed_actions: string[]; blockers: Task["blockers"] }>(`/tasks/${taskId}/transitions`).then((r) => r.data),
 
   extensions: (taskId: string) =>
-    request<Array<Record<string, unknown>>>(`/tasks/${taskId}/extensions`).then(toList),
+    request<ExtensionRequest[]>(`/tasks/${taskId}/extensions`).then((response) => toList(response).rows),
 
   requestExtension: (taskId: string, payload: { reason: string; requested_deadline: string }, ifMatch: string, reuseKey?: string) =>
     request(`/tasks/${taskId}/extension-requests`, {

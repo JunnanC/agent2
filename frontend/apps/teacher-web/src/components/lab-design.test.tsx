@@ -54,6 +54,37 @@ it("normalizes leading zeroes while allowing an empty quantity", async () => {
   client.clear();
 });
 
+it("keeps AI multiple choice answers checked and saves the complete answer set", async () => {
+  vi.mocked(labAssessmentApi.suggest).mockResolvedValue({
+    guidance: "完成排序练习", report_requirements: "", questions: [{
+      task_type: "MULTIPLE_CHOICE", title: "稳定排序算法", description: "哪些排序算法稳定？",
+      explanation: "本题为多选，插入排序和冒泡排序稳定。",
+      options: [{ id: "0", text: "插入排序" }, { id: "1", text: "快速排序" }, { id: "2", text: "冒泡排序" }],
+      correct_option_ids: ["0", "2"],
+    }],
+  });
+  vi.mocked(labAssessmentApi.saveDesign).mockResolvedValue({ public_id: "ai-draft", row_version: 1 });
+  const client = show();
+  fireEvent.change(await screen.findByLabelText("与 AI 对话"), { target: { value: "生成1道多选题" } });
+  fireEvent.change(screen.getByLabelText("选择题数量（0 表示不生成）"), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  expect(await screen.findByRole("heading", { name: "多选题" })).toBeInTheDocument();
+  const answers = screen.getAllByRole("checkbox");
+  expect(answers).toHaveLength(3);
+  expect(answers[0]).toBeChecked();
+  expect(answers[1]).not.toBeChecked();
+  expect(answers[2]).toBeChecked();
+  expect(screen.getByLabelText("题目解析（成绩发布后可见）")).toHaveValue("本题为多选，插入排序和冒泡排序稳定。");
+  fireEvent.click(answers[1]!);
+  fireEvent.change(screen.getByLabelText("实验名称"), { target: { value: "排序实验" } });
+  fireEvent.change(screen.getByLabelText("截止时间"), { target: { value: "2027-01-01T12:00" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
+  await waitFor(() => expect(labAssessmentApi.saveDesign).toHaveBeenCalledWith("course", expect.objectContaining({
+    questions: [expect.objectContaining({ task_type: "MULTIPLE_CHOICE", correct_option_ids: ["0", "2", "1"] })],
+  }), undefined));
+  client.clear();
+});
+
 it("restores the chapter and removes a saved report template", async () => {
   vi.mocked(labAssessmentApi.design).mockResolvedValue({
     public_id: "draft", row_version: 3, title: "排序实验", environment_id: null, course_chapter_id: "chapter",

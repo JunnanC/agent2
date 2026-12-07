@@ -7,7 +7,7 @@ import { ToastProvider } from "@edu/ui";
 import { TaskDetail } from "./task-detail";
 
 vi.mock("@edu/api-client", () => ({
-  taskApi: { detail: vi.fn(), requestExtension: vi.fn() },
+  taskApi: { detail: vi.fn(), extensions: vi.fn(), requestExtension: vi.fn() },
   assessmentApi: { get: vi.fn(), history: vi.fn(), explainAnswer: vi.fn(), enterWorkspace: vi.fn() },
 }));
 vi.mock("@/components/course-agent", () => ({ CourseAgent: () => null }));
@@ -18,6 +18,7 @@ const fixture = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(taskApi.detail).mockResolvedValue(fixture as never);
+  vi.mocked(taskApi.extensions).mockResolvedValue([] as never);
   vi.mocked(assessmentApi.get).mockResolvedValue({ questions: [] } as never);
   vi.mocked(assessmentApi.history).mockResolvedValue([]);
 });
@@ -78,4 +79,18 @@ it("保留版本检查的延期申请", async () => {
   await waitFor(() => expect(taskApi.requestExtension).toHaveBeenCalledWith("task-1", {
     reason: "需要更多时间", requested_deadline: new Date("2099-01-02T12:00").toISOString(),
   }, "2"));
+});
+
+it("显示已有待审核延期并阻止重复申请", async () => {
+  vi.mocked(taskApi.extensions).mockResolvedValue([{
+    public_id: "extension-1", task_id: "task-1", student_name: "学生", student_number: "",
+    publication_title: "算法实验", created_at: "2026-01-01T00:00:00Z", requested_by: "student",
+    original_deadline: "2026-01-02T00:00:00Z", requested_deadline: "2099-01-02T12:00:00Z",
+    reason: "需要更多时间", status: "PENDING", effective_deadline: null, row_version: 1, decisions: [],
+  }] as never);
+  show();
+  expect(await screen.findByText(/延期申请待审核/)).toBeVisible();
+  expect(screen.getByText(/申请至/)).toHaveTextContent("1 月 2 日");
+  expect(screen.getByText(/原因：需要更多时间/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "申请延期" })).not.toBeInTheDocument();
 });

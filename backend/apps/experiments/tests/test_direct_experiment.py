@@ -755,6 +755,173 @@ class TestDirectExperiment(TestCase):
         publication.refresh_from_db()
         assert publication.course_chapter == chapter
 
+    def test_ai_multiple_choice_draft_preserves_all_answers_through_publication(self) -> None:
+        environment_id = self.make_publication(program=True).environment.public_id
+        multi = {
+            "task_type": "MULTIPLE_CHOICE", "title": "稳定排序算法",
+            "description": "下列哪些排序算法是稳定的？",
+            "options": ["插入排序", "快速排序", "冒泡排序"],
+            "correct_indices": [0, 2],
+            "explanation": "本题为多选，正确答案为插入排序和冒泡排序。",
+        }
+        single = {
+            "task_type": "SINGLE_CHOICE", "title": "快速排序思想",
+            "description": "快速排序主要使用什么思想？",
+            "options": ["分治", "贪心"], "correct_indices": [0],
+            "explanation": "本题为单选，快速排序使用分治思想。",
+        }
+        draft_data = {
+            "guidance": "完成排序练习。", "report_requirements": "",
+            "questions": [multi],
+            "programming_questions": [{
+                "title": "求和", "description": "读取两个整数并输出其和。",
+                "explanation": "将两个整数相加。", "starter_code": "",
+                "samples": [{"input": "1 2", "output": "3"}],
+                "hidden_cases": [{"input": "-1 4", "output": "3"}],
+            }],
+        }
+        with patch("apps.agents.lab_agent.structured_lab_response") as model:
+            model.return_value = LabDraft.model_validate(draft_data)
+            response = self.teacher.post(
+                self.course_url + "/experiment-designs/suggest",
+                {"purpose": "生成1道多选题和1道编程题", "language": "python",
+                 "choice_count": 1, "programming_count": 1},
+                content_type="application/json", HTTP_IDEMPOTENCY_KEY="suggest-multiple",
+                **self.teacher_headers,
+            )
+            assert response.status_code == 200, response.content
+            questions = response.json()["data"]["questions"]
+            assert [q["task_type"] for q in questions] == ["MULTIPLE_CHOICE", "PROGRAMMING"]
+            assert questions[0]["correct_option_ids"] == ["0", "2"]
+            assert questions[0]["explanation"] == multi["explanation"]
+            assert questions[1]["hidden_cases"] == draft_data["programming_questions"][0][
+                "hidden_cases"
+            ]
+
+            draft_data["questions"].append(single)
+            model.return_value = LabDraft.model_validate(draft_data)
+            response = self.teacher.post(
+                self.course_url + "/experiment-designs/suggest",
+                {"purpose": "再生成一道单选和一道多选，保留编程题", "language": "python",
+                 "choice_count": 2, "programming_count": 1,
+                 "history": ["生成1道多选题和1道编程题"]},
+                content_type="application/json", HTTP_IDEMPOTENCY_KEY="suggest-mixed",
+                **self.teacher_headers,
+            )
+            assert response.status_code == 200, response.content
+            draft = response.json()["data"]
+            assert [q["task_type"] for q in draft["questions"]] == [
+                "MULTIPLE_CHOICE", "SINGLE_CHOICE", "PROGRAMMING",
+            ]
+            assert draft["questions"][1]["correct_option_ids"] == ["0"]
+            assert model.call_args.kwargs["data"]["history"] == ["生成1道多选题和1道编程题"]
+
+        now = timezone.now()
+        response = self.teacher.post(
+            self.course_url + "/experiment-designs",
+            {**draft, "title": "AI 排序练习", "environment_id": environment_id,
+             "window_start": (now - timedelta(minutes=1)).isoformat(),
+             "window_end": (now + timedelta(hours=1)).isoformat(),
+             "part_maxima": {"CHOICE": "40", "PROGRAMMING": "60", "REPORT": "0"}},
+            content_type="application/json", HTTP_IDEMPOTENCY_KEY="save-ai-mixed-draft",
+            **self.teacher_headers,
+        )
+        assert response.status_code == 201, response.content
+        saved = response.json()["data"]
+        response = self.teacher.post(
+            self.course_url + f"/experiments/{saved['public_id']}/publish",
+            {}, content_type="application/json", HTTP_IF_MATCH=f'"{saved["row_version"]}"',
+            HTTP_IDEMPOTENCY_KEY="publish-ai-mixed-draft", **self.teacher_headers,
+        )
+        assert response.status_code == 201, response.content
+        publication = TaskPublication.objects.get(public_id=saved["public_id"])
+        snapshots = list(publication.chapter_snapshots.get().task_snapshots.order_by("sort_order"))
+        for snapshot, expected in zip(snapshots[:2], draft["questions"][:2], strict=True):
+            assert snapshot.task_type == expected["task_type"]
+            assert snapshot.marking_spec["correct_option_ids"] == expected["correct_option_ids"]
+            assert snapshot.marking_spec["explanation"] == expected["explanation"]
+        task = publication.tasks.get(student=self.student)
+        response = self.student_client.get(
+            f"/api/v2/tasks/{task.public_id}/assessment", **self.student_headers,
+        )
+        assert response.status_code == 200, response.content
+        assert [q["task_type"] for q in response.json()["data"]["questions"]] == [
+            "MULTIPLE_CHOICE", "SINGLE_CHOICE", "PROGRAMMING",
+        ]
+
+    def test_teacher_extension_queue_supports_rejection_and_approval(self) -> None:
+        publication = self.make_publication()
+        task = publication.tasks.get(student=self.student)
+        deadline = task.effective_deadline + timedelta(days=1)
+        path = self.course_url + "/extension-requests"
+        for decision in ("REJECT", "APPROVE"):
+            response = self.student_client.post(
+                f"/api/v2/tasks/{task.public_id}/extension-requests",
+                {"requested_deadline": deadline.isoformat(), "reason": "需要补充运行结果"},
+                content_type="application/json", HTTP_IDEMPOTENCY_KEY="request-" + decision,
+                **self.student_headers,
+            )
+            assert response.status_code == 201, response.content
+            request = response.json()["data"]
+            response = self.teacher.get(path + "?status=PENDING", **self.teacher_headers)
+            assert response.status_code == 200, response.content
+            row = response.json()["data"][0]
+            assert row["public_id"] == request["public_id"]
+            assert row["student_name"] == self.student.display_name
+            assert row["student_number"] == (self.student.student_number or "")
+            assert row["publication_title"] == publication.title
+            assert row["created_at"]
+            original = task.effective_deadline
+            response = self.teacher.post(
+                path + f"/{row['public_id']}/decide",
+                {"decision": decision, "reason": "已核实"}, content_type="application/json",
+                HTTP_IF_MATCH=f'"{row["row_version"]}"',
+                HTTP_IDEMPOTENCY_KEY="decide-" + decision, **self.teacher_headers,
+            )
+            assert response.status_code == 200, response.content
+            assert response.json()["data"]["status"] == (
+                "APPROVED" if decision == "APPROVE" else "REJECTED"
+            )
+            assert self.teacher.get(path + "?status=PENDING", **self.teacher_headers).json()[
+                "data"
+            ] == []
+            task.refresh_from_db()
+            assert task.effective_deadline == (deadline if decision == "APPROVE" else original)
+        response = self.student_client.get(
+            f"/api/v2/tasks/{task.public_id}/extensions", **self.student_headers,
+        )
+        assert response.status_code == 200, response.content
+        assert response.json()["data"][0]["status"] == "APPROVED"
+
+    def test_stale_unpublished_design_cannot_overwrite_newer_saved_content(self) -> None:
+        now = timezone.now()
+        body = {
+            "title": "并发草稿", "guidance": "原指导", "report_requirements": "",
+            "window_start": now.isoformat(), "window_end": (now + timedelta(hours=1)).isoformat(),
+            "part_maxima": {"CHOICE": "10", "PROGRAMMING": "0", "REPORT": "0"},
+            "questions": [{"task_type": "SINGLE_CHOICE", "title": "选择题",
+                           "options": [{"id": "A", "text": "选项一"},
+                                       {"id": "B", "text": "选项二"}],
+                           "correct_option_ids": ["A"]}],
+        }
+        response = self.teacher.post(
+            self.course_url + "/experiment-designs", body, content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="concurrency-draft", **self.teacher_headers,
+        )
+        assert response.status_code == 201, response.content
+        saved = response.json()["data"]
+        path = self.course_url + "/experiment-designs/" + saved["public_id"]
+        for index, expected in ((1, 200), (2, 412)):
+            response = self.teacher.patch(
+                path, {**body, "guidance": f"窗口{index}的新指导"}, content_type="application/json",
+                HTTP_IF_MATCH=f'"{saved["row_version"]}"',
+                HTTP_IDEMPOTENCY_KEY=f"concurrency-window-{index}", **self.teacher_headers,
+            )
+            assert response.status_code == expected, response.content
+        current = self.teacher.get(path, **self.teacher_headers).json()["data"]
+        assert current["status"] == "DRAFT"
+        assert current["design"]["guidance"] == "窗口1的新指导"
+
     def test_ai_draft_rejects_private_guidance_and_keeps_safe_public_samples(self) -> None:
         draft_data = {
             "guidance": "公开输入 1 2 输出 3；隐藏用例 -1 4 → 3",
