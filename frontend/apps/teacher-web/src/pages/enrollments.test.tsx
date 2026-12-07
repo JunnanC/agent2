@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "@edu/ui";
 import { teachingApi, teachingAgentApi } from "@edu/api-client";
-import type { Enrollment, ImportJob, Invitation } from "@edu/api-client";
+import type { Enrollment, ExtensionRequest, ImportJob, Invitation } from "@edu/api-client";
 import { CourseLayout } from "@/app/course-layout";
 
 const writeText = vi.fn(async () => {});
@@ -45,6 +45,7 @@ it("opens extension approval separately from enrollment approval", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "延期申请" }));
   const dialog = within(screen.getByRole("dialog", { name: "延期申请" }));
   expect(await dialog.findByRole("heading", { name: "实验延期申请" })).toBeVisible();
+  expect(dialog.getAllByRole("heading", { name: "实验延期申请" })).toHaveLength(1);
   expect(teachingApi.extensionRequests).toHaveBeenCalledWith("c", { status: "PENDING", page: 1 });
   expect(dialog.queryByText("批准入班")).not.toBeInTheDocument();
   client.clear();
@@ -57,8 +58,28 @@ it("also exposes extension review in teaching class management", async () => {
   fireEvent.click(tools.getByRole("button", { name: /延期申请/ }));
   const review = within(screen.getByRole("dialog", { name: "延期申请" }));
   expect(await review.findByRole("heading", { name: "实验延期申请" })).toBeVisible();
+  expect(review.getAllByRole("heading", { name: "实验延期申请" })).toHaveLength(1);
   expect(review.getByRole("button", { name: "返回教学班管理" })).toBeVisible();
   expect(teachingApi.extensionRequests).toHaveBeenCalledWith("c", { status: "PENDING", page: 1 });
+  client.clear();
+});
+
+it.each(["direct", "management"])("renders a single extension review form from %s", async (entry) => {
+  vi.mocked(teachingApi.extensionRequests).mockResolvedValueOnce({ rows: [{
+    public_id: "request-1", task_id: "task", student_name: "回归学生", student_number: "2026001",
+    publication_title: "排序实验", reason: "补充实验结果", status: "PENDING", row_version: 1,
+    requested_deadline: "2099-01-02T12:00:00Z", original_deadline: "2099-01-01T12:00:00Z",
+    effective_deadline: null, decisions: [], created_at: "2026-12-07T12:00:00Z", requested_by: "student",
+  } satisfies ExtensionRequest], total: 1, page: 1, pageSize: 20 });
+  const client = renderEnrollments();
+  if (entry === "management") {
+    fireEvent.click(await screen.findByRole("button", { name: "教学班管理" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /延期申请/ }));
+  } else fireEvent.click(await screen.findByRole("button", { name: "延期申请" }));
+  const dialog = within(screen.getByRole("dialog", { name: "延期申请" }));
+  fireEvent.click(await dialog.findByRole("button", { name: "审核延期" }));
+  expect(dialog.getAllByRole("heading", { name: "实验延期申请" })).toHaveLength(1);
+  expect(dialog.getAllByRole("form", { name: "审核延期申请" })).toHaveLength(1);
   client.clear();
 });
 

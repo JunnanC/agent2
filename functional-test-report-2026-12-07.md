@@ -1,11 +1,37 @@
 # 教学实验平台完整功能测试报告
 
+## 最新总结（第六轮，2026-12-07 20:12–20:38，Asia/Shanghai）
+
+**本轮重点功能已有修复，但仍未通过最终功能验收。** 本节及文末“第六轮部署后回归”覆盖第五轮历史结论。本轮只操作实际浏览器、读取响应和更新测试记录，没有修改业务代码、部署或合并 PR。
+
+- **实际版本**：三端健康接口均自报 `0.15.0-p15 / v2-p15 / 94cc4747081ff9196124ee020e47d455985553c6`；与第五轮提交不同。教师资产 `index-DUhybmdR.js`、学生 `index-CpBEKMsl.js`、管理 `index-BnVNZ0fW.js`。前端独立提交号仍未获得，不能用后端提交替代证明。首末观测版本一致。
+- **已修复并实测通过**：AI 多选生成、复选框编辑器、保存重开、学生多选、全对/漏选/多选错误项/未答判分和成绩回显；指定延期申请的教师入口、列表、批准，新增申请拒绝不改有效期限，跨页面重复审批 409 拦截，以及自然到期后批准恢复作答、草稿答案恢复。
+- **保持通过**：隐藏用例隔离（含最终运行后和已发布答卷）；已发布报告标签；完整未发布草稿并发（412、旧页内容保留、最终 A 数据）；管理员错误行/重复学号导入、真实激活码下载、错误码拦截、正确激活及登录；环境名 120 字前端限制。同名仍允许新增且未覆盖原记录，唯一性需求未明确，暂不定缺陷。
+- **仍失败/新问题**：联网搜索无正文、可靠引用，真实消息诊断为 `BING / FAILED / UNEXPECTED_CONTENT_TYPE`；助手把 DSML 工具调用文本直接显示给学生。教师延期弹窗重复渲染两套列表；学生只显示 PENDING，批准/拒绝后无审批状态、备注或历史。AI 生成的指导包含“正确答案均为 A、B”，已在教师草稿保存重开确认；本轮发布前因并发测试替换了指导，未将其扩展为未经清理发布后的学生泄露结论。
+- **浏览器运行通过**：本轮新任务执行 45、46 为 TIMEOUT（8752/8345 ms），刷新恢复无限循环代码；执行 47 正常输出 3；最终运行 48 两例通过。此前新任务环境 FAILED 现象在本轮新任务未复现，不能据此宣布所有历史失败任务均已修复。
+- **用户本轮最新范围**：“无需理会关于资源调度还有 docker 以及部署部分”。这些项目本轮排除，不作为功能通过项，也不继续请求服务器访问或排查。未做服务器容器/进程/额度观测。
+
+独立证据：`outputs/regression-20261207-deployed-r6/`，历史目录保留。结果摘要 `handoff-findings.md`，结构化核对 `evidence-summary.json`；`private-*` 与 `private-raw/` 含测试凭据，仅留本地，不作为普通附件转发。
+
+## 第五轮总结（历史，第五轮，2026-12-07 18:34–18:55，Asia/Shanghai）
+
+**实际浏览器回归仍未通过最终验收。** 本节及文末“第五轮部署后回归”覆盖下方历史结论；本轮只做测试和报告记录，未修改业务代码、部署或合并 PR。
+
+- **实际版本**：教师端、管理端 `/api/v2/health` 均返回 `0.15.0-p15`、OpenAPI `v2-p15`、提交 `54ef0ef0b41005c05c299ed41a6389e7d4e91e93`。这是服务器自报的后端版本；教师前端资产为 `index-BLTwk7pt.js`，未取得可独立证明前端提交号的构建信息。不用本地 Git HEAD 代替服务器版本。
+- **仍失败的前后端功能**：AI 明确要求多选仍生成 `SINGLE_CHOICE`，多个正确答案被截成 A，保存重开、学生控件和最终判分均受影响；教师端仍无延期审批入口；学生已有 `PENDING` 申请时，详情和延期弹窗未展示已有待审状态。
+- **通过/已修复保持通过**：完整未发布草稿双页面并发冲突（HTTP 412，旧页内容保留，最终数据不被覆盖）；手工多选的全对、漏选、多选错误项、未答判分及成绩回显；新题隐藏用例在学生页面及已捕获响应中未泄露；已发布报告不再显示“AI 建议待确认”；重复学号/错误行导入、真实激活码下载、错误激活码拦截、正确激活及登录；环境名称 120 字前端限制。
+- **运行浏览器结果通过，基础设施交接**：已有任务的两次无限循环分别为执行 `42` / `43`，均 `COMPLETED/TIMEOUT`（9197 / 8770 ms）；刷新恢复代码，再运行正常程序的执行 `44` 为 `PASSED`，输出 `3`。未取得容器/进程/额度回收证据，不能判定泄漏。新发布任务另出现 `workspace=FAILED`、运行按钮禁用，需转交定位。
+- **联网搜索仍未通过**：请求 Python 官方 `sorted()` 稳定性，实际响应无标题、URL、引用及网页正文；元数据仅 `BAIDU/NO_RESULTS`、来源和引用为空，无法排除认证、超时、解析或正文读取失败。模型自述不作为工具成功证据。
+- **用户最新分工**：本对话仅继续网址内功能测试；Docker、部署、服务器网络问题记录现象、编号和证据后交其他同学，本轮不继续服务器排查。延期批准/拒绝/重复审批/过期后权限链路因入口缺失未完成。
+
+本轮证据独立保存于 `outputs/regression-20261207-deployed-r5/`，原 `outputs/regression-20261207/` 保留。可转交的缺陷清单见该目录 `handoff-findings.md`；`private-*` 文件与 `private-raw/` 含测试凭据，仅留本地，不应作为普通截图附件转发。
+
 - 测试日期：2026-12-07（Asia/Shanghai）
 - 测试地址：学生端 `http://192.168.100.3:1025`；教师端 `http://192.168.100.3:1026`；管理端 `http://192.168.100.3:1027`
 - 测试依据：`C:\Users\GAN45\Desktop\实验平台测试用例\排序选择题.docx`、`Python实验环境创建测试用例.docx`、`bug1.docx`–`bug4.docx`及相关名单/课表文件。
 - 测试账号：本轮新注册的学生和教师账号；管理端使用题设账号。账号密码等凭据不随 PR 上传。
 
-## 总结
+## 首轮总结（历史，以顶部和末尾最新回归为准）
 
 **续测后核心链路已闭环通过，但平台暂不建议判定为最终验收通过。** 本报告前半部分记录首轮测试时的状态；下方“续测记录”是较新的验证结果，并覆盖前半部分仍标为阻塞/待测的实验创建、发布、答题、编程、报告和评分项。
 
@@ -214,3 +240,142 @@
 - 不能用本机模拟 Docker 测试、页面可再次运行或资源配额非零，替代服务器回收验收，也不能据此认定资源泄漏。
 - 后续负责人需记录同一次实际运行的任务/执行 ID、临时执行容器 ID，核对运行前、运行中、超时后的进程退出、临时容器与卷删除、执行预留额度释放，以及重复运行无累积；长期工作区容器需与临时执行容器区分。
 - 本次交付包含此更新报告；Docker 项由相应负责人处理后补充真实服务器证据。本次不部署、不重启、不清理测试服务器。
+
+## 第五轮部署后回归（2026-12-07 18:34–18:55，实际浏览器）
+
+### 范围、版本与证据约定
+
+本轮先读取本报告末尾更正及 `bugfix-handoff-2026-12-07.md`，复用“测试教师20261207”“测试学生20261207”和管理员。通过 Ego Lite 0.6.4.28 实际点击、填表、发布测试实验、学生作答、教师查看和发布测试成绩。工具提示有可用更新，本轮未升级。
+
+教师、管理健康接口均自报 `0.15.0-p15 / v2-p15 / 54ef0ef0b41005c05c299ed41a6389e7d4e91e93`。教师前端加载 `http://192.168.100.3:1026/assets/index-BLTwk7pt.js`。仅据这些信息界定实际观察版本，不推断尚未核实的部署内容。证据：`deployment-fingerprint.json`、`admin-health.json`。
+
+以下文件均位于 **`outputs/regression-20261207-deployed-r5/`**；`.png` 是实际截图，`.txt` 是实际页面快照，`*-network.json` 为该页面会话捕获的真实 fetch 响应（可能含同一会话较早的请求，按 URL、时间、执行 ID 区分）。`round-*.mjs` 仅是操作记录，不独立充当通过证据。`evidence-summary.json` 是从原始响应提取的核对摘要。敏感激活码已在可分享网络记录中遮盖，原始文件单独保留。
+
+### 本轮结果
+
+| 编号 | 场景 / 证据层次 | 实际结果 | 结论与关键证据 |
+|---|---|---|---|
+| R5-01 | AI 多选：生成→编辑→保存重开→学生作答→判分（浏览器 + 网络） | 明确要求 3 道多选，每题至少 2 个正确答案；返回均为 `SINGLE_CHOICE`、`correct_option_ids:["0"]`。解析分别写 AB、ABD、ABC。教师为 radio，重开仍为单选；学生无法同时选 AB。最终第一题选 B 得 0，第二、三题只选 A 却判正确。 | **失败，P1，旧缺陷仍复现并确认影响判分**。`ai-generated-draft`、`ai-three-choice-editors.json`、`draft-reopen-a`、`teacher-choice-grading`、`student-published-choice-grading` 及对应网络记录。 |
+| R5-02 | 隐藏用例隔离（浏览器 + 学生响应扫描） | AI 生成内容的指导、题干、解析无本轮私有用例数字；教师隐藏区保留两组数据。发布后，在学生选择和编程页及已捕获的学生响应中扫描 6 个私有输入/输出数字，均无命中。未执行最终运行，不能扩展为最终运行后全部权限组合通过。 | **通过（本轮生成与作答前范围）**。`ai-generated-draft-network.json`、`programming-before-run`、`student-hidden-isolation.json`、`evidence-summary.json` 的 `student_hidden_scan`。 |
+| R5-03 | 已发布报告标签（浏览器） | 旧“Python编程与Word报告续测”仍显示成绩锁定；报告列表和详情均为“已发布”，无“AI 建议待确认”。 | **已修复，保持通过**。`published-report-status.txt/.png`。 |
+| R5-04 | 助手联网搜索及引用（浏览器 + 网络） | 询问 Python 官方 `sorted()` 稳定性并要求读取正文。回答“零结果，不是认证失败、超时、解析失败或正文读取失败”。实际消息元数据仅 `BAIDU/NO_RESULTS`，`web_sources:[]`、`citations:[]`、`tool_calls:[]`；页面无标题、可点击官方 URL 或引用。 | **失败；真实失败类别未核实**。`assistant-search-result.txt/.png`、`assistant-search-result-network.json`。不能把模型排除其他错误类型的自述当成事实。 |
+| R5-05 | 教师延期入口 / 已有申请（浏览器 + 只读接口） | 教学班功能只有学生名单、成绩分析、邀请码、教学班管理、开发助手；管理弹窗仅上课时间、进度、发布、公告、章节，无延期入口。只读 GET 返回既有申请 `PENDING`、版本 1、无决定。 | **失败，P1，入口缺失；完整审批链路阻塞**。`teacher-management-entry.txt/.png`、`extension-pending-api.json`。未使用入班申请作证据，未通过接口代审批。 |
+| R5-06 | 学生延期状态和期限（浏览器） | 原任务详情仍截止 12 月 14 日 23:59，可继续答题；已有 PENDING 时，“申请延期”仍打开空白日期、空白原因表单，详情和弹窗都未展示既有待审申请、原因或拟延至时间。本轮没有再次提交申请。 | **失败，P2，待审状态不可见**。`extension-student-still-pending`、`extension-pending-status-not-shown`；后端待审事实见 R5-05。批准/拒绝后状态、期限及权限仍未验证。 |
+| R5-07 | 完整未发布草稿并发（双浏览器页面 + 网络） | 选已发布章节、合法开放/截止时间、环境、完整 AI 题目后先保存成功（201、DRAFT、版本 1）。A、B 均读版本 1；A 保存成功到版本 2；B 旧版保存 412，输入保留；服务端仍为 A 内容，刷新重开一致。再以版本 2 重复，立即截图捕获“资源已被其他请求修改”，B 文本仍在。 | **通过，之前未完成项现已补齐**。`draft-complete-before-save`、`draft-save-result`、`concurrency-initial-versions.json`、`concurrency-a-saved`、`concurrency-b-stale-save`、`concurrency-final-server.json`、`concurrency-reopen-final`、`concurrency-conflict-immediate`、`concurrency-ui-messages.json`。 |
+| R5-08 | 手工多选逐项判分（教师和学生浏览器） | 手工新增 4 题，正确项均 AB；学生分别答 AB、A、ABC、空白。教师和发布后的学生均显示“正确、未得分、未得分、未作答/0分”。学生刷新后恢复 AB / A / ABC；空白题在整体交卷确认中被准确列出。 | **通过**。`manual-multiple-choice-editor`、`student-reloaded-checked.json`、`choice-overall-submit-confirm`、`teacher-choice-grading`、`student-published-choice-grading`。逐题原始权重为 1，选择题分项按 70 分折算；本卷 3/7 正确，对应两端均 30/70、总分 30/100。 |
+| R5-09 | 无限循环超时、保存恢复、再次运行（浏览器 + 执行响应） | 复用原任务 `01M97QJJNDPMRHAYVBGKQFB9ZW`，代码 `while True:\n    pass`，自测 42：TIMEOUT/9197ms；刷新后代码恢复，自测 43：TIMEOUT/8770ms。改成 `print(sum(map(int, input().split())))`，自测 44：PASSED/4142ms，输入 1 2，输出 3。全部自测，未锁定原任务、未替其整体交卷。 | **浏览器功能通过**。`timeout-existing-run-1`、`timeout-code-restored-after-reload`、`timeout-existing-run-2`、`timeout-followed-by-normal-run` 及网络，提取结果见 `evidence-summary.json`。这不是容器回收证据。 |
+| R5-10 | 新发布任务准备环境（浏览器 + 网络） | 新任务 `01M981JZCYB1SDD0FWND9P2CFQ` 编程页提示“实验环境准备失败”，workspace 200 但业务状态 FAILED；代码保存 200、页面“自动保存：已保存”，自测/最终运行禁用。已有原任务同期可运行。 | **新观察：失败，原因待运行时/部署负责人定位**。`new-experiment-environment-failed.txt/.png` 及网络；trace `45e0329db07ab8da2174ea6f61375dc0`。未取得容器信息，不认定泄漏或具体配置原因。 |
+| R5-11 | 重复学号、空学号、空姓名、文件内重复导入（管理员浏览器 + 网络） | 5 行 CSV：已有学号、新合法学生、缺学号、缺姓名、重复该新学号。结果成功 1、失败 4，显示真实文件行 2–6；重复项提示未修改原账号，空学号和空姓名各有校验。复查原 `202612079901` 姓名仍“回归批量甲”，未被输入的“回归重复学号不应覆盖”覆盖。 | **通过**。`import-errors.csv`、`admin-import-preview`、`admin-import-errors-result`、`admin-duplicate-existing-account-final`。 |
+| R5-12 | 激活码真实下载及文件核验（浏览器下载 + 文件只读） | 实际下载“学生账号激活码.xlsx”。文件仅 1 条成功账号 `202612079931 / 回归R5激活学生`，含非空激活码、北京时间有效期 2026-12-14 18:47:52。失败行未出现在成功激活码表。SHA-256 `65cd3da6e9272833b5d2fdd6c0bb8d627e17663c7a2bb1514a705f94163cabf5`。 | **通过**。`activation-file-check.json`、`evidence-summary.json`；真实原下载为本地敏感文件 `private-activation-codes.xlsx`。 |
+| R5-13 | 账号激活、登录和管理员回显（浏览器） | 错误码被提示“学号或激活码不正确，或激活码已使用、过期”；使用下载的真实码设置密码后提示“账号已激活”，用该学号、新密码登录，首页姓名“回归R5激活学生”；管理员能搜索到正常账号。 | **通过**。`activation-invalid-code`、`activation-success`、`activated-account-login`、`admin-activated-status` 及网络。激活码/密码不写入报告。 |
+| R5-14 | 环境同名、超长名称（教师浏览器 + 网络） | 同课程以已有名“python镜像-测试01”新建 100mCPU/64MiB，POST 201，新旧 ID 分开、列表共存，原 1000mCPU/1024MiB 项不变。输入 138 字名称时，实际仅保留 120 字（maxlength=120），未保存该长名称环境。 | **长度前端限制通过；同名为允许创建的实际行为，唯一性需求未明确，暂不定缺陷**。`environment-duplicate-name`、`environment-duplicate-list-settled`、`environment-long-name`、`environment-long-name-boundary.json`。同名新增仅用于回归，见下方数据清单。 |
+
+### 前后端缺陷复现与验收缺口
+
+**BUG-R5-01（P1，仍未修复）：AI 多选被保存为单选，导致错误判分。**
+
+1. 教师进入核心流程测试课程 → 新建实验，选章节、合法截止、已有 Python 环境。
+2. 选择题数量 3，指令明确“严格生成3道多选题（MULTIPLE_CHOICE），每道4个选项且至少2个正确答案”，点击生成。
+3. 三题均显示单选编辑器、radio；网络返回 SINGLE_CHOICE、答案仅 0，而解析为 AB / ABD / ABC。
+4. 保存草稿、编辑重开，错误保持；发布给测试学生，学生页同样是单选。
+5. 第一题依次点击 A 再 B，只剩 B；另两题只选 A。交卷、教师查看、发布成绩、学生重开。
+6. 实际第一题 B 判零分，第二/三题只选 A 判满原始分。预期各层保持多选及完整答案集合，按集合一致性判分。此缺陷不仅是标题文案错误。
+
+**BUG-R5-02（P1，仍未修复）：有待审延期，但教师缺少审批入口。**
+
+1. 登录教师 → 课程 `01M975BGWP2E48R0HR7B0VQ4DV`，检查教学班功能和“教学班管理”。
+2. 实际没有延期入口。该教师会话只读 GET `/api/v2/teaching/courses/01M975BGWP2E48R0HR7B0VQ4DV/extension-requests` 返回 200。
+3. 申请 `01M97SWKJCCP122NA8GPSYVXZX`，任务 `01M97QJJNDPMRHAYVBGKQFB9ZW`；原截止 `2026-12-14T15:59:00Z`，拟延至 `2026-12-15T15:59:00Z`，原因“需要补充运行结果”，PENDING、row_version=1、decisions=[]。
+4. 预期教师可从独立延期入口列出、查看、批准/拒绝。当前无法完成 UI 审批；不把后端接口存在或无关入班列表视为通过。
+
+**BUG-R5-03（P2，本轮新增记录）：学生端不展示已有待审延期。**
+
+1. 同一学生打开原任务详情，当前截止仍为 12 月 14 日 23:59。
+2. 申请已在后端 PENDING，但详情无待审信息；点击“申请延期”，仅显示新的空表单，没有现有申请状态、原因或拟延至时间。
+3. 预期至少明确展示当前申请正在审核、拟延期时间，避免学生无法判断前次申请是否存在。本轮未重复提交，未核验重复申请拦截。
+
+**BUG-R5-04（验收失败，原因待定位）：搜索没有实际可引用结果，错误类别证据不足。**
+
+1. 学生首页 → 学习助手 → 核心流程测试课程。
+2. 发送“请实际联网搜索 Python 官方文档 sorted() 的稳定性说明，读取官方网页正文，返回页面标题、可点击的官方 URL 和对应原文引用。请区分零结果、认证失败、超时、解析失败和正文读取失败。”
+3. 本轮用户消息 `01M9819YD09MA91NRB5N29GCNG`，助手消息 `01M981A2GQDWAXX00W7VSXG2S0`，trace `e04d5b68862ad0d3ff48988e7634abb3`。
+4. 实际没有所需结果。仅能确认平台返回 NO_RESULTS，不足以证明真正的外部搜索为零结果，也不足以排除其他失败。浏览器看不到外部服务 HTTP/认证/正文读取诊断，本轮不判根因。需要负责人按 trace 定位，并返回真实、可排查的错误状态；成功时必须有实际网页标题、URL、正文和引用。
+
+### 数据、边界与转交事项
+
+- 新测试实验：`回归R5-AI多选与并发-20261207`；设计/发布 ID `01M981B6KC4S7DXGVDCXPE77FT`，学生任务 `01M981JZCYB1SDD0FWND9P2CFQ`。先在草稿期完成并发，再添加 4 道手工多选后发布。最终已整体交卷并发布测试成绩 30/100；编程未运行不算编程判题通过。
+- 新学生：`202612079931 / 回归R5激活学生`，已激活且完成登录；错误行 `202612079932` 未创建。最后学生会话为此新测试账号，教师会话仍为原测试教师。
+- 同名环境回归新增 ID `01M982264DV9S7Q305F8W3XB08`，名称因同名场景故意复用“python镜像-测试01”，CPU=100、内存=64；原环境 `01M975RVV7CKK6QAWSB7XVVBN3` 保持 1000/1024。未尝试清理服务器或调整配额。
+- 原延期申请保持未审批，原任务仍未交卷。原任务最后保存的是正常求和程序；本轮未发布其成绩。
+- Docker/部署/网络按用户本轮最新指令交其他同学。可转交执行 42、43、44、任务及题目 `01M97QJJJWJCW1Y5WH2N1GPY9Z`、网络 trace；无容器 ID、进程退出或额度释放证据，资源页截图不替代回收验收。新任务环境 FAILED 是额外观测，也不证明泄漏。
+- 仍未完成：延期批准、拒绝、原期限保持、重复审批幂等、批准后过期任务恢复权限；真实联网搜索成功及各故障类别、正文读取和可点击引用；服务器容器回收。环境同名是否应禁止需产品规则确认；超长名称仅验证浏览器 120 字限制，未做绕过浏览器的接口超长测试。其余历史未覆盖项仍保留。
+- 自动化过程中的选择器不匹配、页面尚在加载、过早点击触发“未保存内容”等均未记为产品缺陷；等待真实数据恢复后才作最终选择题与保存判定。历史证据未覆盖、未删除。
+
+
+## 第六轮部署后回归（2026-12-07 20:12–20:38，实际浏览器）
+
+### 版本、范围与证据
+
+先读取本报告末尾最新更正、第五轮记录和 `bugfix-handoff-2026-12-07.md`。使用 Ego Lite 0.6.4.28 实际点击、填表、双页面保存、审批、运行、提交和发布测试成绩，复用原测试教师、学生和管理员。工具提示浏览器有可用更新，本轮未升级。未修改业务代码、部署、服务器配置、合并或创建 PR。
+
+证据均在 `outputs/regression-20261207-deployed-r6/`。`.png` 为实际截图，`.txt` 为实际页面快照，`*-network.json` 为页面真实 fetch 响应（同一文件可能含较早请求，以 URL、时间、执行 ID 区分）。操作脚本不独立作为执行证据。浏览器日期输入由 DOM 原生 value setter 分派 input/change 事件，随后通过实际页面按钮提交；没有调用业务写接口代替页面流程。辅助只读接口单独标注。本轮没有业务代码排查或服务器观测结论。
+
+三端首末健康接口均为 `94cc4747081ff9196124ee020e47d455985553c6`，版本字符串仍为 `0.15.0-p15`、OpenAPI `v2-p15`。教师/学生/管理资产分别为 `index-DUhybmdR.js` / `index-CpBEKMsl.js` / `index-BnVNZ0fW.js`。证据 `deployment-fingerprint.json`、`student-health.json`、`admin-health.json`、`deployment-final-fingerprint.json`。前端未暴露可独立证明的提交号。
+
+### 结果与执行证据
+
+| 编号 | 场景 / 证据层次 | 操作、实际结果 | 结论 / 关键证据 |
+|---|---|---|---|
+| R6-01 | AI 多选生成→编辑→保存重开→判分（浏览器+网络） | 指令严格要求 4 道 MULTIPLE_CHOICE、每题 4 选项且正确 AB，另 1 道编程。实际返回 4 道多选，答案均 `["0","1"]`，解析与选项一致；教师为 checkbox，逐题重开仍为 AB。学生答 AB / A / ABC / 空白，刷新与延期后均恢复。交卷后教师分别显示正确/未得分/未得分/未作答，学生发布后分别 1/0/0/0；选择题 20/80，编程 20/20，总分 40/100。 | **已修复，通过**。`ai-generated-multiple-choice`、`draft-reopen-a`、`reopened-choice-editors.json`、`student-ai-multiple-before-answer`、`student-multiple-selections`、`extension-restored-controls-settled`、`teacher-ai-multiple-grading`、`student-published-ai-grading`。 |
+| R6-02 | 隐藏用例隔离（浏览器+响应扫描） | 教师隐藏数据为输入 `483721 629143`、输出 `1112864`。学生作答前、编程页、最终运行、整体提交、已发布正式结果展开等页面及捕获响应扫描均无三标记。最终执行 48 隐藏项仅返回 number=2、passed=true，无 input/expected/actual。教师评审能看到隐藏明细。 | **通过（上述已观察范围）**。`teacher-hidden-case`、`program-final-judgement`、`student-published-program-details`；`evidence-summary.json` 的 `student_hidden_scan`。 |
+| R6-03 | 已发布报告标签（浏览器） | 复用“Python编程与Word报告续测”，成绩锁定，列表及详情为已发布，无“AI 建议待确认”。 | **保持通过**。`published-report-status.txt/.png`。 |
+| R6-04 | 联网搜索、正文和引用（浏览器+消息响应） | 学习助手中明确请求 Python 官方 sorted 稳定性、实际联网和读取正文、标题/URL/原文引用。最终无所需来源；消息 `web_search={provider:BING,status:FAILED,error_code:UNEXPECTED_CONTENT_TYPE}`，citations/web_sources/tool_calls 均空；页面直接显示 read_web_page 的 DSML 原始文本及“联网搜索服务暂时不可用”。 | **失败；错误诊断较 R5 有改善**。`assistant-search-result`及网络，消息 `01M9871R2W85NK09DPKXZ1FM1T`，trace `1622f5fa27135d4cf1b45510b18d72d3`。这是平台诊断，未独立观测外部 HTTP/正文读取；不把 DSML 或 URL 自动成链接当成工具成功。未执行认证/超时/真正零结果等故障注入。 |
+| R6-05 | 原待审申请批准（浏览器+只读复核） | 教师课程→延期申请，能看到指定学生、申请时间、原因、原截止 12/14 23:59、拟延至 12/15 23:59。填写备注批准，200；原申请 APPROVED、row_version=2、1 条 APPROVE。学生原 PENDING 状态已展示，批准后有效截止 12/15 23:59且可继续答题。 | **入口、列表和批准通过；PENDING 展示已修复**。`extension-list-before`、`extension-student-pending`、`extension-approved`、`extension-approved-history`、`extension-approved-api.json`、`extension-student-approved`。 |
+| R6-06 | 拒绝不改期限（浏览器+只读复核） | 原任务再申请至 12/16 23:59，原因标回归R6；教师拒绝，REJECTED、1 条 REJECT、effective_deadline=null。学生实际截止仍为已生效的 12/15 23:59，可继续答题，未变为请求的 12/16。 | **通过**。`extension-reject-request-form`、`extension-reject-request-pending`、`extension-rejected-with-stale-review`、`extension-student-after-reject`、`extension-final-api.json`。 |
+| R6-07 | 重复/过时审批（两个独立教师页面+网络） | 为原任务新增回归申请，两页同时读 PENDING/版本1并打开审核。A 页先拒绝；旧 B 页再批准，真实 POST /decide 返回 409 `TASK_EXTENSION_CONFLICT`、status=REJECTED，UI 提示“申请状态已更新”并禁用决定按钮。只读最终记录仍版本2、只有1次拒绝；原有效截止仍12/15。 | **通过**。`duplicate-decision-request-pending`、`duplicate-decision-first-reject`、`duplicate-decision-stale-approve-rejected`、`extension-verified-final-api.json`、`original-task-final-deadline`。trace `042e332af9f5aba816d2179f1dff286a`。同页重复面板的按钮禁用另有 `extension-repeat-controls-disabled`，不以此替代跨页冲突测试。 |
+| R6-08 | 到期→批准→作答权限恢复（浏览器+网络） | 仅将本轮专用 R6 实验截止设为12/07 20:00，确认只读；恢复至20:28，学生在到期前申请至12/17 23:59，等待自然到期。20:28后学生显示已截止、只读及待审，教师20:28:51批准。学生刷新为可继续答题、16个checkbox可编辑，已保存 AB/A/ABC/空白随后恢复，并成功整体交卷。 | **通过**。`extension-expired-test-deadline`、`expired-before-extension`、`near-expiry-extension-pending`、`expired-pending-before-approval`、`expired-extension-approved`、`expired-extension-reopened-detail`、`extension-restored-controls-settled`、`overall-submit-confirm-ready`。未改系统时间。 |
+| R6-09 | 未发布草稿并发（双页面+网络） | 选章节、有效起止时间、环境、完整5题并先201创建 DRAFT/version1。A、B读取该草稿；A带If-Match1保存200→版本2，B旧页If-Match1保存412，提示资源被其他请求修改，B未保存指导保留。A重开内容仍为A。随后才发布。 | **保持通过**。`draft-save-result`、`draft-reopen-a`、`concurrency-a-saved`、`concurrency-b-conflict`、`concurrency-final-reopen`。不是已发布实验拒绝编辑测试。 |
+| R6-10 | 超时/自动保存恢复/再次运行（浏览器+执行响应） | 新任务代码 while True/pass，执行45 TIMEOUT/8752ms；刷新重开恢复该代码；执行46 TIMEOUT/8345ms。改正常求和，自测47 PASSED/3869ms、stdout=3；最终运行48 PASSED/5075ms、两例全过，题目锁定。 | **浏览器功能通过**。`timeout-run-1`、`timeout-code-restored-verified`、`timeout-run-2`、`normal-run-after-timeout`、`program-final-judgement`及网络。较早 `timeout-code-restored` 是误停留选择题的过程截图，不作为恢复证据；以带 verified 的文件为准。用户排除资源/Docker后不做容器回收结论。 |
+| R6-11 | 管理员重复/错误行导入（浏览器+网络） | 5行CSV：已存在学号、新合法学生、空学号、空姓名、文件内重复新学号。实际成功1、失败4，显示真实文件行2–6及对应原因；原202612079901仍为“回归批量甲”，未被覆盖。 | **保持通过**。`import-errors.csv`、`admin-import-preview-ready`、`admin-import-result`、`admin-existing-unchanged`。较早 `admin-import-preview` 为面板未展开过程，不能替代ready截图。 |
+| R6-12 | 真下载→错误码→激活→登录（浏览器下载+文件核验） | 捕获真实学生账号激活码.xlsx，仅1条成功行202612079961/回归R6激活学生，码非空、有效期7天；错误码拦截，下载真实码激活成功，用新密码和学号登录，管理端回显正常。 | **保持通过**。`activation-file-check.json`（含SHA-256与北京时间到期转换）、`activation-invalid-code`、`activation-success`、`activated-account-login`、`admin-activated-account`。原xlsx和账号凭据仅保留private文件。 |
+| R6-13 | 环境同名/超长（浏览器+网络） | 输入160字，控件保留120字，maxlength=120，未保存长名。再以已有名python镜像-测试01新建100mCPU/64MiB，POST201，独立新ID，原1000/1024记录与既有100/64记录仍在。 | **长度限制通过；同名允许，需求待明确**。`environment-name-length`、`environment-name-boundary.json`、`environment-duplicate-name-saved`。未进行接口绕过长度测试或资源调度测试。 |
+
+### 本轮缺陷、复现步骤与判定边界
+
+**BUG-R6-01（P1验收失败）：搜索无真实来源；BUG-R6-02（P2）：工具协议文本直接外显。**
+
+1. 原学生首页→学习助手→核心流程测试课程。
+2. 输入“请实际联网搜索并读取 Python 官方文档 sorted() 稳定性说明（docs.python.org/3/library/functions.html#sorted 或 howto/sorting.html）。返回真实网页标题、可点击官方URL、网页正文原文引用……不要编造已搜索”，发送。
+3. 等待完成。实际回答是包含 read_web_page 的 DSML calls/invoke/parameter 原始文本，下面显示搜索服务不可用；没有可靠网页正文/引用。原始文本中的URL可能被Markdown自动链接，不能作为成功读取网页证据。
+4. 消息诊断为BING/FAILED/UNEXPECTED_CONTENT_TYPE，来源、引用及结构化工具调用为空。预期成功时有实际来源和引用；失败时用户可理解且准确区分失败，不展示原始工具协议。外部HTTP状态、响应头和正文读取日志未在本轮观测，不能把这一错误再归因为认证、网络或具体服务配置。
+
+**BUG-R6-03（P2，新界面问题）：延期弹窗重复渲染两套列表和审核表单。**
+
+1. 教师进入课程→“延期申请”，等待列表加载完成。
+2. 同一申请在上、下两块“实验延期申请”列表各出现一次，中间还有“返回教学班管理”。两块筛选各自独立，切上方“全部状态”时下方仍为待审核。
+3. 两块分别点击“审核延期”，同一申请可打开两个表单。真实截图 `extension-list-before.png` 已视觉确认，`extension-approved-history`和`extension-rejected-with-stale-review`展示筛选/表单分离。
+4. 后端审批结果仍正确，重复提交保护通过；本缺陷是界面重复与状态分裂，不能再说“教师无入口”。
+
+**BUG-R6-04（P2，部分修复后的残留）：学生批准/拒绝结果不可见。**
+
+1. 原学生任务已PENDING时，详情正确显示待审核、拟延至和原因，此项较R5修复。
+2. 教师批准后刷新，截止更新，但没有“已批准”、教师备注或审批历史，只重新出现“申请延期”。
+3. 再申请并由教师拒绝，刷新仍无“已拒绝”或拒绝原因；学生只能看到原有效期限和再次申请按钮。教师列表/只读响应已有APPROVED/REJECTED事实。
+4. 期限及权限正确，状态反馈部分失败；证据 `extension-student-approved`、`extension-student-after-reject`、`original-task-final-deadline`、`extension-verified-final-api.json`。
+
+**OBS-R6-05（生成内容问题，需修复评估）：AI指导含正确答案。**
+
+1. 按R6-01要求每题正确AB，生成4道多选。
+2. 实际实验指导写“每题4个选项，正确答案均为A、B”，保存草稿并重开仍保留。题型、答案和解析本身正确，隐藏用例没有泄露。
+3. 指导属于学生可见字段，存在答案泄露风险；本轮进行并发测试时已把指导换成“回归R6并发A…”，发布给学生的是替换后的内容。因此本轮只确认教师生成/草稿内容问题，不宣称已实测未经清理发布后的学生泄露。证据 `ai-generated-multiple-choice`、`draft-reopen-a`及网络。
+
+**范围观察：** 任务到期并完成答卷加载后，学生详情“申请延期”入口消失（`expired-detail-no-request`）。本轮通过到期前申请、到期后审批完成权限链路；是否必须允许到期后首次申请需产品规则确认，暂不直接定缺陷。
+
+### 数据、未完成项与本轮更正
+
+- 新实验“回归R6-AI多选并发-20261207”：设计/发布ID `01M98726TMZMW31JCH16XJKSPM`；任务 `01M9875N0TSB7WW3F5CKRTYE4A`；编程题 `01M9875MYPHZXV2WQWESTF8Y1G`。先完成草稿并发，再发布；测试时将发布截止设为12/07 20:28，单独延期至12/17 23:59，最终已整体交卷并发布40/100成绩。发布级截止仍20:28，学生有效截止曾延至12/17；两者不混用。
+- 原申请 `01M97SWKJCCP122NA8GPSYVXZX` 已批准（此前历史“未审批”不再适用），原任务有效截止12/15 23:59，未整体交卷。新增拒绝申请 `01M986Y24HT3J2GQC2KCQ3D82X` 与跨页冲突申请 `01M987WMDFH3GYP9CWTM38XQGF` 均REJECTED、只有1条决定；R6过期恢复申请 `01M987FT18Z243Y40TJB61WAWE` 为APPROVED。
+- 新学生202612079961/回归R6激活学生已激活并登录；202612079962未创建。最后学生会话已切回原测试学生。新增同名环境ID `01M987VN9QC8M350QAJD34F0HV` 仅用于回归，100mCPU/64MiB；未覆盖原环境。
+- 用户明确排除资源调度、Docker、部署，本轮未连接服务器、重启或清理容器；没有容器/进程/额度回收结论，也不据配额或页面恢复判定泄漏。
+- 仍未通过：联网搜索成功、网页正文和可靠引用；其他搜索故障类别未独立演练。延期决定状态展示与重复UI待修复；AI指导包含答案需处理。同名唯一性、到期后首次申请的产品规则待明确；超长名称绕过浏览器接口未测试。第五轮已通过场景不抹除，本轮已覆盖的项目以上表为准。
+- 过程中的选择器不匹配、日期控件未填入、加载尚未完成、草稿答案异步恢复前短暂0/4等不计作缺陷；最终等待数据恢复后才判定。脚本失败不等于产品失败。`evidence-summary.json`只汇总实际响应；本轮原始证据、截图均保留。

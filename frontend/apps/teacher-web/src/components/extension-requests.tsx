@@ -37,27 +37,29 @@ export function ExtensionRequests({ courseId }: { courseId: string }) {
     },
   });
   const stale = Boolean(target && requests.data?.find(row => row.public_id === target.public_id)?.row_version !== target.row_version);
-  return <Panel title={<h2>实验延期申请</h2>} actions={<>
-    <button type="button" className="btn sm" aria-pressed={status === "PENDING"} disabled={review.isPending}
-      onClick={() => { setStatus("PENDING"); setTarget(null); }}>待审核</button>
-    <button type="button" className="btn sm" aria-pressed={status === "ALL"} disabled={review.isPending}
-      onClick={() => { setStatus("ALL"); setTarget(null); }}>全部状态</button>
-  </>}>
+  return <Panel className="extension-requests-panel" title={<h2>实验延期申请</h2>}>
+    <div className="extension-request-filters" role="group" aria-label="筛选延期申请">
+      <button type="button" className="btn sm" aria-pressed={status === "PENDING"} disabled={review.isPending}
+        onClick={() => { setStatus("PENDING"); setTarget(null); }}>待审核</button>
+      <button type="button" className="btn sm" aria-pressed={status === "ALL"} disabled={review.isPending}
+        onClick={() => { setStatus("ALL"); setTarget(null); }}>全部状态</button>
+    </div>
     <RequestStateView loading={requests.isPending} error={requests.error} onRetry={() => void requests.refetch()}
       empty={!requests.data?.length} emptyState={<p className="empty">{status === "PENDING" ? "当前没有待审核的延期申请。" : "本课程暂无延期申请。"}</p>}>
       <ul className="work-list">
         {requests.data?.map(row => <li className="work-row extension-request-row" key={row.public_id}>
-          <span><strong>{row.student_name}{row.student_number ? ` · ${row.student_number}` : ""}</strong>
+          <div className="extension-request-summary">
+            <strong>{row.student_name}{row.student_number ? ` · ${row.student_number}` : ""}</strong>
             <span className="small">{row.publication_title} · 申请于 {formatDateTime(row.created_at)}</span>
             <span className="small">原截止：{formatDateTime(row.original_deadline)} → 申请截止：{formatDateTime(row.requested_deadline)}</span>
             <span className="small">申请理由：{row.reason}</span>
             {row.decisions.map(item => <span className="small" key={item.public_id}>
               {item.decision === "APPROVE" ? "批准" : "拒绝"}于 {formatDateTime(item.created_at)}{item.reason ? ` · ${item.reason}` : ""}
             </span>)}
-          </span>
-          <StatusBadge tone={row.status === "PENDING" ? "warn" : row.status === "APPROVED" ? "good" : "neutral"}>{labels[row.status]}</StatusBadge>
-          {row.status === "PENDING" && <button type="button" className="btn sm" disabled={review.isPending}
-            onClick={() => { setTarget(row); setReason(""); }}>审核延期</button>}
+          </div>
+          <div className="extension-request-status"><StatusBadge tone={row.status === "PENDING" ? "warn" : row.status === "APPROVED" ? "good" : "neutral"}>{labels[row.status]}</StatusBadge></div>
+          <div className="extension-request-action">{row.status === "PENDING" && <button type="button" className="btn sm" disabled={review.isPending}
+            onClick={() => { setTarget(row); setReason(""); }}>审核延期</button>}</div>
         </li>)}
       </ul>
     </RequestStateView>

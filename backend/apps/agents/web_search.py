@@ -1,12 +1,13 @@
 """Bounded, read-only public search with an independent RSS fallback."""
 
+import base64
 import json
 import logging
 import re
 import time
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 import httpx
 from django.conf import settings
@@ -60,8 +61,102 @@ def _public_link(value: str) -> bool:
         return False
 
 
+def _bing_link(value: str) -> str:
+    """Decode Bing's public result redirect, keeping the actual source URL."""
+    try:
+        parsed = urlsplit(urljoin(BING_URL, value))
+        if parsed.hostname in {"www.bing.com", "bing.com"} and parsed.path == "/ck/a":
+            encoded = parse_qs(parsed.query).get("u", [""])[0]
+            if not encoded.startswith("a1"):
+                return ""
+            encoded = encoded[2:]
+            value = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode("utf-8")
+        return value if _public_link(value) else ""
+    except (ValueError, UnicodeError):
+        return ""
+
+
+class _BingResults(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.results: list[RetrievalCandidate] = []
+        self.depth = 0
+        self.container = 0
+        self.heading = False
+        self.paragraph = False
+        self.skip = 0
+        self.title: list[str] = []
+        self.text: list[str] = []
+        self.url = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "li":
+            self.depth += 1
+            if not self.container and "b_algo" in (attributes.get("class") or "").split():
+                self.container = self.depth
+                self.title, self.text, self.url = [], [], ""
+        if tag in {"script", "style"}:
+            self.skip += 1
+        if self.container and not self.skip:
+            if tag == "h2":
+                self.heading = True
+            if tag == "p":
+                self.paragraph = True
+            if tag == "a" and self.heading and not self.url:
+                self.url = _bing_link(attributes.get("href") or "")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"script", "style"}:
+            self.skip = max(0, self.skip - 1)
+        if tag == "h2":
+            self.heading = False
+        if tag == "p":
+            self.paragraph = False
+        if tag == "li":
+            if self.container == self.depth:
+                title = re.sub(r"\s+", " ", "".join(self.title)).strip()
+                snippet = re.sub(r"\s+", " ", " ".join(self.text)).strip()
+                if title and snippet and self.url:
+                    self.results.append(RetrievalCandidate(
+                        source_version_id=f"web:bing:{len(self.results) + 1}",
+                        title=title[:180], snippet=snippet[:1200], score=0, url=self.url,
+                    ))
+                self.container = 0
+                self.heading = self.paragraph = False
+            self.depth = max(0, self.depth - 1)
+
+    def handle_data(self, data: str) -> None:
+        if self.container and not self.skip:
+            if self.heading:
+                self.title.append(data)
+            if self.paragraph:
+                self.text.append(data)
+
+
+def _bing_html(content: bytes, count: int) -> SearchResults:
+    html = content.decode("utf-8", errors="replace")
+    if any(marker in html.lower() for marker in (
+        "captcha", "challenge-form", "verify you are human", "验证你是真人", "验证您是真人",
+    )):
+        raise SearchUnavailable("BING", "VERIFICATION_REQUIRED")
+    parser = _BingResults()
+    parser.feed(html)
+    rows = []
+    seen: set[str] = set()
+    for row in parser.results:
+        if row.url not in seen:
+            seen.add(row.url)
+            rows.append(row)
+    if not rows and not any(marker in html for marker in (
+        'class="b_no"', "There are no results for", "找不到与此相关的结果", "没有与此相关的结果",
+    )):
+        raise SearchUnavailable("BING", "UNRECOGNIZED_SEARCH_PAGE")
+    return SearchResults(rows[:count], provider="BING")
+
+
 def bing_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
-    """Read the public RSS endpoint; never follow result links in the search adapter."""
+    """Read public RSS or HTML results; never follow result links in this adapter."""
     count = max(0, min(limit, 5))
     if not query.strip() or not count:
         return []
@@ -70,11 +165,13 @@ def bing_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
         with httpx.stream(
             "GET", BING_URL, params={"q": query.strip()[:200], "format": "rss"},
             timeout=5, follow_redirects=False,
-            headers={"Accept": "application/rss+xml, application/xml, text/xml"},
+            headers={"Accept": "application/rss+xml, application/xml, text/xml, text/html",
+                     "User-Agent": "Mozilla/5.0"},
         ) as response:
             response.raise_for_status()
-            if not any(kind in response.headers.get("content-type", "") for kind in (
-                "application/rss+xml", "application/xml", "text/xml",
+            content_type = response.headers.get("content-type", "").lower()
+            if not any(kind in content_type for kind in (
+                "application/rss+xml", "application/xml", "text/xml", "text/html",
             )):
                 raise SearchUnavailable("BING", "UNEXPECTED_CONTENT_TYPE")
             content = bytearray()
@@ -84,6 +181,8 @@ def bing_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
                     raise SearchUnavailable("BING", "RESPONSE_TOO_LARGE")
                 if time.monotonic() - started > 6:
                     raise SearchUnavailable("BING", "TIMEOUT")
+        if "text/html" in content_type:
+            return _bing_html(content, count)
         # Search feeds have no DTD; do not process externally supplied entities.
         if b"<!DOCTYPE" in content.upper() or b"<!ENTITY" in content.upper():
             raise SearchUnavailable("BING", "INVALID_RESPONSE")

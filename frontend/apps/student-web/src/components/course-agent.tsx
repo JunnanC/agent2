@@ -225,6 +225,9 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
 }
 
 function assistantText(value: string): string {
+  if (/DSML|<\s*\/?\s*(?:function_calls|tool_calls?|invoke|parameter)\b|\[\s*TOOL_CALLS\s*\]/i.test(value)) {
+    return "本次回答未能正常生成，请重试。";
+  }
   return value.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "")
     .replace(/^(?:#{1,6}\s*|\*\*)?(?:导读|阅读导引|内容导读)(?:\*\*)?[^\n]*\n?[\s\S]*?(?=\n\n|\n#{1,6}\s|$)/gm, "").trim();
 }

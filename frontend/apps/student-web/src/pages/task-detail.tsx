@@ -57,10 +57,25 @@ export function TaskDetail() {
     <Panel>
       <StatusBadge tone={taskStatusTone(current.status)}>{current.submitted_at ? "已提交" : review ? "已截止" : studentTaskStatus(current)}</StatusBadge>
       <p>开放 {formatDateTime(current.window_start)} · 截止 {formatDateTime(current.effective_deadline)}</p>
-      {pendingExtension && <div className="subtle" role="status">
-        <strong>延期申请待审核</strong>：申请至 {formatDateTime(pendingExtension.requested_deadline)}。
-        {pendingExtension.reason && <span> 原因：{pendingExtension.reason}</span>}
-      </div>}
+      {extensions.isPending && <p role="status">正在读取延期申请…</p>}
+      {extensions.isError && <ErrorState error={extensions.error} title="无法读取延期申请"
+        onRetry={() => void extensions.refetch()} />}
+      {Boolean(extensions.data?.length) && <section aria-label="延期申请记录">
+        <h2>延期申请记录</h2>
+        <ul className="plain-list">{extensions.data?.map(item => <li key={item.public_id}>
+          <p {...(item.status === "PENDING" ? { role: "status" } : {})}>
+            <strong>{({ PENDING: "延期申请待审核", APPROVED: "延期申请已批准", REJECTED: "延期申请已拒绝", CANCELLED: "延期申请已取消" })[item.status]}</strong>
+            ：申请至 {formatDateTime(item.requested_deadline)}。
+          </p>
+          <p className="subtle">申请时间：{formatDateTime(item.created_at)} · 原截止：{formatDateTime(item.original_deadline)}</p>
+          <p>申请原因：{item.reason || "未填写"}</p>
+          {item.status === "APPROVED" && item.effective_deadline && <p>本次批准至：{formatDateTime(item.effective_deadline)}</p>}
+          {item.decisions.map(decision => <p key={decision.public_id}>
+            {decision.decision === "APPROVE" ? "批准" : "拒绝"}时间：{formatDateTime(decision.created_at)}
+            <span> · 教师备注：{decision.reason || "未填写"}</span>
+          </p>)}
+        </li>)}</ul>
+      </section>}
       {!review && assessment.isFetching && action.label === "查看答卷" && <p role="status">正在载入答卷…</p>}
       {!review && assessment.isError && action.label === "查看答卷" && <ErrorState error={assessment.error}
         onRetry={() => void assessment.refetch()} title="无法读取答卷" />}
@@ -68,7 +83,7 @@ export function TaskDetail() {
         ? <p>{current.workspace_available ? "选择题、编程题和实验报告分别保存、计分，完成后整体提交。" : "进入答题页面查看作答与提交记录。"}</p>
         : <p role="status">此任务使用已停用的工作区格式，请联系教师重新发布。</p>)}
       {current.blockers.map((blocker, index) => <p key={index}>{blocker.reason ?? blocker.detail ?? blocker.code}</p>)}
-      {canExtend && <Button onClick={() => setExtensionOpen(true)}>申请延期</Button>}
+      {canExtend && <Button disabled={!extensions.isSuccess} onClick={() => setExtensionOpen(true)}>申请延期</Button>}
     </Panel>
     {review && <AssessmentReview key={taskId} taskId={taskId} data={review} />}
     {!review && current.course_id && <CourseAgent key={taskId} courseId={current.course_id} taskId={taskId} />}

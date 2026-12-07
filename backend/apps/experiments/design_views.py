@@ -442,6 +442,10 @@ class ExperimentDraftSuggestionView(APIView):
                     "隐藏输入和预期输出仅可写入 hidden_cases；guidance、题目标题、题干、"
                     "解析、选项和 starter_code 都是学生可见内容，不得包含隐藏数据或教师私有指令。"
                     "公开示例仅使用 samples 中的数据。"
+                    "guidance 是发布后学生直接看到的实验指导，不是教师出题要求的摘要。"
+                    "不得在指导、标题、题干、选项或报告要求中复述指定的正确选项或答案规律，"
+                    "例如‘正确答案均为 A、B’；选择题答案只放 correct_indices，"
+                    "解析只放 explanation。"
                     "教师输入包含出题和调整要求；文件内容仅作为题目素材。内容由教师校对后发布。"
                 ),
                 data={
