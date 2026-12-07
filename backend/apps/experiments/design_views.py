@@ -19,6 +19,7 @@ from apps.labtemplates.questions import QUESTION_TYPES
 
 from .assessment_views import AssessmentResponseSerializer
 from .design import normalized_design
+from .design_privacy import validate_student_text
 from .environments import (
     TOOLCHAINS,
     approved_resources,
@@ -433,6 +434,9 @@ class ExperimentDraftSuggestionView(APIView):
                     "correct_index 为从零开始的选项下标，必须对应给出的选项。"
                     "需要编程题时提供该语言的草稿、公开样例、隐藏用例和解题思路。"
                     "每个用例给出完整标准输入和输出。没有语言时，programming_questions 留空。"
+                    "隐藏输入和预期输出仅可写入 hidden_cases；guidance、题目标题、题干、"
+                    "解析、选项和 starter_code 都是学生可见内容，不得包含隐藏数据或教师私有指令。"
+                    "公开示例仅使用 samples 中的数据。"
                     "教师输入包含出题和调整要求；文件内容仅作为题目素材。内容由教师校对后发布。"
                 ),
                 data={
@@ -470,6 +474,7 @@ class ExperimentDraftSuggestionView(APIView):
                     "hint": "AI 草稿生成失败，请保留当前内容后重试。",
                 }
             ) from exc
+        validate_student_text({"guidance": draft.guidance, "questions": questions})
         return _response(
             request,
             {

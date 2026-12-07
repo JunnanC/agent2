@@ -7,6 +7,7 @@ from apps.core.errors import StateConflict
 from apps.core.identifiers import new_ulid
 from apps.labtemplates.questions import CHOICE_TYPES, ENTRYPOINTS, normalize_question, project_files
 
+from .design_privacy import validate_student_text
 from .environments import config_for, validate_environment
 from .models import TaskPublication, TeachingEnvironment
 
@@ -26,6 +27,7 @@ def normalized_design(
     if not any(Decimal(value) > 0 for value in points.values()):
         raise StateConflict(detail={"part_maxima": "at_least_one_part_required"})
 
+    validate_student_text(data)
     for position, item in enumerate(data["questions"], 1):
         kind = item["task_type"]
         if kind in CHOICE_TYPES:
@@ -81,6 +83,19 @@ def direct_content(publication: TaskPublication) -> tuple[dict[str, Any], dict[s
     from .services import _json_digest
 
     spec = publication.experiment_spec
+    validate_student_text({
+        **spec,
+        "title": publication.title,
+        "description": publication.description,
+        "questions": [{
+            **item,
+            "samples": item["question_spec"].get("samples", []),
+            "hidden_cases": item["marking_spec"].get("hidden_cases", []),
+            "explanation": item["marking_spec"].get("explanation", ""),
+            "options": item["question_spec"].get("options", []),
+            "starter_code": item["question_spec"].get("starter_files", {}),
+        } for item in spec["questions"]],
+    })
     environment = publication.environment
     programming = any(item["task_type"] == "PROGRAMMING" for item in spec["questions"])
     config: dict[str, Any] = {}

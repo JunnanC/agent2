@@ -36,7 +36,7 @@ export function AssessmentReportReview({
             <span className="assessment-review-queue-student">{row.student_name}</span>
             <strong>{row.title}</strong>
             <small>{partStatus[row.status]} · {formatDateTime(row.submitted_at)}
-              {direct && row.review_status && ` · ${reviewLabel[row.review_status] ?? row.review_status}`}</small>
+              {direct && (row.released_at || row.review_status) && ` · ${displayReviewLabel(row.review_status, row.released_at)}`}</small>
           </button>)}
         </div>
       </section>
@@ -50,6 +50,10 @@ export function AssessmentReportReview({
 const reviewLabel: Record<string, string> = {
   QUEUED: "AI 待批阅", RUNNING: "AI 批阅中", READY: "AI 建议待确认", FAILED: "AI 批阅失败",
 };
+function displayReviewLabel(status?: string, releasedAt?: string | null) {
+  if (!status) return releasedAt ? "已发布" : "";
+  return releasedAt ? "已发布" : (reviewLabel[status] ?? status);
+}
 
 function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: string; direct: boolean }) {
   const toast = useToast();
@@ -155,8 +159,8 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
         </div>
       </div>
       {data.feedback && <p>已保存评语 · {data.feedback}</p>}
-      {direct && data.review_status && <p role="status">{reviewLabel[data.review_status]}</p>}
-      {direct && data.review_status === "FAILED" && <p>AI 批阅失败，可在上方重试批阅，也可直接人工评分后发布。</p>}
+      {direct && (data.released_at || data.review_status) && <p role="status">{displayReviewLabel(data.review_status, data.released_at)}</p>}
+      {direct && !data.released_at && data.review_status === "FAILED" && <p>AI 批阅失败，可在上方重试批阅，也可直接人工评分后发布。</p>}
       {direct && data.ai_review?.score != null && !data.released_at && <button className="btn" type="button"
         onClick={() => { setScore(data.ai_review!.score ?? ""); setFeedback(data.ai_review!.feedback ?? ""); setComments(data.ai_review!.comments ?? []); }}>采用 AI 建议填入评分</button>}
       {data.released_at && <p>已发布 · {data.signer} · {formatDateTime(data.released_at)}</p>}

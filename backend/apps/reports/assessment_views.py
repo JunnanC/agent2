@@ -163,6 +163,7 @@ class TeachingReportListView(APIView):
                 "title": report.task.publication.title,
                 "status": report.status,
                 "review_status": report.review_status,
+                "released_at": report.task.publication.grades_published_at,
                 "submitted_at": report.submitted_at,
             }
             for report in reports[:500]

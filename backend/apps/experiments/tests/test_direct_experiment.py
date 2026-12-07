@@ -10,7 +10,12 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from apps.accounts.tests.helpers import create_user
-from apps.agents.lab_agent import AnswerExplanation, ProgrammingAnswerExplanation, WordReview
+from apps.agents.lab_agent import (
+    AnswerExplanation,
+    LabDraft,
+    ProgrammingAnswerExplanation,
+    WordReview,
+)
 from apps.core.models import ObjectAsset
 from apps.experiments.grades import task_grades
 from apps.experiments.models import (
@@ -523,6 +528,9 @@ class TestDirectExperiment(TestCase):
             review_word_report(report.pk, report.asset_id, report.row_version)
         report.refresh_from_db()
         assert report.review_status == "READY"
+        queue_path = self.course_url + "/experiment-reports"
+        queue = self.teacher.get(queue_path, **self.teacher_headers).json()["data"]["rows"]
+        assert queue[0]["released_at"] is None
         hidden = client.get(path + "/report", **headers)
         assert b"Check the font" not in hidden.content
         assert hidden.json()["data"]["score"] is None
@@ -541,6 +549,12 @@ class TestDirectExperiment(TestCase):
             value = response.json()["data"]["grades_published_at"]
             assert value and (released_at is None or released_at == value)
             released_at = value
+        queue = self.teacher.get(queue_path, **self.teacher_headers).json()["data"]["rows"]
+        assert queue[0]["released_at"] == released_at
+        detail = self.teacher.get(
+            self.course_url + f"/tasks/{task.public_id}/report", **self.teacher_headers,
+        ).json()["data"]
+        assert detail["released_at"] == released_at
         grade = client.get(path + "/published-grade", **headers).json()["data"]
         assert grade["max_score"] == "100.00"
         assert grade["score"] == "65.00"
@@ -699,6 +713,7 @@ class TestDirectExperiment(TestCase):
         saved = response.json()["data"]
         publication = TaskPublication.objects.get(public_id=saved["public_id"])
         assert publication.course_chapter == chapter
+
         path = self.course_url + "/experiment-designs/" + publication.public_id
         assert (
             self.teacher.get(path, **self.teacher_headers).json()["data"]["course_chapter_id"]
@@ -739,3 +754,90 @@ class TestDirectExperiment(TestCase):
         assert response.status_code == 409, response.content
         publication.refresh_from_db()
         assert publication.course_chapter == chapter
+
+    def test_ai_draft_rejects_private_guidance_and_keeps_safe_public_samples(self) -> None:
+        draft_data = {
+            "guidance": "公开输入 1 2 输出 3；隐藏用例 -1 4 → 3",
+            "report_requirements": "",
+            "programming_questions": [{
+                "title": "求和", "description": "读取两个整数并输出其和。",
+                "explanation": "将两个整数相加。", "starter_code": "",
+                "samples": [{"input": "1 2", "output": "3"}],
+                "hidden_cases": [{"input": "-1 4", "output": "3"}],
+            }],
+        }
+        with patch("apps.agents.lab_agent.structured_lab_response") as model:
+            model.return_value = LabDraft.model_validate(draft_data)
+            request = {
+                "purpose": "公开输入 1 2 预期 3，隐藏输入 -1 4 预期 3",
+                "language": "python", "choice_count": 0, "programming_count": 1,
+            }
+            path = self.course_url + "/experiment-designs/suggest"
+            blocked = self.teacher.post(
+                path, request, content_type="application/json",
+                HTTP_IDEMPOTENCY_KEY="leaky-ai-draft", **self.teacher_headers,
+            )
+            assert blocked.status_code == 409, blocked.content
+            assert blocked.json()["error"]["detail"]["student_content"] == "hidden_case_leak"
+            assert b"-1 4" not in blocked.content
+            draft_data["guidance"] = "公开输入 1 2 输出 3；计算整数之和。"
+            model.return_value = LabDraft.model_validate(draft_data)
+            response = self.teacher.post(
+                path, request, content_type="application/json",
+                HTTP_IDEMPOTENCY_KEY="safe-ai-draft", **self.teacher_headers,
+            )
+            assert response.status_code == 200, response.content
+            assert response.json()["data"]["guidance"] == draft_data["guidance"]
+            assert response.json()["data"]["questions"][0]["hidden_cases"] == [
+                {"input": "-1 4", "output": "3"},
+            ]
+
+    def test_save_and_publish_guard_private_data_in_existing_drafts(self) -> None:
+        publication = self.make_publication(program=True, report_max="0")
+        TaskPublication.objects.filter(pk=publication.pk).update(status="DRAFT")
+        publication.refresh_from_db()
+        now = timezone.now()
+        body = {
+            "title": "求和", "guidance": "隐藏输入 -1 4 → 3",
+            "environment_id": publication.environment.public_id,
+            "window_start": now.isoformat(),
+            "window_end": (now + timedelta(hours=1)).isoformat(),
+            "part_maxima": {"CHOICE": "0", "PROGRAMMING": "100", "REPORT": "0"},
+            "questions": [{
+                "task_type": "PROGRAMMING", "title": "求和", "description": "相加。",
+                "samples": [{"input": "1 2", "output": "3"}],
+                "hidden_cases": [{"input": "-1 4", "output": "3"}],
+            }],
+        }
+        path = self.course_url + "/experiment-designs"
+        for suffix in ("", "/" + publication.public_id):
+            response = getattr(self.teacher, "patch" if suffix else "post")(
+                path + suffix, body, content_type="application/json",
+                HTTP_IF_MATCH=f'"{publication.row_version}"',
+                HTTP_IDEMPOTENCY_KEY="leaky-draft" + suffix,
+                **self.teacher_headers,
+            )
+            assert response.status_code == 409, response.content
+            assert response.json()["error"]["detail"]["student_content"] == "hidden_case_leak"
+        body["guidance"] = "公开输入 1 2 输出 3。"
+        saved = self.teacher.patch(
+            path + "/" + publication.public_id, body, content_type="application/json",
+            HTTP_IF_MATCH=f'"{publication.row_version}"',
+            HTTP_IDEMPOTENCY_KEY="safe-draft", **self.teacher_headers,
+        )
+        assert saved.status_code == 200, saved.content
+        publication.refresh_from_db()
+        # Simulate a draft saved before the privacy guard was deployed.
+        spec = {**publication.experiment_spec, "guidance": "隐藏输入 -1 4 → 3"}
+        TaskPublication.objects.filter(pk=publication.pk).update(experiment_spec=spec)
+        before = publication.tasks.count()
+        response = self.teacher.post(
+            self.course_url + f"/experiments/{publication.public_id}/publish",
+            {}, content_type="application/json",
+            HTTP_IF_MATCH=f'"{publication.row_version}"',
+            HTTP_IDEMPOTENCY_KEY="publish-leaky-legacy-draft", **self.teacher_headers,
+        )
+        assert response.status_code == 409, response.content
+        assert response.json()["error"]["detail"]["student_content"] == "hidden_case_leak"
+        publication.refresh_from_db()
+        assert publication.status == "DRAFT" and publication.tasks.count() == before
