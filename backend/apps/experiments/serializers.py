@@ -42,6 +42,9 @@ class PublicationWriteSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=180)
     description = serializers.CharField(required=False, allow_blank=True)
     audience_mode = serializers.ChoiceField(choices=TaskPublication.AudienceMode.choices)
+    selected_enrollment_ids = serializers.ListField(
+        child=serializers.CharField(max_length=26), required=False, allow_empty=True,
+    )
     late_enrollment_policy = serializers.ChoiceField(
         choices=TaskPublication.LateEnrollmentPolicy.choices, required=False
     )
@@ -55,6 +58,11 @@ class PublicationWriteSerializer(serializers.Serializer):
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
         if attrs.get("publish_now") and "template_row_version" not in attrs:
             raise serializers.ValidationError({"template_row_version": "发布实验需要模板版本号"})
+        selected_audience = attrs["audience_mode"] == TaskPublication.AudienceMode.SELECTED
+        if attrs.get("publish_now") and selected_audience:
+            selected = attrs.get("selected_enrollment_ids", [])
+            if not selected:
+                raise serializers.ValidationError({"selected_enrollment_ids": "至少选择一名学生"})
         window_start = cast(datetime, attrs["window_start"])
         window_end = cast(datetime, attrs["window_end"])
         if window_end <= window_start:

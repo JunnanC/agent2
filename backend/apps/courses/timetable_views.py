@@ -38,6 +38,7 @@ from .tasks import run_timetable_import
 from .timetable_serializers import (
     AdministrativeClassMemberWriteSerializer,
     AdministrativeClassWriteSerializer,
+    CourseScheduleCollectionSerializer,
     CourseScheduleWeeksSerializer,
     GenericTimetableResponseSerializer,
     TeachingCourseTimetableResponseSerializer,
@@ -47,6 +48,7 @@ from .timetable_serializers import (
     TimetableUploadSerializer,
 )
 from .timetable_services import (
+    add_course_schedules,
     assign_administrative_class_member,
     create_administrative_class,
     create_timetable_import_job,
@@ -377,6 +379,22 @@ class TeachingCourseTimetableView(APIView):
             },
         )
 
+    @extend_schema(
+        request=CourseScheduleCollectionSerializer,
+        responses={201: GenericTimetableResponseSerializer},
+    )
+    def post(self, request: HttpRequest, course_id: str) -> Response:
+        from .views import _context
+
+        serializer = CourseScheduleCollectionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        schedules = add_course_schedules(
+            course_id=course_id, actor=request.user,
+            schedules=serializer.validated_data["schedules"],
+            context=_context(request),
+        )
+        return _response(request, [_schedule_data(item) for item in schedules], status=201)
+
 
 class TeachingCourseScheduleWeeksView(APIView):
     permission_classes = [IsTeachingPortal]
@@ -581,9 +599,5 @@ class PlatformTermClassesView(APIView):
                 )
         query = (params.get("q") or "").strip()
         if query:
-            courses = courses.filter(
-                Q(title__icontains=query)
-                | Q(timetable_code__icontains=query)
-                | Q(code__icontains=query)
-            )
+            courses = courses.filter(Q(title__icontains=query))
         return _response(request, _term_timetable(courses.distinct(), term, page))

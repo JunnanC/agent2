@@ -5,6 +5,7 @@ import { assessmentApi, type Task } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { Icon, Modal, RequestStateView, StatusBadge } from "@edu/ui";
 import { formatDateTime, studentTaskAccess, studentTaskStatus, taskStatusTone } from "@/lib/task-format";
+import { groupAssessmentQuestions } from "@/lib/assessment-questions";
 import { AnswerExplanation } from "./answer-explanation";
 import { ReviewQuestionContent } from "./review-question-content";
 import "./experiment-review-dialog.css";
@@ -61,19 +62,22 @@ export function ExperimentReviewDialog({ tasks, loading, error, onRetry, onClose
       </RequestStateView> : <RequestStateView loading={assessment.isPending} error={assessment.error}
         onRetry={() => void assessment.refetch()} empty={!paper?.questions.length}
         emptyState={<p>本实验没有题目。</p>}>
-        <ol className="experiment-dialog-list" key={taskId} aria-label="实验题目">
-          {paper?.questions.map((question, index) => <li key={question.id}>
-            <AnswerExplanation taskId={taskId} questionId={question.id}
-              heading={<div className="experiment-question-heading">
-                <h3>{index + 1}. {question.title}</h3>
-                <small>{question.task_type === "PROGRAMMING" ? "编程题" : question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题"}</small>
-              </div>}
-              unavailable={question.ai_explanation_available ? undefined : paper.direct_assessment && !paper.grades_published_at
-                ? "成绩发布后可用。" : "本题暂无可公开的评分记录。"}>
-              <div className="experiment-question-content"><ReviewQuestionContent question={question} expandSamples /></div>
-            </AnswerExplanation>
-          </li>)}
-        </ol>
+        <div key={taskId}>
+          {groupAssessmentQuestions(paper?.questions ?? []).map(group => <section className="assessment-review-group" aria-label={group.label} key={group.kind}>
+            <h2>{group.label}（{group.questions.length} 题）</h2>
+            <ol className="experiment-dialog-list" aria-label={`${group.label}列表`}>
+              {group.questions.map((question, index) => <li key={question.id}>
+                <AnswerExplanation taskId={taskId} questionId={question.id}
+                  heading={<div className="experiment-question-heading">
+                    <h3>{index + 1}. {question.title}</h3>
+                    <small>{question.task_type === "PROGRAMMING" ? "编程题" : question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题"}</small>
+                  </div>}>
+                  <div className="experiment-question-content"><ReviewQuestionContent question={question} expandSamples /></div>
+                </AnswerExplanation>
+              </li>)}
+            </ol>
+          </section>)}
+        </div>
       </RequestStateView>}
     </div>
   </Modal>;

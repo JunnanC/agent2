@@ -976,6 +976,8 @@ def publish_publication(
     )
     if publication.status != TaskPublication.Status.DRAFT:
         raise PublicationStateConflict(detail={"status": publication.status})
+    if selected_ids:
+        publication.audience_mode = TaskPublication.AudienceMode.SELECTED
     if publication.direct_assessment:
         from .design import direct_content
         from .models import TeachingEnvironment
@@ -1024,6 +1026,7 @@ def publish_publication(
     )
     changes: dict[str, Any] = {
         "status": next_status,
+        "audience_mode": publication.audience_mode,
         "published_by": actor,
         "template_digest": content["template_digest"],
         "publication_digest": publication_digest,

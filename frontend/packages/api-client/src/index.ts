@@ -246,6 +246,10 @@ export const timetableApi = {
     request<import("./types").EditableCourseSchedule>(`/teaching/courses/${courseId}/timetable/${scheduleId}`, {
       method: "PUT", body: weeks, ifMatch: rowVersion,
     }).then((r) => r.data),
+  addCourseSchedules: (courseId: string, schedules: import("./types").CourseScheduleCreate[]) =>
+    request<import("./types").EditableCourseSchedule[]>(`/teaching/courses/${courseId}/timetable`, {
+      method: "POST", body: { schedules }, idempotencyKey: newIdempotencyKey(),
+    }).then((r) => r.data),
   teaching: (query?: { term_id?: string }) => request<TimetableData>("/teaching/timetable", { query }).then((r) => r.data),
   imports: () => request<TimetableImport[]>("/teaching/timetable-imports").then(toList),
   importJob: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}`).then((r) => r.data),
@@ -534,9 +538,9 @@ export const teachingApi = {
       method: "PATCH", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
-  publishPublication: (courseId: string, publicationId: string, ifMatch: string, reuseKey?: string) =>
+  publishPublication: (courseId: string, publicationId: string, ifMatch: string, selectedEnrollmentIds: string[] = [], reuseKey?: string) =>
     request<Publication>(`/teaching/courses/${courseId}/experiments/${publicationId}/publish`, {
-      method: "POST", body: {}, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
+      method: "POST", body: { selected_enrollment_ids: selectedEnrollmentIds }, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
   createRetakePublication: (
@@ -611,14 +615,51 @@ export interface StudentImportRow {
   row_number: number; student_number: string; status: "CREATED" | "FAILED";
   user_id?: string; error?: string;
   display_name?: string;
+  class_name?: string;
+  activation_code?: string;
+  activation_expires_at?: string;
 }
 
+export interface StudentImportMapping {
+  student_number?: number; display_name?: number; class_name?: number;
+}
+
+export interface StudentImportOptions {
+  sheet_index: number; header_row: number; column_mapping: StudentImportMapping;
+}
+
+export interface StudentImportPreview {
+  sheets: { index: number; name: string }[];
+  sheet_index: number; header_row: number; total_rows: number; row_count: number;
+  columns: { index: number; label: string }[];
+  preview_rows: { row_number: number; values: string[] }[];
+  suggested_mapping: StudentImportMapping;
+}
+
+export interface StudentActivationExcel { filename: string; content_base64: string }
+
 export const platformApi = {
-  importStudentFile: (file: File, initialPassword: string, idempotencyKey: string) => {
+  previewStudentFile: (file: File, sheetIndex = 0, headerRow?: number) => {
     const body = new FormData();
     body.append("file", file);
-    body.append("initial_password", initialPassword);
-    return request<{ rows: StudentImportRow[] }>("/platform/student-imports", {
+    body.append("sheet_index", String(sheetIndex));
+    if (headerRow !== undefined) body.append("header_row", String(headerRow));
+    return request<StudentImportPreview>("/platform/student-imports/preview", {
+      method: "POST", body, idempotencyKey: newIdempotencyKey(),
+    }).then((r) => r.data);
+  },
+  importStudentFile: (file: File, options: string | StudentImportOptions, idempotencyKey: string) => {
+    const body = new FormData();
+    body.append("file", file);
+    if (typeof options === "string") {
+      body.append("initial_password", options);
+    } else {
+      body.append("sheet_index", String(options.sheet_index));
+      body.append("header_row", String(options.header_row));
+      body.append("column_mapping", JSON.stringify(options.column_mapping));
+      body.append("activation_required", "true");
+    }
+    return request<{ rows: StudentImportRow[]; activation_excel?: StudentActivationExcel | null }>("/platform/student-imports", {
       method: "POST", body, idempotencyKey,
     }).then((r) => r.data);
   },

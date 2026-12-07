@@ -45,7 +45,7 @@ function Lesson({ slot, week }: { slot: TimetableSchedule; week: boolean }) {
     <span className="agenda-period"><strong>{slot.start_period}{slot.start_period !== slot.end_period && `–${slot.end_period}`}</strong>
       <small>{week ? `周${weekdays[slot.weekday - 1]} · 节次` : "节次"}</small></span>
     <span className="agenda-lesson-copy"><strong>{slot.course_title}</strong>
-      <small>{[slot.course_code, slot.classroom || "教室待定", weeks, parity].filter(Boolean).join(" · ")}</small></span>
+      <small>{[slot.classroom || "教室待定", weeks, parity].filter(Boolean).join(" · ")}</small></span>
     {slot.course_id && <Icon name="chevron-right" size={16} />}
   </>;
   return slot.course_id ? <Link className="agenda-lesson" to={`/courses/${slot.course_id}`}>{content}</Link>
@@ -126,7 +126,7 @@ export function StudentJournal({ schedule, date, onSelect, items, onOpenExperime
         <div className="agenda-section-title"><h2>我的教学班</h2><Link to="/courses">管理课程</Link></div>
         <RequestStateView {...requestState} empty={!data?.classes.length} emptyState={<p className="agenda-empty">本学期暂无教学班。</p>}>
           {data?.classes.map(course => <Link className="agenda-index-row" to={`/courses/${course.course_id}`} key={course.course_id}>
-            <span><strong>{course.course_title}</strong><small>{[course.course_code, course.instructor_name].filter(Boolean).join(" · ")}</small></span>
+            <span><strong>{course.course_title}</strong><small>{course.instructor_name}</small></span>
             <Icon name="chevron-right" size={15} />
           </Link>)}
         </RequestStateView>

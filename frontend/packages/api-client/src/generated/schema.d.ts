@@ -4841,6 +4841,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/platform/student-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v2_platform_student_imports_preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4982,6 +4998,13 @@ export interface components {
         AnswerExplanation: {
             reason: string;
             next_step: string;
+            solution_language: string;
+            solution_verified: boolean;
+            solution_files: components["schemas"]["AnswerExplanationFile"][];
+        };
+        AnswerExplanationFile: {
+            path: string;
+            content: string;
         };
         AnswerExplanationResponse: {
             data: components["schemas"]["AnswerExplanation"];
@@ -6994,12 +7017,19 @@ export interface components {
         };
         StudentImportData: {
             rows: components["schemas"]["StudentImportRow"][];
+            activation_excel: components["schemas"]["StudentActivationExcel"] | null;
         };
         StudentImportInput: {
             csv?: string;
             /** Format: binary */
             file?: string;
             initial_password?: string;
+            /** @default 0 */
+            sheet_index: number;
+            header_row?: number;
+            column_mapping?: unknown;
+            /** @default false */
+            activation_required: boolean;
         };
         StudentImportResponse: {
             data: components["schemas"]["StudentImportData"];
@@ -7011,6 +7041,10 @@ export interface components {
             row_number: number;
             student_number: string;
             display_name?: string;
+            class_name?: string;
+            activation_code?: string;
+            /** Format: date-time */
+            activation_expires_at?: string;
             status: components["schemas"]["StudentImportRowStatusEnum"];
             user_id?: string;
             error?: string;
@@ -7689,6 +7723,47 @@ export interface components {
             meta?: {
                 [key: string]: unknown;
             };
+        };
+        StudentActivationExcel: {
+            filename: string;
+            content_base64: string;
+        };
+        StudentImportPreviewColumn: {
+            index: number;
+            label: string;
+        };
+        StudentImportPreviewData: {
+            sheets: components["schemas"]["StudentImportSheet"][];
+            sheet_index: number;
+            header_row: number;
+            total_rows: number;
+            row_count: number;
+            columns: components["schemas"]["StudentImportPreviewColumn"][];
+            preview_rows: components["schemas"]["StudentImportPreviewRow"][];
+            suggested_mapping: {
+                [key: string]: number;
+            };
+        };
+        StudentImportPreviewInput: {
+            /** Format: binary */
+            file: string;
+            /** @default 0 */
+            sheet_index: number;
+            header_row?: number;
+        };
+        StudentImportPreviewResponse: {
+            data: components["schemas"]["StudentImportPreviewData"];
+            meta: {
+                [key: string]: unknown;
+            };
+        };
+        StudentImportPreviewRow: {
+            row_number: number;
+            values: string[];
+        };
+        StudentImportSheet: {
+            index: number;
+            name: string;
         };
     };
     responses: never;
@@ -11257,7 +11332,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["StudentImportInput"];
                 "application/x-www-form-urlencoded": components["schemas"]["StudentImportInput"];
@@ -17077,6 +17152,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimetableScheduleResponse"];
+                };
+            };
+        };
+    };
+    api_v2_platform_student_imports_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudentImportPreviewInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["StudentImportPreviewInput"];
+                "multipart/form-data": components["schemas"]["StudentImportPreviewInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentImportPreviewResponse"];
                 };
             };
         };

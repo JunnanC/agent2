@@ -14,7 +14,7 @@ vi.mock("@edu/api-client", () => ({
   timetableApi: { retrieve: vi.fn() },
 }));
 
-const now = new Date();
+const now = new Date(2026, 11, 6, 12);
 const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 const list = (rows: Task[]) => ({ rows, page: 1, pageSize: 50, total: rows.length });
 function tasks(count: number, day = "10"): Task[] {
@@ -28,6 +28,8 @@ function tasks(count: number, day = "10"): Task[] {
 
 let client: QueryClient;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
   vi.resetAllMocks();
   vi.mocked(studentApi.myEnrollments).mockResolvedValue({ rows: [], page: 1, pageSize: 100, total: 0 });
   vi.mocked(studentApi.dashboard).mockResolvedValue({});
@@ -38,7 +40,7 @@ beforeEach(() => {
   });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
-afterEach(() => { cleanup(); client.clear(); });
+afterEach(() => { cleanup(); client.clear(); vi.useRealTimers(); });
 
 function show(rows: Task[]) {
   vi.mocked(taskApi.list).mockResolvedValue(list(rows));
@@ -72,11 +74,75 @@ it("新实验从日历进入轻量答题，不进入旧工作台", async () => {
   expect(await screen.findByText("轻量答题页面")).toBeInTheDocument();
 });
 
-it("答题窗口结束后，日历待办进入任务详情", async () => {
+it("答题窗口结束后不再列入日历待办，全部实验仍可查看", async () => {
   show(tasks(1).map(task => ({ ...task, assessment_available: true,
     window_start: new Date(Date.now() - 86_400_000).toISOString(), effective_deadline: new Date(Date.now() - 60_000).toISOString() })));
-  fireEvent.click(await screen.findByRole("button", { name: /10日任务1/ }));
-  expect(await screen.findByText("任务详情页面")).toBeInTheDocument();
+  expect(await screen.findByText("暂无待办任务")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /10日任务1/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "12 月 6 日，无待办任务" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "全部实验" }));
+  expect(within(screen.getByRole("dialog")).getByRole("button", { name: /10日任务1/ })).toBeInTheDocument();
+});
+
+it("截止时刻、窗口结束和过期状态均排除，个人延期按实际截止时间保留", async () => {
+  const base = { ...tasks(1)[0]!, window_start: new Date(Date.now() - 60_000).toISOString() };
+  const past = new Date(Date.now() - 1).toISOString();
+  const future = new Date(Date.now() + 60_000).toISOString();
+  show([
+    { ...base, public_id: "at-deadline", title: "恰好截止", effective_deadline: new Date().toISOString() },
+    { ...base, public_id: "window-end", title: "窗口已结束", effective_deadline: undefined, window_end: past },
+    { ...base, public_id: "expired", title: "后端已过期", status: "EXPIRED" as Task["status"], effective_deadline: future },
+    { ...base, public_id: "extension", title: "个人延期实验", window_end: past, effective_deadline: future },
+  ]);
+  expect(await screen.findByRole("button", { name: /个人延期实验/ })).toBeInTheDocument();
+  expect(screen.getByText(/1 项待办$/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /6 日，1 项待办任务/ })).toBeInTheDocument();
+  for (const title of ["恰好截止", "窗口已结束", "后端已过期"]) {
+    expect(screen.queryByRole("button", { name: new RegExp(title) })).not.toBeInTheDocument();
+  }
+});
+
+it("页面保持打开到截止时间后自动移除待办与日历计数", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const deadline = Date.now() + 1000;
+  show(tasks(1).map(task => ({ ...task,
+    window_start: new Date(Date.now() - 60_000).toISOString(),
+    effective_deadline: new Date(deadline).toISOString(),
+  })));
+  await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+  expect(screen.getByRole("button", { name: /10日任务1/ })).toBeInTheDocument();
+  await act(async () => { await vi.advanceTimersByTimeAsync(950); });
+  expect(screen.queryByRole("button", { name: /10日任务1/ })).not.toBeInTheDocument();
+  expect(screen.getByText("暂无待办任务")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "12 月 6 日，无待办任务" })).toBeInTheDocument();
+});
+
+it.each(["focus", "visibilitychange"])("页面从后台恢复（%s）时重新核对截止时间", async event => {
+  show(tasks(1).map(task => ({ ...task,
+    window_start: new Date(Date.now() - 60_000).toISOString(),
+    effective_deadline: new Date(Date.now() + 1000).toISOString(),
+  })));
+  await screen.findByRole("button", { name: /10日任务1/ });
+  vi.setSystemTime(Date.now() + 2000);
+  act(() => (event === "focus" ? window : document).dispatchEvent(new Event(event)));
+  expect(screen.getByText("暂无待办任务")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /10日任务1/ })).not.toBeInTheDocument();
+});
+
+it("慢请求跨过截止时间才返回时不会使用页面打开时的旧时间", async () => {
+  let finish!: (data: ReturnType<typeof list>) => void;
+  const pending = new Promise<ReturnType<typeof list>>(resolve => { finish = resolve; });
+  vi.mocked(taskApi.list).mockReturnValueOnce(pending);
+  show([]);
+  await waitFor(() => expect(taskApi.list).toHaveBeenCalled());
+  const rows = tasks(1).map(task => ({ ...task,
+    window_start: new Date(Date.now() - 60_000).toISOString(),
+    effective_deadline: new Date(Date.now() + 1000).toISOString(),
+  }));
+  vi.setSystemTime(Date.now() + 2000);
+  await act(async () => finish(list(rows)));
+  expect(await screen.findByText("暂无待办任务")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /10日任务1/ })).not.toBeInTheDocument();
 });
 
 it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实验答题", async () => {
@@ -95,6 +161,8 @@ it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实�
   ] } as Assessment);
   vi.mocked(assessmentApi.explainAnswer).mockImplementation(async (_taskId, questionId) => ({
     reason: questionId === "code" ? "边界条件分析" : "选项分析", next_step: "再检查一个样例。",
+    solution_language: questionId === "code" ? "python" : "", solution_verified: false,
+    solution_files: questionId === "code" ? [{ path: "main.py", content: "print(max(map(int, input().split())))" }] : [],
   }));
 
   show([closed, active]);
@@ -105,8 +173,13 @@ it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实�
   fireEvent.click(await dialog.findByRole("button", { name: /已截止实验/ }));
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
   expect(screen.getByRole("dialog", { name: "已截止实验" })).toBeInTheDocument();
-  const list = await dialog.findByRole("list", { name: "实验题目" });
-  const rows = list.querySelectorAll<HTMLElement>(":scope > li");
+  const choiceList = await dialog.findByRole("list", { name: "选择题列表" });
+  const programList = dialog.getByRole("list", { name: "编程题列表" });
+  expect(dialog.getByRole("heading", { name: "选择题（2 题）" })).toBeVisible();
+  expect(dialog.getByRole("heading", { name: "编程题（1 题）" })).toBeVisible();
+  const choiceRows = choiceList.querySelectorAll<HTMLElement>(":scope > li");
+  const programRows = programList.querySelectorAll<HTMLElement>(":scope > li");
+  const rows = [choiceRows[0]!, programRows[0]!, choiceRows[1]!];
   expect(rows).toHaveLength(3);
   expect(within(rows[0]!).getByText("栈按什么顺序出栈？")).toBeVisible();
   expect(within(rows[0]!).getByText("后进先出")).toBeVisible();
@@ -118,10 +191,13 @@ it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实�
   expect(await within(rows[0]!).findByText("选项分析")).toBeInTheDocument();
   fireEvent.click(within(rows[1]!).getByRole("button", { name: "AI 解析" }));
   expect(await within(rows[1]!).findByText("边界条件分析")).toBeInTheDocument();
+  expect(within(rows[1]!).getByText("print(max(map(int, input().split())))")).toBeVisible();
   expect(assessmentApi.explainAnswer).toHaveBeenNthCalledWith(1, "closed", "choice");
   expect(assessmentApi.explainAnswer).toHaveBeenNthCalledWith(2, "closed", "code");
-  expect(within(rows[2]!).getByRole("button", { name: "AI 解析" })).toBeDisabled();
-  expect(within(rows[2]!).getByText("成绩发布后可用。")).toBeInTheDocument();
+  fireEvent.click(within(rows[2]!).getByRole("button", { name: "AI 解析" }));
+  expect(await within(rows[2]!).findByText("选项分析")).toBeVisible();
+  expect(assessmentApi.explainAnswer).toHaveBeenNthCalledWith(3, "closed", "waiting");
+  expect(screen.queryByText("成绩发布后可用。")).not.toBeInTheDocument();
   expect(screen.queryByText("任务详情页面")).not.toBeInTheDocument();
 
   fireEvent.click(dialog.getByRole("button", { name: "返回实验列表" }));

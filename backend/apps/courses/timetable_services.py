@@ -63,6 +63,38 @@ def update_course_schedule_weeks(
     return schedule
 
 
+@transaction.atomic
+def add_course_schedules(
+    *, course_id: str, actor: User, schedules: list[dict[str, Any]], context: ActorContext,
+) -> list[CourseSchedule]:
+    try:
+        course = Course.objects.select_for_update().get(
+            public_id=course_id, deleted_at__isnull=True,
+        )
+    except Course.DoesNotExist as exc:
+        raise ResourceNotFound() from exc
+    require_owner(course=course, actor=actor)
+    if course.status in (Course.Status.CLOSED, Course.Status.ARCHIVED):
+        raise ContentStateConflict(detail={"course": "已关闭或归档的课程不能修改排课"})
+    created: list[CourseSchedule] = []
+    try:
+        with transaction.atomic():
+            for values in schedules:
+                created.append(CourseSchedule.objects.create(course=course, **values))
+    except IntegrityError as exc:
+        raise ContentStateConflict(detail={"schedule": "上课时间段与已有排课重复"}) from exc
+    for schedule in created:
+        _audit(
+            context, action="course.schedule.create", target_type="course_schedule",
+            target_ref=schedule.public_id, course_ref=course.public_id,
+            after={key: getattr(schedule, key) for key in (
+                "weekday", "start_period", "end_period", "week_start", "week_end",
+                "week_parity", "classroom",
+            )},
+        )
+    return created
+
+
 TIMETABLE_FIELDS = {
     "course_code": "教务教学班编号",
     "course_title": "课程名称",

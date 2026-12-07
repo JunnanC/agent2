@@ -171,9 +171,8 @@ function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected,
     </p>}
     {question.correct_option_ids && <div className="section">
       <p>正确选项：{question.options.filter((o) => question.correct_option_ids!.includes(o.id)).map((o) => o.text).join("；")}</p>
-      <p>{question.explanation}</p>
     </div>}
-    {question.ai_explanation_available && <AnswerExplanation taskId={taskId} questionId={question.id} />}
+    <AnswerExplanation taskId={taskId} questionId={question.id} />
   </article>;
 }
 
@@ -311,10 +310,7 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
         </details>)}
       </div>}
       {guidance}
-      {question.explanation && <div className="assessment-guidance">
-        <h3>题目解析</h3><p className="assessment-guidance-text">{question.explanation}</p>
-      </div>}
-      {question.ai_explanation_available && <AnswerExplanation taskId={taskId} questionId={question.id} />}
+      <AnswerExplanation taskId={taskId} questionId={question.id} />
       </div>
     </section>
 
@@ -749,13 +745,16 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         <h1>{data.title || "实验答题"}</h1>
         {sectionState?.deadline && <p className="assessment-deadline"><Icon name="clock" size={15} /> 本部分截止 {formatDateTime(sectionState.deadline)}</p>}
       </div>
-      <Link className="btn assessment-back" to={`/experiments/${taskId}`} onClick={(event) => {
+      <div className="assessment-header-actions">
+        <Link className="btn assessment-back" to={`/experiments/${taskId}`} onClick={(event) => {
           if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
           event.preventDefault();
           void switchView(() => navigate(`/experiments/${taskId}`));
         }}>
           <Icon name="arrow-left" size={16} /> 返回实验详情
-      </Link>
+        </Link>
+        {data.course_id && <CourseAgent courseId={data.course_id} taskId={taskId} placement="header" />}
+      </div>
     </header>
     {receipt && <p role="status" className="assessment-receipt">
       <strong>{receipt.kind === "CHOICE" ? "选择题卷" : "编程与报告"}已提交</strong>
@@ -883,7 +882,6 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         </p>) : <p className="subtle">还没有提交记录。提交后这里会显示每次交卷的时间与版本。</p>}
       </details>
     </footer>}
-    {data.course_id && <CourseAgent courseId={data.course_id} taskId={taskId} />}
     <Modal open={viewing !== null} onClose={() => setViewing(null)} wide
       title={viewing ? `第 ${viewing.version_no} 次提交答卷` : ""}
       actions={<button className="btn" onClick={() => setViewing(null)}>关闭</button>}>

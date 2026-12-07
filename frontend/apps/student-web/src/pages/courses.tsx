@@ -47,8 +47,7 @@ export function Courses() {
               const active = enrollment.status === "ACTIVE" || enrollment.status === "APPROVED";
               const title = enrollment.course_title || "未命名课程";
               return <div className="student-course-row" key={enrollment.public_id}>
-                <div className="student-course-code">
-                  <span className="course-card-code" title={enrollment.course_code || "课程"}>{enrollment.course_code || "课程"}</span>
+                <div className="student-course-status">
                   <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                 </div>
                 <div className="student-course-main">
@@ -73,7 +72,7 @@ export function Courses() {
           emptyState={<p className="subtle" style={{ margin: 0 }}>暂无待审核申请</p>}>
           {(applications.data?.rows ?? []).filter((enrollment) => enrollment.status === "PENDING").map((enrollment) => (
             <div className="item" key={enrollment.public_id}>
-              <div><strong>{enrollment.course_title || enrollment.course_code}</strong>
+              <div><strong>{enrollment.course_title || "未命名课程"}</strong>
                 <small>申请于 {formatDate(enrollment.applied_at)} · 教师同意后才能进入课程</small></div>
               <div className="page-actions"><StatusBadge tone="warn">审核中</StatusBadge><EnrollmentExit enrollment={enrollment} /></div>
             </div>

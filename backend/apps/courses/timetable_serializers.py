@@ -82,6 +82,31 @@ class CourseScheduleWeeksSerializer(serializers.Serializer):
         return attrs
 
 
+class CourseScheduleCreateSerializer(serializers.Serializer):
+    weekday = serializers.IntegerField(min_value=1, max_value=7)
+    start_period = serializers.IntegerField(min_value=1, max_value=24)
+    end_period = serializers.IntegerField(min_value=1, max_value=24)
+    week_start = serializers.IntegerField(min_value=1, max_value=60, default=1)
+    week_end = serializers.IntegerField(min_value=1, max_value=60, default=16)
+    week_parity = serializers.ChoiceField(choices=["ALL", "ODD", "EVEN"], default="ALL")
+    classroom = serializers.CharField(max_length=128, allow_blank=True, default="")
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs["end_period"] < attrs["start_period"]:
+            raise serializers.ValidationError({"end_period": "结束节次不能早于开始节次"})
+        if attrs["week_end"] < attrs["week_start"]:
+            raise serializers.ValidationError({"week_end": "结束周不能早于开始周"})
+        if attrs["week_start"] == attrs["week_end"] and attrs["week_parity"] != "ALL" and (
+            (attrs["week_start"] % 2 == 1) != (attrs["week_parity"] == "ODD")
+        ):
+            raise serializers.ValidationError({"week_parity": "周次范围内没有符合单双周的教学周"})
+        return attrs
+
+
+class CourseScheduleCollectionSerializer(serializers.Serializer):
+    schedules = CourseScheduleCreateSerializer(many=True, min_length=1, max_length=20)
+
+
 class TermTimetableDataSerializer(serializers.Serializer):
     term = TimetableTermSerializer()
     terms = TimetableTermSerializer(many=True)

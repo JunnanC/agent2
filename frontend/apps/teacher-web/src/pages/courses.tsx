@@ -7,6 +7,7 @@ import { Button, ConfirmDialog, Modal, PageHeader, Panel, RequestStateView, useT
 import { AcademicCalendarFields } from "@/components/academic-calendar-fields";
 import { calendarValid, defaultCalendar, resolvedCalendar } from "@/lib/academic-calendar";
 import { CourseInvitation } from "@/components/course-invitation";
+import { CourseCardArt } from "@/components/course-card-art";
 import { COURSE_STATUS_LABEL, apiErrorMessage } from "@/lib/format";
 import { allPages } from "@/lib/all-pages";
 
@@ -22,7 +23,7 @@ export function Courses() {
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [scheduled, setScheduled] = useState(true);
-  const [slot, setSlot] = useState({ weekday: 1, start_period: 1, end_period: 2, week_start: 1, week_end: 16, classroom: "" });
+  const [slots, setSlots] = useState([{ weekday: 1, start_period: 1, end_period: 2, week_start: 1, week_end: 16, classroom: "" }]);
   const [visibility, setVisibility] = useState<"PUBLIC" | "UNLISTED">("UNLISTED");
 
   const courses = useQuery({
@@ -63,7 +64,7 @@ export function Courses() {
   const query = search.trim().toLowerCase();
   for (const row of rows) {
     const { course, year, label } = row;
-    if (year !== activeYear || !`${course.title} ${course.code}`.toLowerCase().includes(query)) continue;
+    if (year !== activeYear || !course.title.toLowerCase().includes(query)) continue;
     const key = course.term_id ?? label;
     const group = semesters.get(key);
     if (group) group.push(row);
@@ -78,7 +79,7 @@ export function Courses() {
   }
 
   const create = useMutation({
-    mutationFn: () => teachingApi.createCourse({ title: title.trim(), summary: summary.trim(), visibility, enrollment_mode: "APPROVAL", academic_term: resolvedCalendar(calendar, slot.week_end), schedules: scheduled ? [slot] : [] }),
+    mutationFn: () => teachingApi.createCourse({ title: title.trim(), summary: summary.trim(), visibility, enrollment_mode: "APPROVAL", academic_term: resolvedCalendar(calendar, Math.max(...slots.map((slot) => slot.week_end))), schedules: scheduled ? slots : [] }),
     onSuccess: (course) => {
       toast.notify(`课程「${course.title}」已创建`);
       setCreateOpen(false);
@@ -99,7 +100,7 @@ export function Courses() {
     },
     onError: (error) => { toast.notify(apiErrorMessage(error), "error"); void courses.refetch(); },
   });
-  const validSchedule = !scheduled || (slot.start_period >= 1 && slot.end_period >= slot.start_period && slot.end_period <= 24 &&
+  const validSchedule = !scheduled || slots.length > 0 && slots.every((slot) => slot.start_period >= 1 && slot.end_period >= slot.start_period && slot.end_period <= 24 &&
     slot.week_start >= 1 && slot.week_end >= slot.week_start && slot.week_end <= 60);
 
   return (
@@ -129,11 +130,18 @@ export function Courses() {
           {semesterRows.map((semester) => <section className="course-year-semester" key={semester[0]?.course.term_id ?? semester[0]?.label}>
             <h2>{semester[0]?.label} <span className="subtle">{semester.length} 个教学班</span></h2>
             <div className="teacher-courses">{semester.map(({ course }) => <article className="teacher-course" key={course.public_id}>
-              <small>{course.code} · {COURSE_STATUS_LABEL[course.status] ?? course.status}</small>
+              <CourseCardArt courseId={course.public_id} />
+              <small>{COURSE_STATUS_LABEL[course.status] ?? course.status}</small>
               <h3>{course.title}</h3>
               <p>{course.active_enrollment_count} 名学生</p>
-              <CourseInvitation courseId={course.public_id} />
-              <footer><Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link><Button size="sm" onClick={() => setDeleteTarget(course)}>删除课程</Button><Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link></footer>
+              <CourseInvitation courseId={course.public_id} courseStatus={course.status} />
+              <footer className="teacher-course-footer">
+                <Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link>
+                <div className="teacher-course-actions" role="group" aria-label={`${course.title}的课程操作`}>
+                  <Button size="sm" onClick={() => setDeleteTarget(course)}>删除课程</Button>
+                  <Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link>
+                </div>
+              </footer>
             </article>)}</div>
           </section>)}
         </RequestStateView>
@@ -144,22 +152,26 @@ export function Courses() {
         actions={(
           <>
             <Button onClick={() => setCreateOpen(false)}>取消</Button>
-            <Button variant="primary" disabled={!title.trim() || !validSchedule || !calendarValid(resolvedCalendar(calendar, slot.week_end)) || create.isPending} onClick={() => create.mutate()}>
+            <Button variant="primary" disabled={!title.trim() || !validSchedule || !calendarValid(resolvedCalendar(calendar, Math.max(...slots.map((slot) => slot.week_end)))) || create.isPending} onClick={() => create.mutate()}>
               {create.isPending ? "创建中…" : "创建课程"}
             </Button>
           </>
         )}>
         <label className="form-label" htmlFor="c-title">课程名称 <span>必填</span></label>
         <input id="c-title" className="field" value={title} onChange={(event) => setTitle(event.target.value)} />
-        <p className="subtle">课程代码在创建后自动生成。</p>
         <label className="form-label" htmlFor="c-summary">课程简介 <span>选填</span></label>
         <textarea id="c-summary" className="field" rows={3} value={summary} onChange={(event) => setSummary(event.target.value)} />
-        <AcademicCalendarFields value={calendar} onChange={setCalendar} weekEnd={slot.week_end} disabled={create.isPending} />
+        <AcademicCalendarFields value={calendar} onChange={setCalendar} weekEnd={Math.max(...slots.map((slot) => slot.week_end))} disabled={create.isPending} />
         <label className="form-label"><input type="checkbox" checked={scheduled} onChange={event => setScheduled(event.target.checked)} /> 设置上课时间</label>
-        {scheduled && <div className="lab-fields">
-          <label>星期<select className="field" value={slot.weekday} onChange={e => setSlot({ ...slot, weekday: Number(e.target.value) })}>{["一", "二", "三", "四", "五", "六", "日"].map((day, index) => <option value={index + 1} key={day}>星期{day}</option>)}</select></label>
-          {([["start_period", "开始节次"], ["end_period", "结束节次"], ["week_start", "开始周"], ["week_end", "结束周"]] as const).map(([key, label]) => <label key={key}>{label}<input className="field" type="number" min={1} max={key.includes("period") ? 24 : 60} value={slot[key]} onChange={e => setSlot({ ...slot, [key]: Number(e.target.value) })} /></label>)}
-          <label>教室<input className="field" value={slot.classroom} onChange={e => setSlot({ ...slot, classroom: e.target.value })} /></label>
+        {scheduled && <div className="course-schedule-editor-list">
+          {slots.map((slot, index) => <fieldset className="lab-fields course-schedule-editor" key={index}>
+            <legend>上课时间段 {index + 1}</legend>
+            <label>星期<select className="field" value={slot.weekday} onChange={e => setSlots(slots.map((item, i) => i === index ? { ...item, weekday: Number(e.target.value) } : item))}>{["一", "二", "三", "四", "五", "六", "日"].map((day, dayIndex) => <option value={dayIndex + 1} key={day}>星期{day}</option>)}</select></label>
+            {([["start_period", "开始节次"], ["end_period", "结束节次"], ["week_start", "开始周"], ["week_end", "结束周"]] as const).map(([key, label]) => <label key={key}>{label}<input className="field" type="number" min={1} max={key.includes("period") ? 24 : 60} value={slot[key]} onChange={e => setSlots(slots.map((item, i) => i === index ? { ...item, [key]: Number(e.target.value) } : item))} /></label>)}
+            <label>教室<input className="field" value={slot.classroom} onChange={e => setSlots(slots.map((item, i) => i === index ? { ...item, classroom: e.target.value } : item))} /></label>
+            {slots.length > 1 && <Button type="button" onClick={() => setSlots(slots.filter((_, i) => i !== index))}>删除此时段</Button>}
+          </fieldset>)}
+          <Button type="button" onClick={() => setSlots([...slots, { weekday: 1, start_period: 1, end_period: 2, week_start: 1, week_end: 16, classroom: "" }])}>添加上课时间段</Button>
         </div>}
         <label className="form-label" htmlFor="c-visibility">课程可见性</label>
         <select id="c-visibility" className="field" value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}>

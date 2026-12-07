@@ -42,18 +42,24 @@ it("截止后在实验详情显示只读题目，并在对应题目生成解析"
     effective_deadline: "2026-01-02T00:00:00Z", workspace_available: true } as never);
   vi.mocked(assessmentApi.get).mockResolvedValue({ review_only: true, sections: [], questions: [
     { id: "graded", title: "栈", task_type: "SINGLE_CHOICE", options: [], ai_explanation_available: true },
-    { id: "ungraded", title: "队列", task_type: "SINGLE_CHOICE", options: [] },
+    { id: "ungraded", title: "队列", task_type: "SINGLE_CHOICE", options: [], explanation: "教师预设题解" },
   ] } as never);
-  vi.mocked(assessmentApi.explainAnswer).mockResolvedValue({ reason: "后进先出。", next_step: "画出栈顶。" });
+  vi.mocked(assessmentApi.explainAnswer).mockResolvedValue({ reason: "后进先出。", next_step: "画出栈顶。",
+    solution_language: "", solution_verified: false, solution_files: [] });
   show();
   const question = (await screen.findByRole("heading", { name: "1. 栈" })).closest("article")!;
   const ungraded = screen.getByRole("heading", { name: "2. 队列" }).closest("article")!;
-  expect(within(ungraded).getByRole("button", { name: "AI 解析" })).toBeDisabled();
+  expect(within(ungraded).getByRole("button", { name: "AI 解析" })).toBeEnabled();
+  expect(screen.queryByText("教师预设题解")).not.toBeInTheDocument();
+  expect(screen.queryByText("教师题解")).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "查看答卷" })).not.toBeInTheDocument();
   expect(assessmentApi.enterWorkspace).not.toHaveBeenCalled();
   fireEvent.click(within(question).getByRole("button", { name: "AI 解析" }));
   expect(await within(question).findByText("后进先出。")).toBeInTheDocument();
   expect(assessmentApi.explainAnswer).toHaveBeenCalledWith("task-1", "graded");
+  fireEvent.click(within(ungraded).getByRole("button", { name: "AI 解析" }));
+  expect(await within(ungraded).findByText("后进先出。")).toBeInTheDocument();
+  expect(assessmentApi.explainAnswer).toHaveBeenCalledWith("task-1", "ungraded");
 });
 it("旧格式任务提示重新发布", async () => {
   vi.mocked(taskApi.detail).mockResolvedValue({ ...fixture, assessment_available: false } as never);

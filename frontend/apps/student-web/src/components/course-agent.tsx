@@ -21,8 +21,10 @@ function agentReplyPending(messages: AgentMessage[]): boolean {
     message.role === "ASSISTANT" && ["COMPLETE", "FAILED"].includes(message.status));
 }
 
-export function CourseAgent({ courseId, taskId }: { courseId: string; taskId?: string }) {
-  return <AgentLauncher title={taskId ? "实验助手" : "课程助手"}>
+export function CourseAgent({ courseId, taskId, placement = "floating" }: {
+  courseId: string; taskId?: string; placement?: "floating" | "header";
+}) {
+  return <AgentLauncher title={taskId ? "实验助手" : "课程助手"} placement={placement}>
     <AgentConversation key={`${courseId}-${taskId ?? "course"}`} courseId={courseId} taskId={taskId} />
   </AgentLauncher>;
 }
@@ -31,17 +33,35 @@ export function StudentAgent() {
   return <AgentLauncher title="学习助手"><EnrolledCourseAgent /></AgentLauncher>;
 }
 
-function AgentLauncher({ title, children }: { title: string; children: ReactNode }) {
+function AgentLauncher({ title, children, placement = "floating" }: {
+  title: string; children: ReactNode; placement?: "floating" | "header";
+}) {
   const [open, setOpen] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const [panelHeight, setPanelHeight] = useState<number>();
   const panelId = useId();
   const label = open ? "关闭助手" : title;
-  return <aside className="course-agent-floating" aria-label={title}>
-    <button type="button" className="course-agent-launcher" aria-expanded={open} aria-controls={panelId}
+  useEffect(() => {
+    if (!open || placement !== "header") return;
+    const resize = () => {
+      const bottom = launcher.current?.getBoundingClientRect().bottom ?? 0;
+      setPanelHeight(Math.max(0, window.innerHeight - bottom - 24));
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    window.addEventListener("scroll", resize, true);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", resize, true);
+    };
+  }, [open, placement]);
+  return <aside className={`course-agent-floating${placement === "header" ? " course-agent-header" : ""}`} aria-label={title}>
+    <button ref={launcher} type="button" className="course-agent-launcher" aria-expanded={open} aria-controls={panelId}
       title={label} onClick={() => setOpen((value) => !value)}>
       <Icon name="bot" size={32} className="course-agent-launcher-icon" />
       <span className="course-agent-launcher-label">{label}</span>
     </button>
-    <div id={panelId} hidden={!open}><Panel title={<h2>{title}</h2>}>
+    <div id={panelId} hidden={!open} style={placement === "header" ? { maxHeight: panelHeight } : undefined}><Panel title={<h2>{title}</h2>}>
       {open && children}
     </Panel></div>
   </aside>;
@@ -60,10 +80,10 @@ function EnrolledCourseAgent() {
       onChange={(event) => setCourseId(event.target.value)}>
       <option value="">请选择课程</option>
       {courses.map((course) => <option key={course.course_id} value={course.course_id}>
-        {course.course_title || course.course_code || course.course_id}
+        {course.course_title || "课程"}
       </option>)}
     </select></label>}
-    {selectedCourse ? <><div className="agent-scope"><strong>{selectedCourse.course_title || selectedCourse.course_code}</strong>
+    {selectedCourse ? <><div className="agent-scope"><strong>{selectedCourse.course_title || "课程"}</strong>
       <button className="btn sm" type="button" onClick={() => setCourseId("")}>切换课程</button></div>
       <AgentConversation key={selectedCourse.course_id} courseId={selectedCourse.course_id} /></>
       : <p className="subtle">选择课程后，开始课程问答。</p>}

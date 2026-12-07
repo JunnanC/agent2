@@ -14,6 +14,7 @@ import { Enrollments } from "@/pages/enrollments";
 import { Students } from "@/pages/students";
 import { CourseAgentSettings } from "@/components/course-agent-settings";
 import { CourseScheduleSettings } from "@/components/course-schedule-settings";
+import { PublicationAudienceDialog } from "@/components/publication-audience-dialog";
 import { Publishing } from "@/pages/publishing";
 import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { isReportPublication, reviewLink, schoolDateTime, useAgendaPublications, usePublicationReports } from "@/lib/teaching-agenda";
@@ -72,7 +73,7 @@ export function CourseLayout({ children, home = "/" }: { children: ReactNode; ho
       <ToastProvider>
         {action === "学生名单" && <Enrollments key={courseId} initialSection={linkedAction === "学生名单" ? "requests" : "roster"} />}
         {action === "成绩分析" && <Analytics key={courseId} />}
-        {action === "课程邀请码" && <CourseInvitationActions key={courseId} courseId={courseId} />}
+        {action === "课程邀请码" && <CourseInvitationActions key={courseId} courseId={courseId} courseStatus={course.data.status} />}
         {action === "开发助手" && <CourseAgentSettings key={courseId} courseId={courseId} />}
         {action === "教学班管理" && <div className="course-tool-grid">{courseTools.map(({ label, icon, hint }) => (
           <button key={label} type="button" className="course-tool-card" onClick={() => setAction(label)}>
@@ -99,6 +100,7 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
   const client = useQueryClient();
   const toast = useToast();
   const [deadlinePublication, setDeadlinePublication] = useState<Publication | null>(null);
+  const [publishTarget, setPublishTarget] = useState<Publication | null>(null);
   const [deadlineValue, setDeadlineValue] = useState("");
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
   const publications = useAgendaPublications(courseId);
@@ -106,8 +108,9 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
   const reports = usePublicationReports(courseId, experiments);
   const now = usePublicationClock(experiments);
   const publishExperiment = useMutation({
-    mutationFn: (publication: typeof experiments[number]) => teachingApi.publishPublication(courseId, publication.public_id, publication.row_version),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: keys.publications(courseId) }); toast.notify("实验已发布"); },
+    mutationFn: ({ publication, enrollmentIds }: { publication: typeof experiments[number]; enrollmentIds: string[] }) =>
+      teachingApi.publishPublication(courseId, publication.public_id, publication.row_version, enrollmentIds),
+    onSuccess: () => { setPublishTarget(null); void client.invalidateQueries({ queryKey: keys.publications(courseId) }); toast.notify("实验已发布"); },
     onError: (error) => toast.notify(error.message, "error"),
   });
   const publish = useMutation({
@@ -149,7 +152,7 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
           setDeadlineValue(toSchoolDateTimeLocal(publication.window_end ?? publication.assignment_deadline ?? ""));
         }}>修改截止</button>}
         {publication.allowed_actions?.includes("publish") && <button type="button" className="btn sm"
-          disabled={publishExperiment.isPending} onClick={() => publishExperiment.mutate(publication)}>发布</button>}
+          disabled={publishExperiment.isPending} onClick={() => setPublishTarget(publication)}>发布</button>}
       </>,
     };
   });
@@ -177,6 +180,10 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
         <p className="muted">保存后会同步更新学生尚未结束的任务，已单独延期的学生保持原截止时间。</p>
       </form>
     </TeacherDialog>}
+    <PublicationAudienceDialog courseId={courseId} open={Boolean(publishTarget)} busy={publishExperiment.isPending}
+      onClose={() => setPublishTarget(null)} onConfirm={(enrollmentIds) => {
+        if (publishTarget) publishExperiment.mutate({ publication: publishTarget, enrollmentIds });
+      }} />
     {reports.some((query) => query.isError) && <p className="empty" role="alert">部分报告提交数暂不可用。 <button type="button" className="text-button"
       onClick={() => reports.forEach((query) => { if (query.isError) void query.refetch(); })}>重试</button></p>}
   </>;

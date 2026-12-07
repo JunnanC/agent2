@@ -43,7 +43,7 @@ export function EnrollmentExit({ enrollment, onExited }: { enrollment: Enrollmen
         <Button variant="danger" disabled={exit.isPending || latest.isFetching || latest.isError || !latest.data ||
           (!pending && (!active || check.isFetching || check.isError || !check.data?.allowed || !reason.trim()))}
           onClick={() => exit.mutate()}>{exit.isPending ? "处理中…" : pending ? "确认撤回" : "确认退出"}</Button></>}>
-      <p className="section">{enrollment.course_title ?? enrollment.course_code}</p>
+      <p className="section">{enrollment.course_title || "课程"}</p>
       <RequestStateView loading={latest.isPending} error={latest.error} empty={false} onRetry={() => void latest.refetch()}>
         {pending ? <p>撤回后，教师将不再审核这次申请。</p> : active ?
           <RequestStateView loading={check.isPending} error={check.error} empty={false} onRetry={() => void check.refetch()}>

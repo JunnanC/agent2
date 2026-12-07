@@ -212,7 +212,8 @@ class TeachingPublicationListView(APIView):
             if data.get("publish_now"):
                 item, status = publish_publication(
                     course_id=course_id, publication_id=item.public_id, actor=request.user,
-                    expected_version=item.row_version, selected_ids=[], context=context,
+                    expected_version=item.row_version,
+                    selected_ids=list(data.get("selected_enrollment_ids", [])), context=context,
                 )
             item = _refresh_publication(item.public_id)
             return StoredResponse(

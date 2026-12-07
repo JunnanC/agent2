@@ -90,6 +90,42 @@ class ExperimentApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         return client, csrf
 
+    def test_selected_publish_only_assigns_chosen_active_students_and_replays(self) -> None:
+        second = create_enrollment(self.course, suffix="audience-chosen-second")
+        excluded = create_enrollment(self.course, suffix="audience-not-chosen")
+        client, csrf = self._client(portal="TEACHING", identifier=self.owner.email)
+        endpoint = (
+            f"/api/v2/teaching/courses/{self.course.public_id}/experiments/"
+            f"{self.publication.public_id}/publish"
+        )
+        body = {"selected_enrollment_ids": [self.enrollment.public_id, second.public_id]}
+        headers = {
+            **PROXY_HEADERS, "HTTP_X_PORTAL": "TEACHING", "HTTP_X_CSRFTOKEN": csrf,
+            "HTTP_IF_MATCH": f'"{self.publication.row_version}"',
+            "HTTP_IDEMPOTENCY_KEY": "selected-two-students-only",
+        }
+        first = client.post(endpoint, body, content_type="application/json", **headers)
+        self.assertEqual(first.status_code, 201, first.content)
+        self.assertEqual(first.json()["data"]["audience_mode"], "SELECTED")
+        self.assertEqual(first.json()["data"]["audience_count"], 2)
+        replay = client.post(endpoint, body, content_type="application/json", **headers)
+        self.assertEqual(replay.status_code, 201, replay.content)
+        self.assertEqual(replay["X-Idempotent-Replayed"], "true")
+        self.assertEqual(
+            set(ExperimentTask.objects.filter(publication=self.publication)
+                .values_list("enrollment_id", flat=True)),
+            {self.enrollment.pk, second.pk},
+        )
+        self.assertFalse(
+            ExperimentTask.objects.filter(
+                publication=self.publication, enrollment=excluded,
+            ).exists()
+        )
+        excluded_client, _ = self._client(portal="USER", identifier=excluded.student.email)
+        tasks = excluded_client.get("/api/v2/tasks", HTTP_X_PORTAL="USER", **PROXY_HEADERS)
+        self.assertEqual(tasks.status_code, 200, tasks.content)
+        self.assertEqual(tasks.json()["data"], [])
+
     def test_selected_draft_can_be_created_before_choosing_students(self) -> None:
         client, csrf = self._client(portal="TEACHING", identifier=self.owner.email)
         now = timezone.now()

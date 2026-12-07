@@ -136,6 +136,13 @@ export interface CourseScheduleWeeks {
   week_parity: "ALL" | "ODD" | "EVEN";
 }
 
+export interface CourseScheduleCreate extends CourseScheduleWeeks {
+  weekday: number;
+  start_period: number;
+  end_period: number;
+  classroom: string;
+}
+
 export type EditableCourseSchedule = TimetableSchedule & { public_id: string; row_version: number };
 
 export interface CourseTimetableData {
