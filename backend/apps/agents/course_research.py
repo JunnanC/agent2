@@ -79,6 +79,7 @@ class CourseResearch:
                 call["provider"] = self.last_provider
                 return {"results": [], "error": "search_unavailable", "code": self.last_error,
                         "message": "搜索服务暂时不可用，本次查询失败，不能据此声称没有相关资料。"}
+            self.last_provider = getattr(rows, "provider", "BAIDU")
             found = []
             for row in rows[:3]:
                 self.last_provider = "BING" if row.source_version_id.startswith("web:bing:") \
@@ -92,6 +93,7 @@ class CourseResearch:
                 found.append({"source_id": key, "reference": self.reference(key),
                               "title": row.title, "snippet": row.snippet, "url": row.url})
             call["status"] = "SUCCEEDED" if found else "NO_RESULTS"
+            call["provider"] = self.last_provider
             message = "请读取相关网页正文后总结。" if found else "未找到资料。"
             return {"results": found, "message": message}
         if name == "read_web_page":
@@ -109,6 +111,7 @@ class CourseResearch:
                 try:
                     page = self.read(self.results[source_id].url)
                 except PageReadError as exc:
+                    call["error_code"] = str(exc)
                     return {"source_id": source_id, "error": str(exc),
                             "message": "未取得网页正文，不能声称已阅读全文。可尝试其他结果。"}
                 self.pages[source_id] = replace(

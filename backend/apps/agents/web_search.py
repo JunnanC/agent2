@@ -25,6 +25,14 @@ class SearchUnavailable(RuntimeError):
         super().__init__(code)
 
 
+class SearchResults(list[RetrievalCandidate]):
+    """Keep provider information even when a successful search has no matches."""
+
+    def __init__(self, rows: list[RetrievalCandidate], *, provider: str) -> None:
+        super().__init__(rows)
+        self.provider = provider
+
+
 def _failure(provider: str, exc: Exception) -> SearchUnavailable:
     if isinstance(exc, httpx.TimeoutException):
         return SearchUnavailable(provider, "TIMEOUT")
@@ -97,7 +105,7 @@ def bing_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
             ))
             if len(results) >= count:
                 break
-        return results
+        return SearchResults(results, provider="BING")
     except (httpx.HTTPError, ValueError, TypeError, AttributeError, ET.ParseError) as exc:
         raise _failure("BING", exc) from exc
 
@@ -186,20 +194,38 @@ def _baidu_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
                     raise SearchUnavailable("BAIDU", "TIMEOUT")
         if official:
             data = json.loads(content)
+            if not isinstance(data, dict):
+                raise SearchUnavailable("BAIDU", "INVALID_RESPONSE")
+            if data.get("error") or data.get("error_code"):
+                raise SearchUnavailable("BAIDU", "PROVIDER_ERROR")
+            references = data.get("references")
+            if not isinstance(references, list) or any(
+                not isinstance(item, dict) for item in references
+            ):
+                raise SearchUnavailable("BAIDU", "INVALID_RESPONSE")
             results: list[RetrievalCandidate] = []
-            for item in data.get("references", [])[:max(0, min(limit, 5))]:
+            for item in references[:max(0, min(limit, 5))]:
                 url = item.get("url") or ""
                 title = item.get("title") or ""
                 snippet = item.get("snippet") or item.get("content") or ""
-                if title and snippet and urlsplit(url).scheme in {"https", "http"}:
+                if title and snippet and _public_link(url):
                     results.append(RetrievalCandidate(
                         source_version_id=f"web:baidu:{len(results) + 1}",
                         title=title[:180], snippet=snippet[:1200], score=0, url=url[:2000],
                     ))
-            return results
+            if references and not results:
+                raise SearchUnavailable("BAIDU", "INVALID_RESPONSE")
+            return SearchResults(results, provider="BAIDU")
         parser = _Results()
-        parser.feed(content.decode("utf-8", errors="replace"))
-        return parser.results[:max(0, min(limit, 5))]
+        html = content.decode("utf-8", errors="replace")
+        if any(marker in html for marker in ("百度安全验证", "请输入验证码", "ds_svcp.html")):
+            raise SearchUnavailable("BAIDU", "VERIFICATION_REQUIRED")
+        parser.feed(html)
+        if not parser.results and not any(marker in html for marker in (
+            'class="content_none"', 'id="content_none"', "抱歉，没有找到", "没有找到相关结果",
+        )):
+            raise SearchUnavailable("BAIDU", "UNRECOGNIZED_SEARCH_PAGE")
+        return SearchResults(parser.results[:max(0, min(limit, 5))], provider="BAIDU")
     except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
         raise _failure("BAIDU", exc) from exc
 
@@ -213,13 +239,13 @@ def baidu_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
         if primary:
             return primary
     except SearchUnavailable as exc:
-        logger.warning("Public search provider unavailable", extra={
+        logger.warning("Public search provider %s unavailable", exc.provider, extra={
             "provider": exc.provider, "error_code": exc.code,
         })
     try:
         return bing_search(query, limit=limit)
     except SearchUnavailable as exc:
-        logger.warning("Public search fallback unavailable", extra={
+        logger.warning("Public search fallback %s unavailable", exc.provider, extra={
             "provider": exc.provider, "error_code": exc.code,
         })
         raise

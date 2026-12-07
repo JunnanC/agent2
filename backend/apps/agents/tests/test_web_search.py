@@ -13,7 +13,14 @@ from apps.agents.serializers import message_data
 from apps.agents.services import create_agent_session, enqueue_agent_message, process_agent_message
 from apps.agents.streaming import read_snapshot, write_snapshot
 from apps.agents.web_pages import PageReadError, WebPage, _Document, public_address, read_web_page
-from apps.agents.web_search import MAX_RESPONSE_BYTES, SearchUnavailable, baidu_search, bing_search
+from apps.agents.web_search import (
+    MAX_RESPONSE_BYTES,
+    SearchResults,
+    SearchUnavailable,
+    _baidu_search,
+    baidu_search,
+    bing_search,
+)
 
 from . import test_agents as fixtures
 
@@ -137,6 +144,41 @@ class BaiduSearchTests(SimpleTestCase):
         assert failure.value.code == "HTTP_401"
         assert str(failure.value) == "HTTP_401"
 
+    @override_settings(BAIDU_SEARCH_API_KEY="test-only-key")
+    def test_successful_http_with_invalid_api_structure_is_not_zero_results(self):
+        import json
+
+        for data in ({}, [], {"references": {}}, {"references": ["broken"]}):
+            manager = self.response(json.dumps(data).encode())
+            manager.__enter__.return_value.headers = {"content-type": "application/json"}
+            with patch("apps.agents.web_search.httpx.stream", return_value=manager), \
+                    pytest.raises(SearchUnavailable, match="INVALID_RESPONSE"):
+                _baidu_search("Python")
+
+    @override_settings(BAIDU_SEARCH_API_KEY="test-only-key")
+    def test_api_error_payload_is_not_zero_results(self):
+        manager = self.response(b'{"error_code": 110, "error": "private provider message"}')
+        manager.__enter__.return_value.headers = {"content-type": "application/json"}
+        with patch("apps.agents.web_search.httpx.stream", return_value=manager), \
+                pytest.raises(SearchUnavailable) as error:
+            _baidu_search("Python")
+        assert str(error.value) == "PROVIDER_ERROR"
+
+    def test_verification_and_changed_search_pages_are_not_zero_results(self):
+        for html, code in (("<title>百度安全验证</title>", "VERIFICATION_REQUIRED"),
+                           ("<html>unexpected response</html>", "UNRECOGNIZED_SEARCH_PAGE")):
+            with patch("apps.agents.web_search.httpx.stream", return_value=self.response(
+                html.encode(),
+            )), pytest.raises(SearchUnavailable, match=code):
+                _baidu_search("Python")
+
+    def test_explicit_empty_html_search_is_valid(self):
+        with patch("apps.agents.web_search.httpx.stream", return_value=self.response(
+            b'<div class="content_none">No matches</div>',
+        )):
+            rows = _baidu_search("Python")
+        assert rows == [] and rows.provider == "BAIDU"
+
 
 class PublicWebPageTests(SimpleTestCase):
     def test_page_extractor_prefers_article_and_ignores_untrusted_scripts_and_navigation(self):
@@ -185,6 +227,14 @@ class PublicWebPageTests(SimpleTestCase):
 
 
 class CourseResearchToolTests(SimpleTestCase):
+    def test_empty_fallback_keeps_provider_and_does_not_invent_sources(self):
+        research = CourseResearch(search=lambda *args, **kwargs: SearchResults([], provider="BING"))
+        research.execute("search_web", {"query": "unmatched query"})
+        assert research.summary()["provider"] == "BING"
+        assert research.summary()["status"] == "NO_RESULTS"
+        assert research.calls[0]["provider"] == "BING"
+        assert research.sources() == []
+
     def test_fallback_provider_is_preserved_after_assigning_source_ids(self):
         row = RetrievalCandidate("web:bing:1", "Python", "摘要", 0,
                                  url="https://docs.python.org/3/howto/sorting.html")
@@ -239,6 +289,7 @@ class CourseResearchToolTests(SimpleTestCase):
             assert "error" in research.execute("read_web_page", {"source_id": key})
             assert research.sources() == []
             assert research.summary()["status"] == "READ_FAILED"
+            assert research.calls[-1]["error_code"] == "page_unavailable"
         research = CourseResearch()
         assert research.execute("search_web", {"query": " "})["error"] == "invalid_query"
         assert research.execute("unknown_tool", {})["error"] == "unsupported_tool"

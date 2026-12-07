@@ -31,6 +31,7 @@ const courseTools = [
   { label: "上课时间", icon: "calendar", hint: "调整开始周、结束周和单双周", View: CourseScheduleSettings },
   { label: "实验进度", icon: "chart", hint: "查看本班学生的完成情况", View: Students },
   { label: "实验发布", icon: "flask", hint: "安排实验、查看发布状态", View: Publishing },
+  { label: "延期申请", icon: "calendar", hint: "审核学生的实验延期申请", View: ExtensionRequests },
   { label: "课程公告", icon: "bell", hint: "向本班学生发送通知", View: CourseAnnouncements },
   { label: "章节资料", icon: "brand", hint: "编辑课程章节和学习材料", View: CourseMaterials },
 ] as const;

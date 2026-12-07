@@ -50,6 +50,18 @@ it("opens extension approval separately from enrollment approval", async () => {
   client.clear();
 });
 
+it("also exposes extension review in teaching class management", async () => {
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "教学班管理" }));
+  const tools = within(screen.getByRole("dialog", { name: "教学班管理" }));
+  fireEvent.click(tools.getByRole("button", { name: /延期申请/ }));
+  const review = within(screen.getByRole("dialog", { name: "延期申请" }));
+  expect(await review.findByRole("heading", { name: "实验延期申请" })).toBeVisible();
+  expect(review.getByRole("button", { name: "返回教学班管理" })).toBeVisible();
+  expect(teachingApi.extensionRequests).toHaveBeenCalledWith("c", { status: "PENDING", page: 1 });
+  client.clear();
+});
+
 it("opens the course development assistant without leaving the experiment list", async () => {
   const client = renderEnrollments();
   fireEvent.click(await screen.findByRole("button", { name: "开发助手" }));
