@@ -370,6 +370,11 @@ export const teachingApi = {
       idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
+  removeEnrollment: (courseId: string, enrollmentId: string, payload: { reason: string }, ifMatch: string, reuseKey?: string) =>
+    request<Enrollment>(`/teaching/courses/${courseId}/enrollments/${enrollmentId}/remove`, {
+      method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
+    }).then((r) => r.data),
+
   imports: {
     list: (courseId: string) => request<Array<{ public_id: string; filename: string; status: ImportJob["status"] }>>(
       `/teaching/courses/${courseId}/enrollment-imports`).then(r => r.data),

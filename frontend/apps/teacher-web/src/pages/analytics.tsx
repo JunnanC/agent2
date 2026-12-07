@@ -10,7 +10,7 @@ import {
 } from "@edu/ui";
 import "./analytics.css";
 
-const sections = [["grades", "已发布成绩"], ["history", "历史成绩与补做"], ["completion", "完成情况"]] as const;
+const sections = [["grades", "已发布成绩"], ["history", "历史成绩"], ["completion", "完成情况"]] as const;
 
 export function Analytics() {
   const { courseId = "" } = useParams();

@@ -107,11 +107,11 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
 
   const remove = useMutation({
     mutationFn: (target: Enrollment) =>
-      teachingApi.reviewEnrollment(courseId, target.public_id,
-        { decision: "reject", decision_note: "教师移除学生" },
+      teachingApi.removeEnrollment(courseId, target.public_id,
+        { reason: "教师移除学生" },
         target.row_version),
     onSuccess: () => {
-      toast.notify("已提交移除检查");
+      toast.notify("已移除学生");
       setRemoveTarget(null);
       refreshMembers();
     },
@@ -202,7 +202,7 @@ export function Enrollments({ initialSection = "roster" }: { initialSection?: "r
                         <button type="button" className="btn sm primary" onClick={() => { setReviewTarget(row); }}>通过</button>
                         <button type="button" className="btn sm" onClick={() => { setReviewTarget(row); }}>拒绝</button>
                       </>
-                      : <button type="button" className="btn sm" onClick={() => setRemoveTarget(row)}>移除</button>}
+                      : row.status === "ACTIVE" && <button type="button" className="btn sm" onClick={() => setRemoveTarget(row)}>移除</button>}
                   </div>
                 ),
               },

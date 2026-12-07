@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Vitest must bypass a generated sibling index.js in this checkout; production imports use the package entrypoint.
 // @ts-expect-error Vitest resolves the TypeScript source directly.
-import { agentApi, meApi, oidcApi, platformApi, studentApi, teachingAgentApi, timetableApi } from "./index.ts";
+import { agentApi, meApi, oidcApi, platformApi, studentApi, teachingApi, teachingAgentApi, timetableApi } from "./index.ts";
 
 const envelope = (data: unknown) => ({ data, meta: { trace_id: "trace-1" } });
 
@@ -93,6 +93,21 @@ describe("student API contracts", () => {
     expect(start.authorization_url).toContain("/authorize");
     await oidcApi.callback("campus", { state: "s", nonce: "n", iss: "https://issuer", subject: "sub" });
     expect(String(vi.mocked(fetch).mock.calls.at(-1)?.[0])).toContain("subject=sub");
+  });
+
+  it("removes a student through the teaching removal command with version and idempotency headers", async () => {
+    const removed = { public_id: "enrollment-1", status: "REMOVED", row_version: 10 };
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(envelope(removed)), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    }));
+    const result = await teachingApi.removeEnrollment("course-1", "enrollment-1", { reason: "教师移除学生" }, "9", "remove-once");
+    const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    expect(String(url)).toContain("/teaching/courses/course-1/enrollments/enrollment-1/remove");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ reason: "教师移除学生" });
+    expect(new Headers(init?.headers).get("If-Match")).toBe('"9"');
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBe("remove-once");
+    expect(result).toEqual(removed);
   });
 
   it("sends enrollment commands with latest version and distinct command bodies", async () => {

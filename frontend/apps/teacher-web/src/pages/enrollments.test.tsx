@@ -4,12 +4,13 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "@edu/ui";
 import { teachingApi, teachingAgentApi } from "@edu/api-client";
-import type { ImportJob, Invitation } from "@edu/api-client";
+import type { Enrollment, ImportJob, Invitation } from "@edu/api-client";
 import { CourseLayout } from "@/app/course-layout";
 
 const writeText = vi.fn(async () => {});
 vi.mock("@edu/api-client", () => ({ teachingAgentApi: { profiles: vi.fn(async () => []), options: vi.fn(async () => ({ model_routes: [] })) }, teachingApi: {
   enrollments: vi.fn(async () => ({ rows: [], total: 0 })), course: vi.fn(async () => ({ title: "课程", summary: "课程详细说明", term_name: "Legacy Current Term", active_enrollment_count: 1 })),
+  reviewEnrollment: vi.fn(), removeEnrollment: vi.fn(),
   publications: vi.fn(async () => ({ rows: [], total: 0 })),
   templates: vi.fn(async () => ({ rows: [], total: 0 })),
   courses: vi.fn(async () => ({ rows: [], total: 0 })),
@@ -20,6 +21,7 @@ vi.mock("@edu/api-client", () => ({ teachingAgentApi: { profiles: vi.fn(async ()
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
+  vi.mocked(teachingApi.enrollments).mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
@@ -131,6 +133,74 @@ it("opens the roster on the course page and shows stats only when selected", asy
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
   expect(screen.getByLabelText("当前地址")).toHaveTextContent("/courses/c");
+  client.clear();
+});
+
+const activeStudent: Enrollment = {
+  public_id: "enrollment-1", course_id: "c", student_id: "student-1", student_name: "学生甲",
+  student_number: "20240001", status: "ACTIVE", row_version: "9",
+};
+
+it("removes an enrolled student and refreshes the roster after the removal succeeds", async () => {
+  let members = [activeStudent];
+  vi.mocked(teachingApi.enrollments).mockImplementation(async (_courseId, query) => ({
+    rows: query?.status === "ACTIVE" ? members : [], total: query?.status === "ACTIVE" ? members.length : 0,
+    page: 1, pageSize: 20,
+  }));
+  vi.mocked(teachingApi.removeEnrollment).mockImplementationOnce(async () => {
+    members = [];
+    return { ...activeStudent, status: "REMOVED", row_version: "10" };
+  });
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "学生名单" }));
+  const roster = within(screen.getByRole("dialog", { name: "学生名单" }));
+  await roster.findByText("学生甲");
+  fireEvent.click(roster.getByRole("button", { name: "移除" }));
+  const confirm = within(screen.getByRole("dialog", { name: "移除学生选课？" }));
+  fireEvent.click(confirm.getByRole("button", { name: "确认移除" }));
+  expect(await screen.findByText("已移除学生")).toBeVisible();
+  expect(teachingApi.removeEnrollment).toHaveBeenCalledExactlyOnceWith("c", "enrollment-1", { reason: "教师移除学生" }, "9");
+  expect(teachingApi.reviewEnrollment).not.toHaveBeenCalled();
+  expect(await roster.findByText("本班还没有学生。")).toBeVisible();
+  expect(screen.queryByRole("dialog", { name: "移除学生选课？" })).not.toBeInTheDocument();
+  client.clear();
+});
+
+it("keeps the student and confirmation available when the removal request fails", async () => {
+  vi.mocked(teachingApi.enrollments).mockImplementation(async (_courseId, query) => ({
+    rows: query?.status === "ACTIVE" ? [activeStudent] : [], total: query?.status === "ACTIVE" ? 1 : 0,
+    page: 1, pageSize: 20,
+  }));
+  vi.mocked(teachingApi.removeEnrollment).mockRejectedValueOnce({ payload: { message: "移除失败，请重试" } });
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "学生名单" }));
+  const roster = within(screen.getByRole("dialog", { name: "学生名单" }));
+  await roster.findByText("学生甲");
+  fireEvent.click(roster.getByRole("button", { name: "移除" }));
+  const confirm = within(screen.getByRole("dialog", { name: "移除学生选课？" }));
+  fireEvent.click(confirm.getByRole("button", { name: "确认移除" }));
+  expect(await screen.findByText("移除失败，请重试")).toBeVisible();
+  expect(within(roster.getByRole("table")).getByText("学生甲")).toBeInTheDocument();
+  expect(confirm.getByRole("button", { name: "确认移除" })).toBeEnabled();
+  expect(screen.queryByText("已移除学生")).not.toBeInTheDocument();
+  client.clear();
+});
+
+it("only offers removal for active enrollments in the full application history", async () => {
+  vi.mocked(teachingApi.enrollments).mockResolvedValue({
+    rows: ["ACTIVE", "PENDING", "REJECTED", "WITHDRAWN", "DROPPED", "REMOVED"].map((status) => ({
+      ...activeStudent, public_id: `enrollment-${status}`, student_name: `学生-${status}`, status: status as Enrollment["status"],
+    })), total: 6, page: 1, pageSize: 20,
+  });
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "学生名单" }));
+  const roster = within(screen.getByRole("dialog", { name: "学生名单" }));
+  fireEvent.click(roster.getByRole("button", { name: "入班申请" }));
+  fireEvent.click(roster.getByRole("button", { name: "全部状态" }));
+  await roster.findByText("学生-REMOVED");
+  expect(roster.getAllByRole("button", { name: "移除" })).toHaveLength(1);
+  expect(roster.getByRole("button", { name: "通过" })).toBeVisible();
+  expect(roster.getByRole("button", { name: "拒绝" })).toBeVisible();
   client.clear();
 });
 
