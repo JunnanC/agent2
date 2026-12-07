@@ -21116,6 +21116,19 @@
                     "task_id": {
                         "type": "string"
                     },
+                    "student_name": {
+                        "type": "string"
+                    },
+                    "student_number": {
+                        "type": "string"
+                    },
+                    "publication_title": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
                     "requested_by": {
                         "type": "string"
                     },
@@ -21150,15 +21163,19 @@
                     }
                 },
                 "required": [
+                    "created_at",
                     "decisions",
                     "effective_deadline",
                     "original_deadline",
                     "public_id",
+                    "publication_title",
                     "reason",
                     "requested_by",
                     "requested_deadline",
                     "row_version",
                     "status",
+                    "student_name",
+                    "student_number",
                     "task_id"
                 ]
             },

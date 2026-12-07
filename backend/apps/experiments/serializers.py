@@ -250,6 +250,10 @@ class TransitionDataSerializer(serializers.Serializer):
 class ExtensionDataSerializer(serializers.Serializer):
     public_id = serializers.CharField()
     task_id = serializers.CharField()
+    student_name = serializers.CharField()
+    student_number = serializers.CharField(allow_blank=True)
+    publication_title = serializers.CharField()
+    created_at = serializers.DateTimeField()
     requested_by = serializers.CharField()
     original_deadline = serializers.DateTimeField()
     requested_deadline = serializers.DateTimeField()
@@ -517,6 +521,10 @@ def extension_data(item: TaskExtensionRequest) -> dict[str, object]:
     return {
         "public_id": item.public_id,
         "task_id": item.task.public_id,
+        "student_name": item.task.student.display_name,
+        "student_number": item.task.student.student_number or "",
+        "publication_title": item.task.publication.title,
+        "created_at": item.created_at,
         "requested_by": item.requested_by.public_id,
         "original_deadline": item.original_deadline,
         "requested_deadline": item.requested_deadline,

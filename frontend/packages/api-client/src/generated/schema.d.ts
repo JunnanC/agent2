@@ -5672,6 +5672,11 @@ export interface components {
         ExtensionData: {
             public_id: string;
             task_id: string;
+            student_name: string;
+            student_number: string;
+            publication_title: string;
+            /** Format: date-time */
+            created_at: string;
             requested_by: string;
             /** Format: date-time */
             original_deadline: string;

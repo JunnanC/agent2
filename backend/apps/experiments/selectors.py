@@ -296,4 +296,6 @@ def visible_extension_requests_for_user(
 ) -> QuerySet[TaskExtensionRequest]:
     return TaskExtensionRequest.objects.filter(
         task__public_id=task_id, requested_by=actor
-    ).order_by("-created_at", "-id")
+    ).select_related("task__student", "task__publication").prefetch_related("decisions").order_by(
+        "-created_at", "-id"
+    )
