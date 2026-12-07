@@ -82,7 +82,7 @@ class CourseScheduleWeeksSerializer(serializers.Serializer):
         return attrs
 
 
-class CourseScheduleCreateSerializer(serializers.Serializer):
+class CourseScheduleAddSerializer(serializers.Serializer):
     weekday = serializers.IntegerField(min_value=1, max_value=7)
     start_period = serializers.IntegerField(min_value=1, max_value=24)
     end_period = serializers.IntegerField(min_value=1, max_value=24)
@@ -104,7 +104,7 @@ class CourseScheduleCreateSerializer(serializers.Serializer):
 
 
 class CourseScheduleCollectionSerializer(serializers.Serializer):
-    schedules = CourseScheduleCreateSerializer(many=True, min_length=1, max_length=20)
+    schedules = CourseScheduleAddSerializer(many=True, min_length=1, max_length=20)
 
 
 class TermTimetableDataSerializer(serializers.Serializer):

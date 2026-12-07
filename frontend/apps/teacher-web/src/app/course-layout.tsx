@@ -73,7 +73,7 @@ export function CourseLayout({ children, home = "/" }: { children: ReactNode; ho
       <ToastProvider>
         {action === "学生名单" && <Enrollments key={courseId} initialSection={linkedAction === "学生名单" ? "requests" : "roster"} />}
         {action === "成绩分析" && <Analytics key={courseId} />}
-        {action === "课程邀请码" && <CourseInvitationActions key={courseId} courseId={courseId} courseStatus={course.data.status} />}
+        {action === "课程邀请码" && <CourseInvitationActions key={courseId} courseId={courseId} />}
         {action === "开发助手" && <CourseAgentSettings key={courseId} courseId={courseId} />}
         {action === "教学班管理" && <div className="course-tool-grid">{courseTools.map(({ label, icon, hint }) => (
           <button key={label} type="button" className="course-tool-card" onClick={() => setAction(label)}>

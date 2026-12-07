@@ -14,6 +14,7 @@ from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformPortal, IsTeachingPortal, IsUserPortal
 from apps.core.concurrency import compare_and_swap, parse_if_match
 from apps.core.errors import ResourceNotFound
+from apps.core.idempotency import StoredResponse
 from apps.core.pagination import PageSpec
 from apps.courses.models import (
     AcademicTerm,
@@ -384,16 +385,23 @@ class TeachingCourseTimetableView(APIView):
         responses={201: GenericTimetableResponseSerializer},
     )
     def post(self, request: HttpRequest, course_id: str) -> Response:
-        from .views import _context
+        from .views import _body, _context, _idempotent_response
 
         serializer = CourseScheduleCollectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        schedules = add_course_schedules(
-            course_id=course_id, actor=request.user,
-            schedules=serializer.validated_data["schedules"],
-            context=_context(request),
+
+        def operation() -> StoredResponse:
+            schedules = add_course_schedules(
+                course_id=course_id, actor=request.user,
+                schedules=serializer.validated_data["schedules"], context=_context(request),
+            )
+            return StoredResponse(
+                201, _body(request, [_schedule_data(item) for item in schedules]), {},
+            )
+
+        return _idempotent_response(
+            request, payload=serializer.validated_data, operation=operation,
         )
-        return _response(request, [_schedule_data(item) for item in schedules], status=201)
 
 
 class TeachingCourseScheduleWeeksView(APIView):

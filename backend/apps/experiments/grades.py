@@ -54,7 +54,13 @@ def task_grades(
                 if published is not None:
                     result[task.pk].update(
                         score=published["score"], max_score=published["max_score"],
+                        grades_published_at=task.publication.grades_published_at,
                     )
+                    scores = {part["kind"]: part for part in published["parts"]}
+                    result[task.pk]["parts"] = [
+                        {**part, **scores.get(part["kind"], {}), "editable": False}
+                        for part in result[task.pk]["parts"]
+                    ]
             continue
         questions = PublicationTask.objects.filter(
             publication_chapter__publication_id=task.publication_id,

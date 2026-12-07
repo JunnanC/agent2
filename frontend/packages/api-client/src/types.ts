@@ -340,6 +340,7 @@ export interface Task {
   student_name?: string;
   score?: string | null;
   max_score?: string;
+  grades_published_at?: Iso8601 | null;
   retake_of_task_id?: string | null;
   has_retake?: boolean;
   retake_task_id?: string | null;

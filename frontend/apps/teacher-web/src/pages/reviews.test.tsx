@@ -77,6 +77,16 @@ it("AI 失败仍可人工填写报告分", async () => {
   expect(screen.getByRole("spinbutton")).toBeEnabled();
 });
 
+it("opens a report-only new experiment from the student submission queue", async () => {
+  vi.mocked(assessmentTeachingApi.reviews).mockResolvedValue([
+    { task_id: "task", student_name: "学生", title: "实验", kind: "REPORT",
+      status: "SUBMITTED", review_status: "PENDING", version_no: 1, workspace_flow: true },
+  ] as never);
+  await show();
+  expect(screen.getByText("待评审 1 份")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "查看实验报告与批阅" })).toHaveAttribute("href", "/courses/course/publishing/pub/reviews?task=task&tab=reports");
+});
+
 it("shows a read-only answer sheet for choice submissions", async () => {
   vi.mocked(assessmentTeachingApi.reviews).mockResolvedValue([{
     task_id: "choice-task", student_name: "李四", title: "选择题", kind: "CHOICE",

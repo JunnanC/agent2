@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.tests.helpers import create_user
-from apps.courses.errors import ContentStateConflict, InvitationInvalid, PrerequisiteCycle
+from apps.courses.errors import InvitationInvalid, PrerequisiteCycle
 from apps.courses.models import (
     CourseCopyItem,
     Enrollment,
@@ -106,17 +106,6 @@ class CourseContentServiceTests(TestCase):
         consume_invitation(course=self.course, code=raw)
         with self.assertRaises(InvitationInvalid):
             consume_invitation(course=self.course, code=raw)
-
-    def test_invitation_cannot_be_created_for_an_unpublished_course(self) -> None:
-        draft_course = create_draft_course(self.owner, code="COURSE-DRAFT-INVITE")
-        with self.assertRaises(ContentStateConflict):
-            create_invitation(
-                course_id=draft_course.public_id,
-                actor=self.owner,
-                max_uses=1,
-                expires_at=timezone.now() + timezone.timedelta(hours=1),
-                context=self.context,
-            )
 
     def test_prerequisite_cycle_is_rejected(self) -> None:
         other = create_draft_course(self.owner, code="COURSE-TEST-002")

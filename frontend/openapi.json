@@ -18001,6 +18001,59 @@
                         "description": ""
                     }
                 }
+            },
+            "post": {
+                "operationId": "api_v2_teaching_courses_timetable_create",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "course_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourseScheduleCollection"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourseScheduleCollection"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourseScheduleCollection"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "portalSession": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GenericTimetableResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
             }
         },
         "/api/v2/teaching/courses/{course_id}/transfer-owner": {
@@ -23507,6 +23560,13 @@
                     "audience_mode": {
                         "$ref": "#/components/schemas/AudienceModeEnum"
                     },
+                    "selected_enrollment_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 26
+                        }
+                    },
                     "late_enrollment_policy": {
                         "$ref": "#/components/schemas/LateEnrollmentPolicyEnum"
                     },
@@ -25644,6 +25704,11 @@
                     },
                     "row_version": {
                         "type": "integer"
+                    },
+                    "grades_published_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -27688,6 +27753,70 @@
                 "required": [
                     "index",
                     "name"
+                ]
+            },
+            "CourseScheduleAdd": {
+                "type": "object",
+                "properties": {
+                    "weekday": {
+                        "type": "integer",
+                        "maximum": 7,
+                        "minimum": 1
+                    },
+                    "start_period": {
+                        "type": "integer",
+                        "maximum": 24,
+                        "minimum": 1
+                    },
+                    "end_period": {
+                        "type": "integer",
+                        "maximum": 24,
+                        "minimum": 1
+                    },
+                    "week_start": {
+                        "type": "integer",
+                        "maximum": 60,
+                        "minimum": 1,
+                        "default": 1
+                    },
+                    "week_end": {
+                        "type": "integer",
+                        "maximum": 60,
+                        "minimum": 1,
+                        "default": 16
+                    },
+                    "week_parity": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/WeekParityEnum"
+                            }
+                        ],
+                        "default": "ALL"
+                    },
+                    "classroom": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 128
+                    }
+                },
+                "required": [
+                    "end_period",
+                    "start_period",
+                    "weekday"
+                ]
+            },
+            "CourseScheduleCollection": {
+                "type": "object",
+                "properties": {
+                    "schedules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourseScheduleAdd"
+                        }
+                    }
+                },
+                "required": [
+                    "schedules"
                 ]
             }
         },

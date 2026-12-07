@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { labAssessmentApi, teachingApi, type LabEnvironment, type LabEnvironmentInput } from "@edu/api-client";
@@ -13,36 +13,6 @@ const baseline: LabEnvironmentInput = {
 };
 
 const languages = { python: "Python", java: "Java", c: "C", cpp: "C++", go: "Go" } as const;
-
-export type LabEnvironmentField = "name" | "runtime_adapter_id" | "image_id" | "cpu_millicores" | "memory_mb";
-export type LabEnvironmentFieldErrors = Partial<Record<LabEnvironmentField, string>>;
-
-export function validateLabEnvironment(input: LabEnvironmentInput): LabEnvironmentFieldErrors {
-  const errors: LabEnvironmentFieldErrors = {};
-  if (!input.name.trim()) errors.name = "环境名称不能为空。";
-  if (!input.runtime_adapter_id) errors.runtime_adapter_id = "请选择已启用运行时。";
-  if (!input.image_id) errors.image_id = "请选择已审批镜像。";
-  if (!Number.isInteger(input.cpu_millicores) || input.cpu_millicores < 100 || input.cpu_millicores > 8000) {
-    errors.cpu_millicores = "CPU 必须是 100–8000 之间的整数（毫核）。";
-  }
-  if (!Number.isInteger(input.memory_mb) || input.memory_mb < 64 || input.memory_mb > 16384) {
-    errors.memory_mb = "内存必须是 64–16384 之间的整数（MiB）。";
-  }
-  return errors;
-}
-
-function serverFieldErrors(error: unknown): LabEnvironmentFieldErrors {
-  const detail = error && typeof error === "object" && "payload" in error
-    ? (error as { payload?: { detail?: unknown } }).payload?.detail : undefined;
-  if (!detail || typeof detail !== "object") return {};
-  const result: LabEnvironmentFieldErrors = {};
-  for (const field of ["name", "runtime_adapter_id", "image_id", "cpu_millicores", "memory_mb"] as const) {
-    const value = (detail as Record<string, unknown>)[field];
-    const message = Array.isArray(value) ? value[0] : value;
-    if (typeof message === "string") result[field] = message;
-  }
-  return result;
-}
 
 export function TestLabEnvironment({ courseId, environmentId, publicationId }: {
   courseId: string; environmentId: string; publicationId?: string;
@@ -86,7 +56,6 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
   const [target, setTarget] = useState<LabEnvironment | undefined>();
   const [form, setForm] = useState<LabEnvironmentInput | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<LabEnvironmentFieldErrors>({});
   const environments = useQuery({
     queryKey: ["lab-environments", courseId],
     queryFn: () => labAssessmentApi.environments(courseId),
@@ -98,19 +67,14 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
       toast.notify("实验环境已保存");
       setForm(null);
       setTarget(undefined);
-      setFieldErrors({});
       void environments.refetch();
     },
-    onError: (error) => {
-      setFieldErrors(serverFieldErrors(error));
-      toast.notify(apiErrorMessage(error), "error");
-    },
+    onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
   const data = environments.data;
 
   function open(item?: LabEnvironment, copy = false) {
     setTarget(copy ? undefined : item);
-    setFieldErrors({});
     setForm(item ? {
       name: copy ? `${item.name.slice(0, 115)} 副本` : item.name,
       language: item.language, cpu_millicores: item.cpu_millicores, memory_mb: item.memory_mb,
@@ -118,23 +82,8 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
     } : { ...baseline, runtime_adapter_id: data?.adapters[0]?.public_id ?? "",
       image_id: data?.images[0]?.public_id ?? "" });
   }
-  const field = <K extends keyof LabEnvironmentInput>(key: K, value: LabEnvironmentInput[K]) => {
-    setFieldErrors((current) => {
-      const next = { ...current };
-      delete next[key as LabEnvironmentField];
-      return next;
-    });
+  const field = <K extends keyof LabEnvironmentInput>(key: K, value: LabEnvironmentInput[K]) =>
     setForm((current) => current ? { ...current, [key]: value } : current);
-  };
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!form) return;
-    const errors = validateLabEnvironment(form);
-    setFieldErrors(errors);
-    if (Object.keys(errors).length) return;
-    save.mutate(form);
-  }
 
   return <Modal open wide title={course.data?.title ? `${course.data.title} · 实验环境` : "实验环境"} onClose={onClose}
     actions={<button className="btn" type="button" onClick={onClose}>关闭</button>}>
@@ -143,38 +92,28 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
       {environments.isPending && <p role="status">正在读取实验环境…</p>}
       {environments.isError && <p role="alert">无法读取实验环境。 <button type="button" className="btn" onClick={() => void environments.refetch()}>重试</button></p>}
       {form && <Panel title={<h3>{target ? "编辑环境" : "新建环境"}</h3>}>
-        <form className="lab-form" onSubmit={submit} noValidate>
+        <form className="lab-form" onSubmit={(event) => { event.preventDefault(); save.mutate(form); }}>
           <div className="lab-fields">
-            <label htmlFor="lab-environment-name">环境名称<input id="lab-environment-name" className="field" value={form.name} maxLength={120}
-              aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "lab-environment-name-error" : undefined}
+            <label>环境名称<input className="field" value={form.name} maxLength={120} required
               onChange={(event) => field("name", event.target.value)} /></label>
-            {fieldErrors.name && <p id="lab-environment-name-error" className="field-error" role="alert">{fieldErrors.name}</p>}
             <label>语言<select className="field" value={form.language}
               onChange={(event) => field("language", event.target.value as LabEnvironmentInput["language"])}>
               {Object.entries(languages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
-            <label htmlFor="lab-runtime-adapter">已启用运行时<select id="lab-runtime-adapter" className="field" value={form.runtime_adapter_id}
-              aria-invalid={Boolean(fieldErrors.runtime_adapter_id)} aria-describedby={fieldErrors.runtime_adapter_id ? "lab-runtime-adapter-error" : undefined}
+            <label>已启用运行时<select className="field" value={form.runtime_adapter_id} required
               onChange={(event) => field("runtime_adapter_id", event.target.value)}>
               <option value="">选择运行时</option>
               {data?.adapters.map((item) => <option key={item.public_id} value={item.public_id}>{item.name}</option>)}
             </select></label>
-            {fieldErrors.runtime_adapter_id && <p id="lab-runtime-adapter-error" className="field-error" role="alert">{fieldErrors.runtime_adapter_id}</p>}
-            <label htmlFor="lab-image">已审批镜像<select id="lab-image" className="field" value={form.image_id}
-              aria-invalid={Boolean(fieldErrors.image_id)} aria-describedby={fieldErrors.image_id ? "lab-image-error" : undefined}
+            <label>已审批镜像<select className="field" value={form.image_id} required
               onChange={(event) => field("image_id", event.target.value)}>
               <option value="">选择镜像</option>
               {data?.images.map((item) => <option key={item.public_id} value={item.public_id}>{item.name}</option>)}
             </select></label>
-            {fieldErrors.image_id && <p id="lab-image-error" className="field-error" role="alert">{fieldErrors.image_id}</p>}
-            <label htmlFor="lab-cpu">CPU（毫核）<input id="lab-cpu" className="field" type="number" min={100} max={8000}
-              aria-invalid={Boolean(fieldErrors.cpu_millicores)} aria-describedby={fieldErrors.cpu_millicores ? "lab-cpu-error" : undefined}
+            <label>CPU（毫核）<input className="field" type="number" required min={100} max={8000}
               value={form.cpu_millicores} onChange={(event) => field("cpu_millicores", Number(event.target.value))} /></label>
-            {fieldErrors.cpu_millicores && <p id="lab-cpu-error" className="field-error" role="alert">{fieldErrors.cpu_millicores}</p>}
-            <label htmlFor="lab-memory">内存（MiB）<input id="lab-memory" className="field" type="number" min={64} max={16384}
-              aria-invalid={Boolean(fieldErrors.memory_mb)} aria-describedby={fieldErrors.memory_mb ? "lab-memory-error" : undefined}
+            <label>内存（MiB）<input className="field" type="number" required min={64} max={16384}
               value={form.memory_mb} onChange={(event) => field("memory_mb", Number(event.target.value))} /></label>
-            {fieldErrors.memory_mb && <p id="lab-memory-error" className="field-error" role="alert">{fieldErrors.memory_mb}</p>}
           </div>
           <div className="page-actions">
             <button type="button" className="btn" onClick={() => setForm(null)}>取消</button>

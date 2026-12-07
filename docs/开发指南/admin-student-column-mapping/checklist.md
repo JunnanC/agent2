@@ -21,3 +21,7 @@
 - tasteskill lint 0 FAIL/0 WARN；最终静态布局 inspect 0 FAIL/2 WARN，保留原站米色（palette-cream），学号作为标识符左对齐（numeric-align）。首次 inspect 截图超时；第二次遇到并行重建移除旧哈希 CSS，捕获内容无样式；改用内嵌最新生产 CSS 后复核通过。另对真实交互页面执行 probe/judge，0 FAIL。
 - 学生激活页的“教师发放的激活码”改为“激活码”，管理端说明与登录页“激活导入账号”入口一致。
 - 尚未部署运行中的系统。上线需要执行 accounts/0007_studentaccountactivation 迁移，并发布后端、管理端和学生端资源。
+
+## PR #82 CI 修复
+- CI 的模型表权限契约发现新增 accounts_student_activation 缺少运行账号授权；补充 SELECT、INSERT、UPDATE，无需 DELETE 或结构变更权限。
+- 授权契约同时校验这张表的精确权限集合。部署在数据库迁移后沿用 configure-users.sh restrict 应用授权。
