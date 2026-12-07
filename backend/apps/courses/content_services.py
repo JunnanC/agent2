@@ -686,6 +686,10 @@ def create_invitation(
     *, course_id: str, actor: User, max_uses: int, expires_at: Any, context: ActorContext
 ) -> tuple[Invitation, str]:
     course = _staff_course(course_id, actor, "MANAGE_ENROLLMENT")
+    # Students can resolve invitations only after the course is published.
+    # Refuse to create unusable codes while a course is still a draft.
+    if course.status != Course.Status.PUBLISHED:
+        raise ContentStateConflict(detail={"course_status": course.status})
     require_owner(course=course, actor=actor) if max_uses > 1000000 else None
     if expires_at <= timezone.now() or max_uses < 1:
         raise InvitationInvalid()

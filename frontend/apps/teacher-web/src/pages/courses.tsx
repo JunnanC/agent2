@@ -134,7 +134,7 @@ export function Courses() {
               <small>{COURSE_STATUS_LABEL[course.status] ?? course.status}</small>
               <h3>{course.title}</h3>
               <p>{course.active_enrollment_count} 名学生</p>
-              <CourseInvitation courseId={course.public_id} />
+              <CourseInvitation courseId={course.public_id} courseStatus={course.status} />
               <footer className="teacher-course-footer">
                 <Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link>
                 <div className="teacher-course-actions" role="group" aria-label={`${course.title}的课程操作`}>
