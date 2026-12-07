@@ -69,3 +69,41 @@ def test_scalar_fixture_values_do_not_block_normal_prose_or_starter_code() -> No
     data["guidance"] = "隐藏用例输入 0，输出 1。"
     with pytest.raises(StateConflict):
         validate_student_text(data)
+
+
+def choice_design() -> dict:
+    return {"guidance": "请选择所有正确答案。", "questions": [{
+        "task_type": "MULTIPLE_CHOICE", "title": "稳定排序", "description": "哪些排序是稳定的？",
+        "options": [{"id": "a", "text": "插入排序"}, {"id": "b", "text": "冒泡排序"}],
+        "correct_option_ids": ["a", "b"], "explanation": "正确答案为 A、B。",
+    }]}
+
+
+@pytest.mark.parametrize("text", [
+    "每题4个选项，正确答案均为A、B", "**答案：Ａ、Ｂ**", "正确选项是（A）和（B）",
+    "Correct answers are A and B.", "Answer key: A, B",
+])
+@pytest.mark.parametrize("field", ["guidance", "title", "description", "report_requirements"])
+def test_explicit_choice_answers_cannot_enter_public_prose(text: str, field: str) -> None:
+    data = choice_design()
+    data[field] = text
+    with pytest.raises(StateConflict) as error:
+        validate_student_text(data)
+    assert error.value.detail["student_content"] == "choice_answer_leak"
+    assert error.value.detail["field"] == field
+    assert text not in str(error.value.detail)
+
+
+@pytest.mark.parametrize("field", ["title", "description", "instructions", "options"])
+def test_explicit_choice_answers_cannot_enter_public_question_fields(field: str) -> None:
+    data = choice_design()
+    data["questions"][0][field] = ["正确答案为 A、B"]
+    with pytest.raises(StateConflict):
+        validate_student_text(data)
+
+
+def test_private_answers_explanations_and_normal_instructions_are_preserved() -> None:
+    data = choice_design()
+    before = deepcopy(data)
+    validate_student_text(data)
+    assert data == before

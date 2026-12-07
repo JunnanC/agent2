@@ -28,6 +28,7 @@ it.each(["APPROVE", "REJECT"] as const)("reviews an extension with version and r
     return { ...pending, status: decision === "APPROVE" ? "APPROVED" : "REJECTED" };
   });
   const client = show();
+  expect(screen.getByRole("group", { name: "筛选延期申请" })).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: "审核延期" }));
   expect(screen.getByRole("form", { name: "审核延期申请" })).toHaveTextContent("排序实验");
   fireEvent.change(screen.getByLabelText("审批备注（选填）"), { target: { value: "请按期完成" } });

@@ -959,6 +959,72 @@ class TestDirectExperiment(TestCase):
                 {"input": "-1 4", "output": "3"},
             ]
 
+    def test_choice_answer_leak_is_blocked_at_generation_save_and_legacy_publish(self) -> None:
+        draft_data = {
+            "guidance": "每题4个选项，正确答案均为A、B", "report_requirements": "",
+            "questions": [{
+                "task_type": "MULTIPLE_CHOICE", "title": "稳定排序",
+                "description": "哪些排序是稳定的？", "options": ["插入", "冒泡", "快速", "堆"],
+                "correct_indices": [0, 1], "explanation": "正确答案为 A、B。",
+            }],
+        }
+        with patch("apps.agents.lab_agent.structured_lab_response") as model:
+            model.return_value = LabDraft.model_validate(draft_data)
+            blocked = self.teacher.post(
+                self.course_url + "/experiment-designs/suggest",
+                {"purpose": "正确答案均为AB", "choice_count": 1, "programming_count": 0},
+                content_type="application/json", HTTP_IDEMPOTENCY_KEY="choice-leaky-ai",
+                **self.teacher_headers,
+            )
+            assert blocked.status_code == 409, blocked.content
+            assert blocked.json()["error"]["detail"]["student_content"] == "choice_answer_leak"
+            draft_data["guidance"] = "请选择所有稳定排序算法。"
+            model.return_value = LabDraft.model_validate(draft_data)
+            response = self.teacher.post(
+                self.course_url + "/experiment-designs/suggest",
+                {"purpose": "正确答案均为AB", "choice_count": 1, "programming_count": 0},
+                content_type="application/json", HTTP_IDEMPOTENCY_KEY="choice-safe-ai",
+                **self.teacher_headers,
+            )
+            assert response.status_code == 200, response.content
+            draft = response.json()["data"]
+            assert draft["questions"][0]["correct_option_ids"] == ["0", "1"]
+            assert draft["questions"][0]["explanation"] == "正确答案为 A、B。"
+        now = timezone.now()
+        body = {**draft, "title": "排序练习", "guidance": "正确答案均为A、B",
+                "window_start": (now - timedelta(minutes=1)).isoformat(),
+                "window_end": (now + timedelta(hours=1)).isoformat(),
+                "part_maxima": {"CHOICE": "100", "PROGRAMMING": "0", "REPORT": "0"}}
+        path = self.course_url + "/experiment-designs"
+        blocked = self.teacher.post(
+            path, body, content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="choice-leaky-save", **self.teacher_headers,
+        )
+        assert blocked.status_code == 409, blocked.content
+        body["guidance"] = draft["guidance"]
+        saved = self.teacher.post(path, body, content_type="application/json",
+                                  HTTP_IDEMPOTENCY_KEY="choice-safe-save", **self.teacher_headers)
+        assert saved.status_code == 201, saved.content
+        publication = TaskPublication.objects.get(public_id=saved.json()["data"]["public_id"])
+        changed = self.teacher.patch(
+            path + "/" + publication.public_id, {**body, "guidance": "正确答案均为A、B"},
+            content_type="application/json", HTTP_IF_MATCH=f'"{publication.row_version}"',
+            HTTP_IDEMPOTENCY_KEY="choice-leaky-update", **self.teacher_headers,
+        )
+        assert changed.status_code == 409, changed.content
+        TaskPublication.objects.filter(pk=publication.pk).update(experiment_spec={
+            **publication.experiment_spec, "guidance": "正确答案均为A、B",
+        })
+        blocked = self.teacher.post(
+            self.course_url + f"/experiments/{publication.public_id}/publish",
+            {}, content_type="application/json", HTTP_IF_MATCH=f'"{publication.row_version}"',
+            HTTP_IDEMPOTENCY_KEY="choice-leaky-legacy-publish", **self.teacher_headers,
+        )
+        assert blocked.status_code == 409, blocked.content
+        assert blocked.json()["error"]["detail"]["student_content"] == "choice_answer_leak"
+        publication.refresh_from_db()
+        assert publication.status == "DRAFT" and not publication.tasks.exists()
+
     def test_save_and_publish_guard_private_data_in_existing_drafts(self) -> None:
         publication = self.make_publication(program=True, report_max="0")
         TaskPublication.objects.filter(pk=publication.pk).update(status="DRAFT")

@@ -134,6 +134,39 @@ class BaiduSearchTests(SimpleTestCase):
         )):
             assert bing_search("test") == []
 
+    def test_bing_html_response_keeps_actual_sources_and_ignores_unrelated_links(self):
+        import base64
+
+        url = "https://docs.python.org/3/howto/sorting.html"
+        encoded = base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
+        html = f'''<!doctype html><html><body><a href="https://ads.example">Ad</a>
+        <ol id="b_results"><li class="b_algo"><h2><a href="/ck/a?u=a1{encoded}">
+        Python <b>Sorting</b> HOWTO</a></h2><div class="b_caption"><p>
+        Sorts are guaranteed to be stable.<script>do_not_show()</script></p></div></li>
+        <li class="b_algo"><h2><a href="{url}">Duplicate</a></h2><p>Duplicate.</p></li>
+        <li class="b_algo"><h2><a href="javascript:alert(1)">Unsafe</a></h2><p>No.</p></li>
+        </ol></body></html>'''
+        with patch("apps.agents.web_search.httpx.stream",
+                   return_value=self.response(html.encode())):
+            rows = bing_search("Python sorted stability")
+        assert len(rows) == 1 and rows.provider == "BING"
+        assert rows[0].url == url and rows[0].title == "Python Sorting HOWTO"
+        assert rows[0].snippet == "Sorts are guaranteed to be stable."
+
+    def test_bing_html_challenge_and_unrecognized_pages_are_not_zero_results(self):
+        for html, code in (
+            ('<html><form id="challenge-form">CAPTCHA</form></html>', "VERIFICATION_REQUIRED"),
+            ("<html><h1>Unexpected response</h1></html>", "UNRECOGNIZED_SEARCH_PAGE"),
+        ):
+            with patch("apps.agents.web_search.httpx.stream",
+                       return_value=self.response(html.encode())), \
+                    pytest.raises(SearchUnavailable, match=code):
+                bing_search("Python")
+        with patch("apps.agents.web_search.httpx.stream", return_value=self.response(
+            b'<li class="b_no">There are no results for this query.</li>',
+        )):
+            assert bing_search("no results") == []
+
     def test_authentication_failure_reports_safe_http_status(self):
         request = httpx.Request("GET", "https://www.bing.com/search")
         error = httpx.HTTPStatusError("private provider response", request=request,

@@ -1,7 +1,42 @@
-.teacher-b .extension-request-row .small { overflow-wrap: anywhere; }
-.teacher-b .extension-review-form { margin: 0 15px 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+.extension-requests-panel > .panel-title { margin-bottom: 8px; }
+.extension-request-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 15px 8px;
+}
+.extension-request-filters .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.work-list .work-row.extension-request-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, auto) minmax(104px, auto);
+  align-items: center;
+  gap: 12px;
+}
+.extension-request-summary {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.extension-request-summary > strong { line-height: 1.4; }
+.extension-request-summary .small { overflow-wrap: anywhere; line-height: 1.45; }
+.extension-request-status,
+.extension-request-action { justify-self: start; }
+.extension-request-action { justify-self: end; }
+.extension-review-form { margin: 0 15px 15px; padding-top: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 640px) {
-  .teacher-b .work-row.extension-request-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .teacher-b .extension-request-row > span:first-child { grid-column: 1 / -1; }
-  .teacher-b .extension-request-row > span:not(:first-child) { justify-self: start; }
+  .extension-request-filters { margin-inline: 0; }
+  .work-list .work-row.extension-request-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 12px;
+  }
+  .extension-request-summary { grid-column: 1 / -1; }
+  .extension-request-status,
+  .extension-request-action { align-self: center; }
+  .extension-review-form { margin-inline: 0; }
 }

@@ -228,6 +228,19 @@ describe("课程与实验助手", () => {
     expect(screen.queryByText(/网页资料来源/)).not.toBeInTheDocument();
   });
 
+  it("hides persisted assistant tool-protocol text when structured calls are absent", async () => {
+    const reply = message("legacy-protocol", "ASSISTANT",
+      '<｜｜DSML｜｜ calls><｜｜DSML｜｜ invoke name="read_web_page"><｜｜DSML｜｜ parameter name="url">https://docs.example/</parameter>');
+    vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "读取网页" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    expect(await screen.findByText("本次回答未能正常生成，请重试。")).toBeVisible();
+    expect(screen.queryByText(/DSML|read_web_page|docs\.example/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/工具执行失败/)).not.toBeInTheDocument();
+  });
+
   it("完成消息前显示真实流式快照，过滤导读并渲染粗体，关闭时清理连接", async () => {
     const listeners: Record<string, (event: MessageEvent) => void> = {};
     const close = vi.fn();
