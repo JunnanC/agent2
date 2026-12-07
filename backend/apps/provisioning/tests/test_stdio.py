@@ -1,6 +1,6 @@
 import io
 import tarfile
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 from docker.errors import NotFound
@@ -69,3 +69,35 @@ def test_cleanup_retries_only_failed_resources_and_tolerates_external_removal() 
     removed.remove.assert_called_once_with(force=True)
     swept.remove.assert_called_once_with(force=True)
     volume.remove.assert_called_once_with(force=True)
+
+
+def test_timeout_kills_runner_and_removes_containers_and_data_volumes() -> None:
+    client = Mock()
+    source, stdin = Mock(), Mock()
+    source.name, stdin.name = "source-volume", "stdin-volume"
+    client.volumes.create.side_effect = [source, stdin]
+    source_stager, input_stager, runner = Mock(), Mock(), Mock()
+    client.containers.create.side_effect = [source_stager, input_stager, runner]
+    client.api.exec_create.return_value = {"Id": "timed-out-execution"}
+    executor = StdioExecutor(client, "stdio-image", owner="timeout-test")
+    done, exceeded = Mock(), Mock()
+    done.wait.return_value = done.is_set.return_value = exceeded.is_set.return_value = False
+    with (
+        patch("apps.provisioning.stdio.threading.Event", side_effect=[done, exceeded]),
+        patch("apps.provisioning.stdio.threading.Thread"),
+        patch("apps.provisioning.stdio.time.monotonic", side_effect=[0, 0, 0, 2]),
+    ):
+        try:
+            compilation, results = executor.execute(
+                language="python", files={"main.py": "while True: pass"}, inputs=[""],
+                timeout_seconds=1, memory_mb=64,
+            )
+        finally:
+            executor.close()
+    assert compilation is None and results[0].status == "TIMEOUT"
+    runner.kill.assert_called_once()
+    for container in (source_stager, input_stager, runner):
+        container.remove.assert_called_once_with(force=True)
+    source.remove.assert_called_once_with(force=True)
+    stdin.remove.assert_called_once_with(force=True)
+    assert executor.containers == executor.volumes == []

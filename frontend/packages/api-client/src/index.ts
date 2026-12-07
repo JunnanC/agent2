@@ -12,7 +12,7 @@ import type {
   AgentToolCall, ToolRequest, ToolDecision, AgentFeedback, VerificationUpdate, NotificationPreferenceUpdate,
   EnrollmentExitCheck, CourseQuestion, CourseAnswer, DownloadGrant, DownloadGrantRevoke,
   ReportAttachmentData, ReportAttachmentUpload, ReportAttachmentCreate, LearningRecommendation, LearningRiskSignal,
-  OIDCIdentity, OIDCStart, ReleasedGradeReport,
+  OIDCIdentity, OIDCStart, ReleasedGradeReport, ExtensionRequest,
 } from "./types";
 
 export * from "./types";
@@ -283,7 +283,7 @@ export const taskApi = {
     request<{ allowed_actions: string[]; blockers: Task["blockers"] }>(`/tasks/${taskId}/transitions`).then((r) => r.data),
 
   extensions: (taskId: string) =>
-    request<Array<Record<string, unknown>>>(`/tasks/${taskId}/extensions`).then(toList),
+    request<ExtensionRequest[]>(`/tasks/${taskId}/extensions`).then((response) => toList(response).rows),
 
   requestExtension: (taskId: string, payload: { reason: string; requested_deadline: string }, ifMatch: string, reuseKey?: string) =>
     request(`/tasks/${taskId}/extension-requests`, {
@@ -319,6 +319,12 @@ export const reportApi = {
 /* ══════════ 教师端 ══════════ */
 
 export const teachingApi = {
+  extensionRequests: (courseId: string, query?: { status?: string; page?: number }) =>
+    request<ExtensionRequest[]>(`/teaching/courses/${courseId}/extension-requests`, { query }).then(toList),
+  decideExtension: (courseId: string, requestId: string, payload: { decision: "APPROVE" | "REJECT"; reason: string }, ifMatch: number, reuseKey?: string) =>
+    request<ExtensionRequest>(`/teaching/courses/${courseId}/extension-requests/${requestId}/decide`, {
+      method: "POST", body: payload, ifMatch, idempotencyKey: reuseKey ?? newIdempotencyKey(),
+    }).then((r) => r.data),
   releasedGrades: (courseId: string, publications: string[] = []) => request<ReleasedGradeReport>(
     `/teaching/courses/${courseId}/analytics/grades`, { query: { publication_ids: publications.join(",") } },
   ).then((r) => r.data),

@@ -15,6 +15,11 @@ export function TaskDetail() {
   const [extensionReason, setExtensionReason] = useState("");
   const [extensionDeadline, setExtensionDeadline] = useState("");
   const task = useQuery({ queryKey: keys.task(taskId), queryFn: () => taskApi.detail(taskId) });
+  const extensions = useQuery({
+    queryKey: ["task-extensions", taskId],
+    queryFn: () => taskApi.extensions(taskId),
+    enabled: Boolean(taskId),
+  });
   const assessment = useQuery({
     queryKey: keys.assessment(taskId),
     queryFn: () => assessmentApi.get(taskId),
@@ -27,7 +32,8 @@ export function TaskDetail() {
     }, task.data?.row_version ?? ""),
     onSuccess: () => {
       toast.notify("延期申请已提交，等待审核");
-      setExtensionOpen(false); setExtensionReason(""); void task.refetch();
+      setExtensionOpen(false); setExtensionReason("");
+      void Promise.all([task.refetch(), extensions.refetch()]);
     },
     onError: (error) => toast.notify(error instanceof Error ? error.message : "延期申请失败，请稍后重试", "error"),
   });
@@ -37,7 +43,9 @@ export function TaskDetail() {
   if (!current) return null;
   const review = assessment.data?.review_only ? assessment.data : undefined;
   const action = studentTaskAccess(current);
-  const canExtend = !review && current.allowed_actions.some(action => ["extension", "request_extension"].includes(action));
+  const pendingExtension = extensions.data?.find(item => item.status === "PENDING");
+  const canExtend = !review && !pendingExtension
+    && current.allowed_actions.some(action => ["extension", "request_extension"].includes(action));
   const validDeadline = Boolean(extensionDeadline && Number.isFinite(Date.parse(extensionDeadline))
     && Date.parse(extensionDeadline) > Math.max(Date.now(), Date.parse(current.effective_deadline ?? "") || 0));
   return <>
@@ -49,6 +57,10 @@ export function TaskDetail() {
     <Panel>
       <StatusBadge tone={taskStatusTone(current.status)}>{current.submitted_at ? "已提交" : review ? "已截止" : studentTaskStatus(current)}</StatusBadge>
       <p>开放 {formatDateTime(current.window_start)} · 截止 {formatDateTime(current.effective_deadline)}</p>
+      {pendingExtension && <div className="subtle" role="status">
+        <strong>延期申请待审核</strong>：申请至 {formatDateTime(pendingExtension.requested_deadline)}。
+        {pendingExtension.reason && <span> 原因：{pendingExtension.reason}</span>}
+      </div>}
       {!review && assessment.isFetching && action.label === "查看答卷" && <p role="status">正在载入答卷…</p>}
       {!review && assessment.isError && action.label === "查看答卷" && <ErrorState error={assessment.error}
         onRetry={() => void assessment.refetch()} title="无法读取答卷" />}

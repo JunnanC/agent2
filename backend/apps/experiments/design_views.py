@@ -430,8 +430,13 @@ class ExperimentDraftSuggestionView(APIView):
                     "根据教师对话、现有题目和上传文件生成题目草稿。"
                     "报告模板由教师上传，report_requirements 留空。"
                     "严格按 choice_count 和 programming_count 生成对应数量，0 表示不生成。"
+                    "choice_count 是单选题与多选题的合计数量，两类均可生成。"
+                    "严格遵循教师要求的单选、多选及混合题型，结合历史对话理解调整要求。"
+                    "每道选择题必须明确 task_type：单选为 SINGLE_CHOICE，多选为 MULTIPLE_CHOICE。"
+                    "题干、题型、正确答案和解析必须一致，不得将教师要求的多选题生成为单选题。"
                     "参考对话上下文，避免重复已有题目。"
-                    "correct_index 为从零开始的选项下标，必须对应给出的选项。"
+                    "correct_indices 为从零开始的正确选项下标数组，必须完整列出全部正确选项，"
+                    "不得重复或越界；单选恰好一个，多选至少两个。"
                     "需要编程题时提供该语言的草稿、公开样例、隐藏用例和解题思路。"
                     "每个用例给出完整标准输入和输出。没有语言时，programming_questions 留空。"
                     "隐藏输入和预期输出仅可写入 hidden_cases；guidance、题目标题、题干、"
@@ -450,16 +455,12 @@ class ExperimentDraftSuggestionView(APIView):
                 options = [
                     {"id": str(index), "text": text} for index, text in enumerate(item.options)
                 ]
-                if item.correct_index >= len(options) or any(
-                    not option["text"].strip() for option in options
-                ):
-                    raise ValueError("Invalid draft choice")
                 questions.append({
-                    "task_type": "SINGLE_CHOICE",
+                    "task_type": item.task_type,
                     "title": item.title,
                     "description": item.description,
                     "options": options,
-                    "correct_option_ids": [str(item.correct_index)],
+                    "correct_option_ids": [str(index) for index in item.correct_indices],
                     "explanation": item.explanation,
                 })
             if language:

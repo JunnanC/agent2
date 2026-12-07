@@ -1,8 +1,10 @@
-"""A bounded, read-only Baidu search fallback. Never fetches result links."""
+"""Bounded, read-only public search with an independent RSS fallback."""
 
 import json
+import logging
 import re
 import time
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urlsplit
 
@@ -13,10 +15,91 @@ from .ports import RetrievalCandidate
 
 MAX_RESPONSE_BYTES = 512 * 1024
 API_URL = "https://qianfan.baidubce.com/v2/ai_search/web_search"
+BING_URL = "https://www.bing.com/search"
+logger = logging.getLogger(__name__)
 
 
-def search_url(query: str) -> str:
+class SearchUnavailable(RuntimeError):
+    def __init__(self, provider: str, code: str) -> None:
+        self.provider, self.code = provider, code
+        super().__init__(code)
+
+
+def _failure(provider: str, exc: Exception) -> SearchUnavailable:
+    if isinstance(exc, httpx.TimeoutException):
+        return SearchUnavailable(provider, "TIMEOUT")
+    if isinstance(exc, httpx.HTTPStatusError):
+        return SearchUnavailable(provider, f"HTTP_{exc.response.status_code}")
+    if isinstance(exc, httpx.HTTPError):
+        return SearchUnavailable(provider, "NETWORK_ERROR")
+    return SearchUnavailable(provider, "INVALID_RESPONSE")
+
+
+def search_url(query: str, provider: str = "BAIDU") -> str:
+    if provider == "BING":
+        return BING_URL + "?" + urlencode({"q": query.strip()[:200]})
     return "https://www.baidu.com/s?" + urlencode({"wd": query.strip()[:200]})
+
+
+def _public_link(value: str) -> bool:
+    try:
+        parsed = urlsplit(value)
+        return bool(
+            parsed.scheme in {"http", "https"} and parsed.hostname
+            and not parsed.username and not parsed.password and len(value) <= 2000
+        )
+    except ValueError:
+        return False
+
+
+def bing_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
+    """Read the public RSS endpoint; never follow result links in the search adapter."""
+    count = max(0, min(limit, 5))
+    if not query.strip() or not count:
+        return []
+    try:
+        started = time.monotonic()
+        with httpx.stream(
+            "GET", BING_URL, params={"q": query.strip()[:200], "format": "rss"},
+            timeout=5, follow_redirects=False,
+            headers={"Accept": "application/rss+xml, application/xml, text/xml"},
+        ) as response:
+            response.raise_for_status()
+            if not any(kind in response.headers.get("content-type", "") for kind in (
+                "application/rss+xml", "application/xml", "text/xml",
+            )):
+                raise SearchUnavailable("BING", "UNEXPECTED_CONTENT_TYPE")
+            content = bytearray()
+            for chunk in response.iter_bytes():
+                content.extend(chunk)
+                if len(content) > MAX_RESPONSE_BYTES:
+                    raise SearchUnavailable("BING", "RESPONSE_TOO_LARGE")
+                if time.monotonic() - started > 6:
+                    raise SearchUnavailable("BING", "TIMEOUT")
+        # Search feeds have no DTD; do not process externally supplied entities.
+        if b"<!DOCTYPE" in content.upper() or b"<!ENTITY" in content.upper():
+            raise SearchUnavailable("BING", "INVALID_RESPONSE")
+        root = ET.fromstring(content)
+        if root.tag != "rss" or root.find("channel") is None:
+            raise SearchUnavailable("BING", "INVALID_RESPONSE")
+        results = []
+        seen: set[str] = set()
+        for item in root.findall("./channel/item"):
+            url = (item.findtext("link") or "").strip()
+            title = (item.findtext("title") or "").strip()
+            snippet = (item.findtext("description") or "").strip()
+            if not title or not snippet or not _public_link(url) or url in seen:
+                continue
+            seen.add(url)
+            results.append(RetrievalCandidate(
+                source_version_id=f"web:bing:{len(results) + 1}", title=title[:180],
+                snippet=snippet[:1200], score=0, url=url,
+            ))
+            if len(results) >= count:
+                break
+        return results
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError, ET.ParseError) as exc:
+        raise _failure("BING", exc) from exc
 
 
 class _Results(HTMLParser):
@@ -74,7 +157,7 @@ class _Results(HTMLParser):
                 self.title.append(data)
 
 
-def baidu_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
+def _baidu_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
     if not query.strip():
         return []
     try:
@@ -93,12 +176,14 @@ def baidu_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
             response.raise_for_status()
             expected_type = "application/json" if official else "text/html"
             if expected_type not in response.headers.get("content-type", ""):
-                return []
+                raise SearchUnavailable("BAIDU", "UNEXPECTED_CONTENT_TYPE")
             content = bytearray()
             for chunk in response.iter_bytes():
                 content.extend(chunk)
-                if len(content) > MAX_RESPONSE_BYTES or time.monotonic() - started > 6:
-                    return []
+                if len(content) > MAX_RESPONSE_BYTES:
+                    raise SearchUnavailable("BAIDU", "RESPONSE_TOO_LARGE")
+                if time.monotonic() - started > 6:
+                    raise SearchUnavailable("BAIDU", "TIMEOUT")
         if official:
             data = json.loads(content)
             results: list[RetrievalCandidate] = []
@@ -115,5 +200,26 @@ def baidu_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
         parser = _Results()
         parser.feed(content.decode("utf-8", errors="replace"))
         return parser.results[:max(0, min(limit, 5))]
-    except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
+        raise _failure("BAIDU", exc) from exc
+
+
+def baidu_search(query: str, *, limit: int = 5) -> list[RetrievalCandidate]:
+    """Keep the existing injection point while falling back from unavailable Baidu results."""
+    if not query.strip() or limit <= 0:
         return []
+    try:
+        primary = _baidu_search(query, limit=limit)
+        if primary:
+            return primary
+    except SearchUnavailable as exc:
+        logger.warning("Public search provider unavailable", extra={
+            "provider": exc.provider, "error_code": exc.code,
+        })
+    try:
+        return bing_search(query, limit=limit)
+    except SearchUnavailable as exc:
+        logger.warning("Public search fallback unavailable", extra={
+            "provider": exc.provider, "error_code": exc.code,
+        })
+        raise

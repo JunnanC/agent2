@@ -6,7 +6,7 @@ from typing import Any
 
 from .ports import RetrievalCandidate
 from .web_pages import PageReadError, WebPage, read_web_page
-from .web_search import baidu_search, search_url
+from .web_search import SearchUnavailable, baidu_search, search_url
 
 RESEARCH_TOOLS = [
     {"type": "function", "function": {
@@ -44,6 +44,8 @@ class CourseResearch:
         self.attempted: set[str] = set()
         self.calls: list[dict[str, str]] = []
         self.last_query = ""
+        self.last_provider = "BAIDU"
+        self.last_error = ""
 
     @property
     def needs_read(self) -> bool:
@@ -64,12 +66,23 @@ class CourseResearch:
             if not isinstance(query, str) or not query.strip() or len(query) > 200:
                 return {"error": "invalid_query"}
             self.last_query = query.strip()
+            self.last_error = ""
             try:
                 rows = self.search(self.last_query, limit=3)
-            except Exception:
-                rows = []
+            except Exception as exc:
+                self.last_error = (
+                    exc.code if isinstance(exc, SearchUnavailable) else "SEARCH_FAILED"
+                )
+                if isinstance(exc, SearchUnavailable):
+                    self.last_provider = exc.provider
+                call["error_code"] = self.last_error
+                call["provider"] = self.last_provider
+                return {"results": [], "error": "search_unavailable", "code": self.last_error,
+                        "message": "搜索服务暂时不可用，本次查询失败，不能据此声称没有相关资料。"}
             found = []
             for row in rows[:3]:
+                self.last_provider = "BING" if row.source_version_id.startswith("web:bing:") \
+                    else "BAIDU"
                 known = next(
                     (key for key, item in self.results.items() if item.url == row.url), None,
                 )
@@ -123,5 +136,11 @@ class CourseResearch:
     def summary(self) -> dict[str, str] | None:
         if not self.last_query:
             return None
-        status = "FOUND" if self.pages else "READ_FAILED" if self.results else "NO_RESULTS"
-        return {"provider": "BAIDU", "url": search_url(self.last_query), "status": status}
+        status = "FOUND" if self.pages else "READ_FAILED" if self.results else (
+            "FAILED" if self.last_error else "NO_RESULTS"
+        )
+        summary = {"provider": self.last_provider,
+                   "url": search_url(self.last_query, self.last_provider), "status": status}
+        if self.last_error:
+            summary["error_code"] = self.last_error
+        return summary

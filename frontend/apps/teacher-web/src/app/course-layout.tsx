@@ -14,6 +14,7 @@ import { Enrollments } from "@/pages/enrollments";
 import { Students } from "@/pages/students";
 import { CourseAgentSettings } from "@/components/course-agent-settings";
 import { CourseScheduleSettings } from "@/components/course-schedule-settings";
+import { ExtensionRequests } from "@/components/extension-requests";
 import { PublicationAudienceDialog } from "@/components/publication-audience-dialog";
 import { Publishing } from "@/pages/publishing";
 import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
@@ -23,6 +24,7 @@ const courseActions = [
   { label: "学生名单", icon: "users" }, { label: "成绩分析", icon: "chart" },
   { label: "课程邀请码", icon: "copy" }, { label: "教学班管理", icon: "terminal" },
   { label: "开发助手", icon: "terminal" },
+  { label: "延期申请", icon: "calendar" },
 ] as const;
 
 const courseTools = [
@@ -75,6 +77,7 @@ export function CourseLayout({ children, home = "/" }: { children: ReactNode; ho
         {action === "成绩分析" && <Analytics key={courseId} />}
         {action === "课程邀请码" && <CourseInvitationActions key={courseId} courseId={courseId} courseStatus={course.data.status} />}
         {action === "开发助手" && <CourseAgentSettings key={courseId} courseId={courseId} />}
+        {action === "延期申请" && <ExtensionRequests key={courseId} courseId={courseId} />}
         {action === "教学班管理" && <div className="course-tool-grid">{courseTools.map(({ label, icon, hint }) => (
           <button key={label} type="button" className="course-tool-card" onClick={() => setAction(label)}>
             <TeacherIcon name={icon} />

@@ -2,20 +2,37 @@
 
 import json
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .rubric_agent import structured_chat_model
 
 
 class DraftChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    task_type: Literal["SINGLE_CHOICE", "MULTIPLE_CHOICE"]
     title: str = Field(min_length=1, max_length=160)
     description: str = Field(max_length=5000)
     options: list[str] = Field(min_length=2, max_length=6)
-    correct_index: int = Field(ge=0, le=5)
+    correct_indices: list[int] = Field(min_length=1, max_length=6)
     explanation: str = Field(max_length=5000)
+
+    @model_validator(mode="after")
+    def validate_answers(self) -> Self:
+        if any(not option.strip() for option in self.options):
+            raise ValueError("Options must not be blank")
+        if (
+            len(set(self.correct_indices)) != len(self.correct_indices)
+            or any(index < 0 or index >= len(self.options) for index in self.correct_indices)
+        ):
+            raise ValueError("Correct indices must be unique and refer to existing options")
+        if (
+            self.task_type == "SINGLE_CHOICE" and len(self.correct_indices) != 1
+            or self.task_type == "MULTIPLE_CHOICE" and len(self.correct_indices) < 2
+        ):
+            raise ValueError("Correct answer count must match the question type")
+        return self
 
 
 class DraftCase(BaseModel):

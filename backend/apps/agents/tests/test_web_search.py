@@ -13,7 +13,7 @@ from apps.agents.serializers import message_data
 from apps.agents.services import create_agent_session, enqueue_agent_message, process_agent_message
 from apps.agents.streaming import read_snapshot, write_snapshot
 from apps.agents.web_pages import PageReadError, WebPage, _Document, public_address, read_web_page
-from apps.agents.web_search import MAX_RESPONSE_BYTES, baidu_search
+from apps.agents.web_search import MAX_RESPONSE_BYTES, SearchUnavailable, baidu_search, bing_search
 
 from . import test_agents as fixtures
 
@@ -46,13 +46,13 @@ class BaiduSearchTests(SimpleTestCase):
     def test_network_error_and_oversized_page_produce_no_invented_results(self):
         with patch(
             "apps.agents.web_search.httpx.stream", side_effect=httpx.TimeoutException("slow"),
-        ):
-            assert baidu_search("Python") == []
+        ), pytest.raises(SearchUnavailable, match="TIMEOUT"):
+            baidu_search("Python")
         with patch(
             "apps.agents.web_search.httpx.stream",
             return_value=self.response(b"x" * (MAX_RESPONSE_BYTES + 1)),
-        ):
-            assert baidu_search("Python") == []
+        ), pytest.raises(SearchUnavailable):
+            baidu_search("Python")
 
     @override_settings(BAIDU_SEARCH_API_KEY="test-baidu-credential")
     def test_official_search_request_and_reference_contract(self):
@@ -73,6 +73,69 @@ class BaiduSearchTests(SimpleTestCase):
             "Bearer test-baidu-credential"
         )
         assert request.call_args.kwargs["json"]["search_source"] == "baidu_search_v2"
+
+    def feed(self, body: bytes):
+        manager = self.response(body)
+        manager.__enter__.return_value.headers = {"content-type": "text/xml; charset=utf-8"}
+        return manager
+
+    def test_unavailable_baidu_uses_independent_feed_and_keeps_actual_urls(self):
+        body = b'''<rss><channel><item><title>Python Sorting HOWTO</title>
+        <link>https://docs.python.org/3/howto/sorting.html</link>
+        <description>Sorts are guaranteed to be stable.</description></item></channel></rss>'''
+        with patch("apps.agents.web_search.httpx.stream", side_effect=[
+            httpx.HTTPStatusError("redirect", request=Mock(), response=Mock(status_code=302)),
+            self.feed(body),
+        ]) as fetch:
+            rows = baidu_search("Python sorted stability", limit=3)
+        assert len(rows) == 1
+        assert rows[0].url == "https://docs.python.org/3/howto/sorting.html"
+        assert rows[0].source_version_id == "web:bing:1"
+        assert fetch.call_args.args == ("GET", "https://www.bing.com/search")
+        assert fetch.call_args.kwargs["params"]["format"] == "rss"
+        assert fetch.call_args.kwargs["follow_redirects"] is False
+
+    def test_successful_primary_search_does_not_call_fallback(self):
+        with patch("apps.agents.web_search._baidu_search", return_value=[Mock()]), patch(
+            "apps.agents.web_search.bing_search",
+        ) as fallback:
+            assert len(baidu_search("Python")) == 1
+        fallback.assert_not_called()
+
+    def test_feed_rejects_unsafe_duplicate_and_incomplete_results(self):
+        body = b'''<rss><channel>
+        <item><title>Unsafe</title><link>javascript:alert(1)</link><description>no</description></item>
+        <item><title>Secret</title><link>https://user:secret@example.org/</link><description>no</description></item>
+        <item><title>OK</title><link>https://example.org/</link>
+        <description>Real text</description></item>
+        <item><title>Duplicate</title><link>https://example.org/</link><description>Text</description></item>
+        <item><title>Missing text</title><link>https://example.org/other</link></item>
+        </channel></rss>'''
+        with patch("apps.agents.web_search.httpx.stream", return_value=self.feed(body)):
+            assert [row.title for row in bing_search("test")] == ["OK"]
+
+    def test_invalid_feed_produces_no_results(self):
+        for body in [b"not xml", b"x" * (MAX_RESPONSE_BYTES + 1),
+                     b'<!DOCTYPE rss [<!ENTITY content "untrusted">]><rss/>']:
+            with patch("apps.agents.web_search.httpx.stream", return_value=self.feed(body)), \
+                    pytest.raises(SearchUnavailable):
+                bing_search("test")
+
+    def test_valid_empty_feed_is_not_a_service_failure(self):
+        with patch("apps.agents.web_search.httpx.stream", return_value=self.feed(
+            b"<rss><channel></channel></rss>",
+        )):
+            assert bing_search("test") == []
+
+    def test_authentication_failure_reports_safe_http_status(self):
+        request = httpx.Request("GET", "https://www.bing.com/search")
+        error = httpx.HTTPStatusError("private provider response", request=request,
+                                      response=httpx.Response(401, request=request))
+        with patch("apps.agents.web_search.httpx.stream", side_effect=error), \
+                pytest.raises(SearchUnavailable) as failure:
+            bing_search("test")
+        assert failure.value.code == "HTTP_401"
+        assert str(failure.value) == "HTTP_401"
 
 
 class PublicWebPageTests(SimpleTestCase):
@@ -122,6 +185,19 @@ class PublicWebPageTests(SimpleTestCase):
 
 
 class CourseResearchToolTests(SimpleTestCase):
+    def test_fallback_provider_is_preserved_after_assigning_source_ids(self):
+        row = RetrievalCandidate("web:bing:1", "Python", "摘要", 0,
+                                 url="https://docs.python.org/3/howto/sorting.html")
+        research = CourseResearch(search=lambda *args, **kwargs: [row], read=lambda url: WebPage(
+            url, "Sorting HOWTO", "Sorts are guaranteed to be stable.",
+        ))
+        research.execute("search_web", {"query": "Python sorted stability"})
+        research.execute("read_web_page", {"source_id": "web:1"})
+        assert research.summary()["provider"] == "BING"
+        assert research.summary()["status"] == "FOUND"
+        assert research.summary()["url"].startswith("https://www.bing.com/search?q=")
+        assert research.sources()[0]["url"] == row.url
+
     def test_read_tool_only_accepts_current_search_ids_and_records_real_pages(self):
         web = RetrievalCandidate("web:baidu:1", "Python", "搜索摘要", 0,
                                  url="https://docs.example/python")
@@ -150,7 +226,8 @@ class CourseResearchToolTests(SimpleTestCase):
             research = CourseResearch()
             assert research.execute("search_web", {"query": "公开问题"})["results"] == []
             assert research.sources() == []
-            assert research.summary()["status"] == "NO_RESULTS"
+            assert research.summary()["status"] == "FAILED"
+            assert research.summary()["error_code"] == "SEARCH_FAILED"
         web = RetrievalCandidate("web:baidu:1", "Page", "摘要", 0, url="https://example.com")
         with (
             patch("apps.agents.course_research.baidu_search", return_value=[web]),

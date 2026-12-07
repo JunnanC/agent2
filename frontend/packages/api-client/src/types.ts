@@ -8,6 +8,23 @@ import type { components } from "./generated/schema";
 export type Portal = "USER" | "TEACHING" | "PLATFORM";
 export type Iso8601 = string;
 
+export interface ExtensionRequest {
+  public_id: string;
+  task_id: string;
+  student_name: string;
+  student_number: string;
+  publication_title: string;
+  created_at: Iso8601;
+  requested_by: string;
+  original_deadline: Iso8601;
+  requested_deadline: Iso8601;
+  reason: string;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+  effective_deadline: Iso8601 | null;
+  row_version: number;
+  decisions: Array<{ public_id: string; decision: "APPROVE" | "REJECT"; reason: string; created_at: Iso8601 }>;
+}
+
 export interface Me {
   student_number?: string | null;
   public_id: string;
@@ -234,7 +251,7 @@ export interface AgentMessage {
   public_id: string; role: string; body: string; status: string; created_at: Iso8601;
   citations: Array<{ public_id: string; title: string; snippet: string; accessible: boolean; asset_id: string | null }>;
   web_sources?: Array<{ title: string; snippet: string; url: string; reference?: number }>;
-  web_search?: { provider: "BAIDU"; url: string; status: "FOUND" | "NO_RESULTS" | "READ_FAILED" } | null;
+  web_search?: { provider: "BAIDU" | "BING"; url: string; status: "FOUND" | "NO_RESULTS" | "READ_FAILED" | "FAILED"; error_code?: string } | null;
   tool_calls: AgentToolCall[];
 }
 export interface CourseAnswer {

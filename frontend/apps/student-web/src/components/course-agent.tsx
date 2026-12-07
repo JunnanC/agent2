@@ -186,7 +186,9 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
           {message.citations.length > 0 && <details className="agent-citations"><summary>课程资料来源（{message.citations.length}）</summary>{message.citations.map((citation, index) => <div className="item" key={citation.public_id}><div><strong>[{index + 1}] {citation.title}</strong><p>{citation.accessible ? citation.snippet : "引用内容暂不可访问"}</p></div>
             {citation.accessible && citation.asset_id && <Button size="sm" disabled={download.isPending} onClick={() => download.mutate(citation.asset_id!)}>下载引用</Button>}</div>)}</details>}
           {message.web_search && message.web_search.status !== "NO_RESULTS" && <p className="subtle">{message.web_search.status === "FOUND"
-            ? "已读取网页资料并结合问题整理回答。" : "找到搜索结果但无法读取正文，回答中的未核实内容请以课程资料为准。"}
+            ? "已读取网页资料并结合问题整理回答。" : message.web_search.status === "FAILED"
+              ? "联网搜索服务暂时不可用，本次查询失败，请稍后重试。"
+              : "找到搜索结果但无法读取正文，回答中的未核实内容请以课程资料为准。"}
           </p>}
           {!!message.web_sources?.length && <details className="agent-citations">
             <summary>网页资料来源（{message.web_sources.length}）</summary>
