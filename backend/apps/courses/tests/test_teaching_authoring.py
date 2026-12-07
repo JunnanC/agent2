@@ -57,6 +57,28 @@ class TeachingAuthoringTests(TestCase):
         force_authenticate(req, user=actor or self.owner)
         return view.as_view()(req, **kwargs)
 
+    def test_generated_invitation_resolves_from_student_portal(self):
+        invitation, raw = create_invitation(
+            course_id=self.course.public_id,
+            actor=self.owner,
+            max_uses=5,
+            expires_at=timezone.now() + timedelta(days=1),
+            context=self.context,
+        )
+        self.assertTrue(invitation.code_digest)
+
+        from apps.courses.views import CourseInvitationResolveView
+
+        factory = APIRequestFactory()
+        request = factory.get("/api/v2/courses/invitations/resolve", {"code": raw})
+        request.portal = "USER"
+        request.trace_id = "b" * 32
+        force_authenticate(request, user=self.student)
+        response = CourseInvitationResolveView.as_view()(request)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["data"]["public_id"], self.course.public_id)
+
     def test_direct_invite_is_active_and_repeat_does_not_duplicate(self):
         for _ in range(2):
             response = self.call(

@@ -132,7 +132,7 @@ export function Courses() {
               <small>{course.code} · {COURSE_STATUS_LABEL[course.status] ?? course.status}</small>
               <h3>{course.title}</h3>
               <p>{course.active_enrollment_count} 名学生</p>
-              <CourseInvitation courseId={course.public_id} />
+              <CourseInvitation courseId={course.public_id} courseStatus={course.status} />
               <footer><Link to={`/courses/${course.public_id}/analytics`}>教学分析</Link><Button size="sm" onClick={() => setDeleteTarget(course)}>删除课程</Button><Link className="btn primary" to={`/courses/${course.public_id}`}>进入课程</Link></footer>
             </article>)}</div>
           </section>)}
