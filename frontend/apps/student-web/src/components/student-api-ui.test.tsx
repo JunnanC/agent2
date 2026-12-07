@@ -213,6 +213,21 @@ describe("课程与实验助手", () => {
     expect(screen.queryByText(/课程资料来源/)).not.toBeInTheDocument();
   });
 
+  it("distinguishes a failed search service from valid empty results", async () => {
+    const reply = { ...message("failed-search", "ASSISTANT", "本次搜索失败，可稍后重试。"),
+      web_search: { provider: "BING" as const, status: "FAILED" as const,
+        url: "https://www.bing.com/search?q=Python", error_code: "TIMEOUT" }, web_sources: [],
+    };
+    vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "Python 是什么" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    expect(await screen.findByText("联网搜索服务暂时不可用，本次查询失败，请稍后重试。")).toBeInTheDocument();
+    expect(screen.queryByText(/找到搜索结果但无法读取正文/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/网页资料来源/)).not.toBeInTheDocument();
+  });
+
   it("完成消息前显示真实流式快照，过滤导读并渲染粗体，关闭时清理连接", async () => {
     const listeners: Record<string, (event: MessageEvent) => void> = {};
     const close = vi.fn();

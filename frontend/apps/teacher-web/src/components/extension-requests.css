@@ -1,0 +1,7 @@
+.teacher-b .extension-request-row .small { overflow-wrap: anywhere; }
+.teacher-b .extension-review-form { margin: 0 15px 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .teacher-b .work-row.extension-request-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .teacher-b .extension-request-row > span:first-child { grid-column: 1 / -1; }
+  .teacher-b .extension-request-row > span:not(:first-child) { justify-self: start; }
+}

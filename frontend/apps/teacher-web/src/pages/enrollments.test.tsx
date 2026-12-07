@@ -11,6 +11,7 @@ const writeText = vi.fn(async () => {});
 vi.mock("@edu/api-client", () => ({ teachingAgentApi: { profiles: vi.fn(async () => []), options: vi.fn(async () => ({ model_routes: [] })) }, teachingApi: {
   enrollments: vi.fn(async () => ({ rows: [], total: 0 })), course: vi.fn(async () => ({ title: "课程", summary: "课程详细说明", term_name: "Legacy Current Term", active_enrollment_count: 1 })),
   reviewEnrollment: vi.fn(), removeEnrollment: vi.fn(),
+  extensionRequests: vi.fn(async () => ({ rows: [], total: 0 })), decideExtension: vi.fn(),
   publications: vi.fn(async () => ({ rows: [], total: 0 })),
   templates: vi.fn(async () => ({ rows: [], total: 0 })),
   courses: vi.fn(async () => ({ rows: [], total: 0 })),
@@ -38,6 +39,28 @@ function renderEnrollments(path = "/courses/c") {
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   return client;
 }
+
+it("opens extension approval separately from enrollment approval", async () => {
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "延期申请" }));
+  const dialog = within(screen.getByRole("dialog", { name: "延期申请" }));
+  expect(await dialog.findByRole("heading", { name: "实验延期申请" })).toBeVisible();
+  expect(teachingApi.extensionRequests).toHaveBeenCalledWith("c", { status: "PENDING", page: 1 });
+  expect(dialog.queryByText("批准入班")).not.toBeInTheDocument();
+  client.clear();
+});
+
+it("also exposes extension review in teaching class management", async () => {
+  const client = renderEnrollments();
+  fireEvent.click(await screen.findByRole("button", { name: "教学班管理" }));
+  const tools = within(screen.getByRole("dialog", { name: "教学班管理" }));
+  fireEvent.click(tools.getByRole("button", { name: /延期申请/ }));
+  const review = within(screen.getByRole("dialog", { name: "延期申请" }));
+  expect(await review.findByRole("heading", { name: "实验延期申请" })).toBeVisible();
+  expect(review.getByRole("button", { name: "返回教学班管理" })).toBeVisible();
+  expect(teachingApi.extensionRequests).toHaveBeenCalledWith("c", { status: "PENDING", page: 1 });
+  client.clear();
+});
 
 it("opens the course development assistant without leaving the experiment list", async () => {
   const client = renderEnrollments();
