@@ -11,6 +11,21 @@ _RELATION = r"至少|不低于|至多|最多|不超过|恰好|正好|仅有|只�
 _SUBJECT = r"正确答案|正确选项|答案集合|答案"
 _ADJUST = r"改为|改成|调整为|更正为|现在(?:改|是|为)|以.{1,24}为准"
 _SAFE_HINT = "无法可靠解释答案约束，请使用明确题号或每题，并明确完整集合、至少、至多或恰好数量。"
+_EXAMPLE = r"例如|示例|比如|举例"
+_NEGATION = r"不要|禁止|勿|避免|不能|不应|不得"
+_WORDING = (r"(?:" + _NEGATION + r")[^。；;\n，,]{0,32}?"
+            r"(?:写|出现|包含|透露|泄露|展示|公开|显示|提及|标注)")
+_RESUME = r"实际(?:上)?|本次|现在|但是|但|而是|不过"
+_CLAUSE_START = (r"第|每题|各题|全部|所有|正确答案|正确选项|答案集合|答案|"
+                 + _RELATION + r"|改为|改成|调整为|更正为|要求|必须|应当|需要|生成|" + _RESUME)
+_SCOPE_TOKENS = re.compile(
+    r'(?P<group>“[^”]*”|「[^」]*」|"[^"\n]*"|‘[^’]*’|（[^（）]*）|\([^()]*\))'
+    r'|(?P<hard>[。；;\n]+)'
+    r'|(?P<soft>[,，](?=\s*(?:' + _CLAUSE_START + r'|' + _EXAMPLE + r'|' + _NEGATION + r')))'
+    r'|(?P<wording>' + _WORDING + r')'
+    r'|(?P<example>' + _EXAMPLE + r')'
+    r'|(?P<resume>' + _RESUME + r')',
+)
 
 
 class ConstraintRequirementError(ValueError):
@@ -33,25 +48,81 @@ def _indices(value: str) -> frozenset[int]:
     return frozenset(ord(letter.upper()) - ord("A") for letter in re.findall(r"[A-F]", value, re.I))
 
 
-def _clauses(purpose: str) -> list[str]:
-    clauses = [part for clause in re.split(r"[。；;\n]+", purpose) for part in re.split(
-        r"[,，](?=\s*(?:第|本次|现在|改为|改成|调整为|更正为|每题|各题|正确答案|正确选项|答案集合))",
-        clause,
-    )]
-    clauses = [clause for clause in clauses if not re.search(
-        r"(?:不要|禁止|勿|避免|不能|不应|不得).{0,24}(?:正确答案|正确选项|答案集合)", clause,
-    )]
-    return clauses
+def _clauses(purpose: str) -> tuple[list[str], list[str]]:
+    """Separate requirements from examples/forbidden wording, outside quoted spans.
+
+    Commas in A,B,C stay inside a clause. An example ends at a closing quote,
+    sentence boundary or new requirement clause; an explicit '实际/但/本次'
+    can resume requirements without punctuation. Unknown negations are left
+    for explicit rejection, rather than interpreted as positive constraints.
+    """
+    clauses: list[str] = []
+    errors: list[str] = []
+    current = ''
+    active = True
+    ignored_content = False
+    offset = 0
+    for token in _SCOPE_TOKENS.finditer(purpose):
+        text = purpose[offset:token.start()]
+        if active:
+            current += text
+        else:
+            ignored_content |= bool(text.strip(' ，,:：'))
+        kind = token.lastgroup
+        value = token[0]
+        if kind == 'group':
+            if active:
+                inner = value[1:-1]
+                if re.search(_EXAMPLE + r'|' + _WORDING, inner):
+                    # Parenthetical examples have their own scope.
+                    if (not re.match(r'\s*(?:' + _EXAMPLE + r'|' + _WORDING + r')', inner)
+                            or re.search(_RESUME, inner)):
+                        errors.append(_SAFE_HINT)
+                else:
+                    current += inner
+            else:
+                active = True
+                ignored_content = False
+        else:
+            # '每题实际答案为AC' keeps the scope prefix with its requirement.
+            keep_prefix = (kind == 'resume' and active
+                           and not re.search(_SUBJECT + r'|正确|' + _RELATION, current))
+            if current.strip() and not keep_prefix:
+                clauses.append(current)
+            if not keep_prefix:
+                current = ''
+            if kind in {'example', 'wording'}:
+                active = False
+                ignored_content = False
+            elif kind in {'hard', 'resume'} or ignored_content:
+                active = True
+                ignored_content = False
+            if kind == 'resume':
+                current += value
+        offset = token.end()
+    if active:
+        current += purpose[offset:]
+    if current.strip():
+        clauses.append(current)
+    # Unclosed groups make the boundary of an ignored answer example unknown.
+    ungrouped = _SCOPE_TOKENS.sub(lambda m: '' if m.lastgroup == 'group' else m[0], purpose)
+    if re.search(r'[“”「」"‘’（）()]', ungrouped) and re.search(_SUBJECT, purpose):
+        errors.append(_SAFE_HINT)
+    return clauses, errors
 
 
 def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
     rules: list[AnswerRule] = []
-    errors: list[str] = []
-    for clause in _clauses(purpose):
+    clauses, errors = _clauses(purpose)
+    for clause in clauses:
         clause = clause.strip()
         if not clause:
             continue
-        if re.search(r"(?:例如|示例|比如|举例).{0,12}(?:" + _SUBJECT + r")", clause):
+        if re.search(r'(?:' + _NEGATION + r').{0,24}(?:' + _SUBJECT + r'|正确)', clause):
+            errors.append(_SAFE_HINT)
+            continue
+        if re.search(r'(?:' + _SUBJECT + r').{0,6}(?:' + _NEGATION + r')', clause):
+            errors.append(_SAFE_HINT)
             continue
         scope_matches = list(re.finditer(r"第(" + _NUMBER + r")题", clause))
         scope = frozenset(_number(match[1]) for match in scope_matches) or None
@@ -66,6 +137,9 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
             r"(?:为|是|选|=|：|:)\s*(" + _LETTERS + r")"
         )
         for match in re.finditer(set_pattern, clause, re.I):
+            if re.match(r'\s*[、,，]\s*[G-Z](?=$|[、,，。\s；;])',
+                        clause[match.end():], re.I):
+                errors.append(_SAFE_HINT)
             found.append((match.start(), match.end(), AnswerRule(
                 "set", _indices(match[1]), scope, all_questions,
             )))
@@ -104,6 +178,7 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
             re.search(r"(?:" + _RELATION + r")\s*" + _NUMBER + r"\s*个?.{0,12}正确", remainder)
             or re.search(r"(?:" + _SUBJECT + r")\s*(?:均|都)?\s*(?:为|是|=|：|:)", remainder)
             or re.search(r"[A-Z](?:[、,，][A-Z])+.{0,6}(?:正确|错误)", remainder)
+            or re.search(r'(?:' + _RELATION + r').{0,8}(?:正确答案|正确选项)', remainder)
         )
         if suspicious:
             errors.append(_SAFE_HINT)
