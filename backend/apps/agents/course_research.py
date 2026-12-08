@@ -346,7 +346,9 @@ class CourseResearch:
         quotes = quote_spans(body)
         for quote, ref in quotes:
             row = sources.get(ref)
-            if row and normalized(quote) == normalized(row.title):
+            if row and normalized(quote) == normalized(row.title) and re.search(
+                r'(?m)^\s*\[' + str(ref) + r'\]\s*' + re.escape(quote) + r'\s*$', body,
+            ):
                 continue
             key = web.get(ref) or (row.source_version_id if row else '')
             supported = bool(row and quote and normalized(quote) in normalized(row.snippet))
@@ -361,7 +363,6 @@ class CourseResearch:
             title = text
             for url in urls:
                 title = title.replace(url, '')
-            title = re.sub(r'\s*[—–-]\s*Python\s+documentation\s*$', '', title, flags=re.I)
             title = title.strip(' \t—–-:：[]()<>.,;。；')
             supported = bool(row and urls and all(url == row.url for url in urls)
                              and normalized(title) == normalized(row.title))

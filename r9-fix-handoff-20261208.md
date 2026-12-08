@@ -22,7 +22,8 @@
 | 命令（相对工作树） | 退出码 | 结果 / 输出 |
 | --- | --- | --- |
 | `.venv Python -m pytest -q` R9新增两文件（最初输入） | 1 | 5 failed；其中3个接口缺幂等键，是测试输入问题，不把这3项当产品复现证据。`before.txt` |
-| 后端 pytest：web_search/research_protocol/streaming/lab_agent/r9_evidence/direct_experiment/workspace_assessment/r9_constraints | 0 | 102 passed，`backend-final3.txt`；R8引句格式兼容回归先失败再修复，前次 `backend-final.txt` 保留 |
+| R8提交 `d438bed` 上运行正式新增测试（加入幂等键后） | 1 | 7 failed、2 passed：R8措辞/至少数/否定示例各失败，来源列表与课程引句失败。`r8-baseline-repro.txt` |
+| 后端 pytest：web_search/research_protocol/streaming/lab_agent/r9_evidence/direct_experiment/workspace_assessment/r9_constraints | 0 | 102 passed，`backend-final5.txt`；R8引句格式兼容回归先失败再修复，前次 `backend-final.txt` 保留 |
 | 后端 pytest R9两文件 | 0 | 26 passed，`r9-final.txt` |
 | 后端 pytest r9_constraints（补题号、矛盾数量） | 0 | 20 passed，`constraints-final2.txt` |
 | `npm.cmd test -- apps/student-web/src/components/student-api-ui.test.tsx apps/student-web/src/pages/assessment.test.tsx` | 0 | 25 passed，`frontend-final.txt`；jsdom有现存scrollTo提示 |
@@ -38,7 +39,7 @@
 
 - 尚未部署；真实无URL目标发现、真实页面读取、真实模型多次生成、实际学生浏览器与workspace运行尚待统一验收。
 - 约束解析是有限规则，不能声称任意自然语言均可靠；复杂题号范围/跨句语义仍需追加覆盖。网页普通无引号的概括性断言仍为UNVERIFIED，不冒充逐字证据。
-- 本轮正式接口测试原有幂等键缺失已修正，复现前日志不完整；用户提供的R9隔离接口原始响应是三种接口故障的可靠基线证据。
+- 不支持的复杂题号范围、冲突、多题无作用域在接口层会返回明确约束提示；自然语言任意改写仍有局限，真实模型稳定性需部署后测。
 
 ## 部署后统一验证：R8 + R9
 

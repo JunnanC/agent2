@@ -24,6 +24,7 @@ def test_answer_constraints_distinguish_relations_scope_and_adjustments():
     assert constraint_errors(draft([0, 1, 2]), '每题至多2个正确答案')
     assert constraint_errors(draft([0, 1]), '每题恰好3个正确答案')
     assert not constraint_errors(draft([0, 2]), '不要写正确答案均为AB。本次正确选项为A、C。')
+    assert not constraint_errors(draft([0, 2]), '不要写正确答案均为AB，本次正确选项为A、C。')
     assert not constraint_errors(draft([0, 2]), '答案均为A、B。更正为A、C。')
     assert constraint_errors(draft([0, 2]), '答案为A、B。答案为A、C。')
     two = LabDraft.model_validate({
