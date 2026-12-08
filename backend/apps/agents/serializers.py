@@ -343,7 +343,8 @@ def message_data(item: Any) -> dict[str, Any]:
                 {key: value for key, value in step.items() if key in {
                     "operation", "source_id", "query", "provider", "status", "result_urls",
                     "result_count", "relevance_status", "read_status", "error_code", "url",
-                    "discovered_from",
+                    "discovered_from", "attempt", "candidate_sha256", "candidate_chars",
+                    "citation_status",
                 }} for step in (trace.scope_snapshot or {}).get("research_diagnostics", [])
             ]),
         } if trace else None,

@@ -22,10 +22,12 @@ from .design import normalized_design
 from .design_privacy import validate_student_text
 from .draft_constraints import (
     ConstraintRequirementError,
-    answer_constraints,
     constraint_errors,
+    draft_application_mode,
     requirement_errors,
+    resolve_answer_constraints,
 )
+from .draft_semantics import regeneration_errors, semantic_errors
 from .environments import (
     TOOLCHAINS,
     approved_resources,
@@ -431,12 +433,17 @@ class ExperimentDraftSuggestionView(APIView):
             data["source_text"] = question_source(uploaded)
         try:
             history = data.get('history', [])
-            if history:
-                data['purpose'] = '\n'.join(history + [data['purpose']])
-            rules, parse_errors = answer_constraints(data['purpose'])
+            application_mode = draft_application_mode(data['purpose'])
+            rules, parse_errors = resolve_answer_constraints(history, data['purpose'])
             parse_errors = parse_errors or requirement_errors(rules, data['choice_count'])
             if parse_errors:
                 raise ConstraintRequirementError(parse_errors[0])
+            data['resolved_answer_rules'] = [
+                {'relation': rule.relation,
+                 'value': sorted(rule.value) if isinstance(rule.value, frozenset) else rule.value,
+                 'questions': sorted(rule.questions) if rule.questions else 'all'}
+                for rule in rules
+            ]
             draft = structured_lab_response(
                 LabDraft,
                 system=(
@@ -445,6 +452,8 @@ class ExperimentDraftSuggestionView(APIView):
                     "严格按 choice_count 和 programming_count 生成对应数量，0 表示不生成。"
                     "choice_count 是单选题与多选题的合计数量，两类均可生成。"
                     "严格遵循教师要求的单选、多选及混合题型，结合历史对话理解调整要求。"
+                    "purpose是本轮要求；明确更正覆盖对应题的旧要求，其他要求保留。"
+                    "resolved_answer_rules是按作用域解析的有效规则，不得套用被覆盖的旧答案。"
                     "每道选择题必须明确 task_type：单选为 SINGLE_CHOICE，多选为 MULTIPLE_CHOICE。"
                     "题干、题型、正确答案和解析必须一致，不得将教师要求的多选题生成为单选题。"
                     "参考对话上下文，避免重复已有题目。"
@@ -467,14 +476,19 @@ class ExperimentDraftSuggestionView(APIView):
                     **data,
                 },
             )
-            violations = constraint_errors(draft, data['purpose'])
+            violations = constraint_errors(draft, data['purpose'], rules=rules)
             if len(draft.questions) != data['choice_count']:
                 violations.append('选择题数量与教师请求不一致，必须完整重新生成。')
+            if len(draft.programming_questions) != data['programming_count']:
+                violations.append('编程题数量与教师请求不一致，必须完整重新生成。')
+            if not violations:
+                violations.extend(semantic_errors(draft))
             if violations:
+                previous = draft
                 draft = structured_lab_response(
                     LabDraft,
                     system=(
-                        "重新生成完整实验草稿，严格遵守教师要求。前次题目的正确集合/数量不符合约束。"
+                        "重新生成完整实验草稿，严格遵守教师要求。前次题目的集合、数量或语义校验失败。"
                         "必须重新设计题干、全部选项及解析，确保只有指定集合正确；"
                         "不得截断答案、删除正确项或只改答案而保留矛盾语义。"
                         "correct_indices从零编号，完整保留私有答案和explanation。"
@@ -484,9 +498,14 @@ class ExperimentDraftSuggestionView(APIView):
                     data={**data, 'validation_errors': violations,
                           'previous_draft': draft.model_dump(mode='json')},
                 )
-                remaining = constraint_errors(draft, data['purpose'])
+                remaining = constraint_errors(draft, data['purpose'], rules=rules)
+                remaining.extend(regeneration_errors(previous, draft))
                 if len(draft.questions) != data['choice_count']:
                     remaining.append('选择题数量与教师请求不一致。')
+                if len(draft.programming_questions) != data['programming_count']:
+                    remaining.append('编程题数量与教师请求不一致。')
+                if not remaining:
+                    remaining.extend(semantic_errors(draft))
                 if remaining:
                     raise ConstraintRequirementError('; '.join(remaining))
             questions = []
@@ -522,5 +541,6 @@ class ExperimentDraftSuggestionView(APIView):
                 "guidance": draft.guidance,
                 "report_requirements": "",
                 "questions": questions,
+                "application_mode": application_mode,
             },
         )

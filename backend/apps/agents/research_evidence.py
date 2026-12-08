@@ -35,7 +35,8 @@ def relevant(query: str, row: RetrievalCandidate, *, body: bool = False) -> bool
         if {'sort', 'stable'} <= wanted:
             if re.search(r'\b(?:no|not|without)\b.{0,20}\b(?:sort|stable)', text, re.I):
                 return False
-            return {'sort', 'stable'} <= found or ('sort' in found and 'howto' in text.lower())
+            return {'sort', 'stable'} <= found or (
+                not body and 'sort' in found and 'howto' in text.lower())
         return bool(matches)
     # Short non-English queries still need content overlap; do not accept every hit.
     chinese = re.findall(r'[\u4e00-\u9fff]{2,}', query)
@@ -70,7 +71,8 @@ def quote_spans(body: str) -> list[tuple[str, int | None]]:
         if any(marker in line and text in line for marker, text in metadata.items()):
             continue
         inline = re.search(r'\[(\d+)\]\s+([^\n]+)', line)
-        if inline and 'http://' not in inline[2] and 'https://' not in inline[2]:
+        if (inline and not re.search(r'[“”"]', inline[2])
+                and 'http://' not in inline[2] and 'https://' not in inline[2]):
             quote = inline[2].strip().strip('"“”>')
             if len(quote) >= 12:
                 quotes.append((quote, int(inline[1])))
@@ -86,4 +88,11 @@ def quote_spans(body: str) -> list[tuple[str, int | None]]:
             quote = re.sub(r'\s*\[\d+\]', '', match[1] or match[2]).strip()
             for ref in refs or [None]:
                 quotes.append((quote, int(ref) if ref is not None else None))
+        # A plain English source sentence with a suffix number is still a
+        # verbatim claim. It receives the same source-bound check as a quote.
+        suffix = re.fullmatch(r'\s*([A-Za-z][^\n]+?)\s*\[(\d+)\]\s*[。.]?\s*', line)
+        if suffix and not matches and not inline:
+            quote = suffix[1].strip()
+            if not re.search(r'https?://|\[\d+\]|[\u4e00-\u9fff]', quote):
+                quotes.append((quote, int(suffix[2])))
     return list(dict.fromkeys(quotes))

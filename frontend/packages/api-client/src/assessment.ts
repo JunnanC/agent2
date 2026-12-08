@@ -532,7 +532,7 @@ export const labAssessmentApi = {
       `${labEnvironmentsPath(courseId)}/${environmentId}/test`, { query: { test_id: testId } },
     ).then((r) => r.data),
   suggest: (courseId: string, purpose: string, language: AssessmentLanguage | "" = "", options?: { choice_count: number; programming_count: number; history: string[]; existing_titles: string[]; file?: File }) =>
-    request<Pick<LabDesignInput, "guidance" | "questions" | "report_requirements">>(
+    request<Pick<LabDesignInput, "guidance" | "questions" | "report_requirements"> & { application_mode?: "append" | "replace" }>(
       `${labDesignPath(courseId)}/suggest`, {
         method: "POST", body: options?.file ? (() => {
           const body = new FormData(); body.append("file", options.file); body.append("purpose", purpose || "识别文件中的题目"); body.append("language", language);

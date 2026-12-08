@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from typing import Any
+from uuid import uuid4
 
 from django.db import transaction
 from django.utils import timezone
@@ -75,6 +76,8 @@ def ensure_student_workspace(task: ExperimentTask) -> StudentWorkspace | None:
                 "expires_at": expires_at,
                 "status": StudentWorkspace.Status.PENDING,
                 "synced_at": None,
+                "preparation_error": "",
+                "preparation_trace_id": "",
             },
         )
     return workspace
@@ -82,7 +85,7 @@ def ensure_student_workspace(task: ExperimentTask) -> StudentWorkspace | None:
 
 @transaction.atomic
 def enter_workspace(*, actor: User, task_id: str, trace_id: str = "") -> dict[str, Any]:
-    from apps.workspaces.tasks import sync_student_workspace
+    from apps.workspaces.tasks import dispatch_workspace_preparation
 
     task = _task(actor, task_id)
     publication = TaskPublication.objects.select_for_update().get(pk=task.publication_id)
@@ -99,15 +102,23 @@ def enter_workspace(*, actor: User, task_id: str, trace_id: str = "") -> dict[st
         sync_workspace_progress(task)
     workspace = ensure_student_workspace(task)
     if workspace:
+        trace_id = trace_id or uuid4().hex
+        dispatch = False
         if workspace.status == StudentWorkspace.Status.FAILED:
             workspace = compare_and_swap(
                 StudentWorkspace, pk=workspace.pk, expected_version=workspace.row_version,
                 changes={"status": StudentWorkspace.Status.PENDING, "preparation_error": "",
                          "preparation_trace_id": trace_id},
             )
-        elif workspace.status == StudentWorkspace.Status.PENDING:
+            dispatch = True
+        elif (workspace.status == StudentWorkspace.Status.PENDING
+              and not workspace.preparation_trace_id):
             StudentWorkspace.objects.filter(pk=workspace.pk).update(preparation_trace_id=trace_id)
-        transaction.on_commit(lambda: sync_student_workspace.delay(workspace.pk), robust=True)
+            dispatch = True
+        if dispatch:
+            transaction.on_commit(
+                lambda: dispatch_workspace_preparation(workspace.pk, trace_id), robust=True,
+            )
     return workspace_data(task)
 
 
@@ -155,7 +166,9 @@ def request_attempt(
     draft = _draft(task, question, language)
     if draft.row_version != expected_version:
         raise RowVersionConflict()
-    ensure_student_workspace(task)
+    workspace = ensure_student_workspace(task)
+    if workspace is None or workspace.status != StudentWorkspace.Status.RUNNING:
+        raise StateConflict(detail={"workspace": "not_ready"})
     run = AssessmentRun.objects.create(
         task=task,
         question=question,

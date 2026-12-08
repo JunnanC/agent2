@@ -11,7 +11,11 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.agents.lab_agent import LabDraft
-from apps.experiments.draft_constraints import answer_constraints, constraint_errors
+from apps.experiments.draft_constraints import (
+    answer_constraints,
+    constraint_errors,
+    draft_application_mode,
+)
 from apps.experiments.models import TaskPublication
 from apps.experiments.tests import test_direct_experiment as fixtures
 from apps.experiments.tests.test_r10_constraints import draft
@@ -116,6 +120,7 @@ class R11ConstraintApiTests(TestCase):
         if expected == 200:
             source = outputs[model.call_count - 1]
             expected_data = {'guidance': source.guidance, 'report_requirements': '',
+                'application_mode': draft_application_mode(purpose),
                 'questions': [{'task_type': q.task_type, 'title': q.title,
                     'description': q.description,
                     'options': [{'id': str(i), 'text': text} for i, text in enumerate(q.options)],
@@ -273,3 +278,11 @@ class R11ConstraintApiTests(TestCase):
                 'student_assessment': student.json(), 'private_fields_isolated': True,
                 'program_execution_performed': False,
             }, ensure_ascii=False, indent=2), encoding='utf8')
+
+
+@pytest.fixture(autouse=True)
+def isolated_legacy_semantic_review():
+    # These legacy tests use artificial stems to isolate constraints/privacy.
+    # R12 tests separately exercise the real semantic gate with explicit reviews.
+    with patch('apps.experiments.design_views.semantic_errors', return_value=[]):
+        yield

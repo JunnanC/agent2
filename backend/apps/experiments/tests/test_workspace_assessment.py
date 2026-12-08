@@ -218,6 +218,7 @@ class WorkspaceAssessmentTests(TestCase):
             patch("apps.experiments.workspace_assessment.create_code_snapshot", self._snapshot),
             patch("apps.experiments.workspace_judge._cases", return_value=cases),
             patch("apps.experiments.workspace_judge._read_source", return_value={"main.py": ""}),
+            patch("apps.workspaces.tasks.workspace_runtime", return_value=nullcontext(runtime)),
             patch(
                 "apps.experiments.workspace_judge.workspace_runtime",
                 return_value=nullcontext(
@@ -225,6 +226,9 @@ class WorkspaceAssessmentTests(TestCase):
                 ),
             ),
         ):
+            # Establish RUNNING via the controlled preparation worker before
+            # requesting execution; this is not a real runtime recovery.
+            sync_student_workspace(StudentWorkspace.objects.get(task=self.task).pk)
             self_test = self._attempt(first, "self-test", "input", "self-test")
             assert self_test["stdout"] == "self test"
             assert self_test["duration_ms"] is not None

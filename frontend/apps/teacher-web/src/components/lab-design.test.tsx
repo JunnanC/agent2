@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { labAssessmentApi, assessmentPartsApi } from "@edu/api-client";
 import { ToastProvider } from "@edu/ui";
@@ -9,13 +9,91 @@ vi.mock("@edu/api-client", () => ({ labAssessmentApi: {
   environments: vi.fn(async () => ({ rows: [] })), suggest: vi.fn(),
   design: vi.fn(), saveDesign: vi.fn(),
 }, teachingApi: { courseResource: vi.fn(async () => ({ rows: [{ public_id: "chapter", title: "排序算法" }], total: 1 })) }, assessmentPartsApi: { uploadTemplate: vi.fn() } }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.mocked(labAssessmentApi.suggest).mockReset(); });
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><LabDesignDialog courseId="course" publicationId="" onClose={() => {}} onSaved={() => {}} /></ToastProvider></QueryClientProvider>);
   return client;
 }
+
+const r12Correction = "明确更正：第1题正确答案为A、B；第2题正确答案调整为A、D；第3题正确答案为B、D；第4题正确答案为A、B、C。请以本次更正覆盖之前要求，重新生成4道完整多选题，每题4选项。";
+const r12Draft = (revision: string, application_mode: "replace" | "append" = "append") => ({
+  guidance: `指导-${revision}`, report_requirements: "", application_mode,
+  questions: Array.from({ length: 4 }, (_, i) => ({
+    task_type: "MULTIPLE_CHOICE" as const, title: `题${i + 1}-${revision}`,
+    description: `完整题干-${revision}`, explanation: `完整私有解析-${revision}`,
+    options: [0, 1, 2, 3].map(n => ({ id: String(n), text: `选项${n}-${revision}` })),
+    correct_option_ids: i === 1 && revision === "new" ? ["0", "3"] : ["0", "1"],
+  })),
+});
+
+it("replaces four questions on explicit R12 regeneration and preserves edits on failure", async () => {
+  vi.mocked(labAssessmentApi.suggest).mockResolvedValueOnce(r12Draft("old"))
+    .mockResolvedValueOnce(r12Draft("new", "replace"))
+    .mockRejectedValueOnce(new Error("语义复核失败"));
+  const client = show();
+  const input = await screen.findByLabelText("与 AI 对话");
+  fireEvent.change(screen.getByLabelText("选择题数量（0 表示不生成）"), { target: { value: "4" } });
+  fireEvent.change(input, { target: { value: "生成4道多选题" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "4. 题4-old" });
+  fireEvent.change(input, { target: { value: r12Correction } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "2. 题2-new" });
+  expect(within(screen.getByRole("navigation", { name: "题目列表" })).getAllByRole("button")).toHaveLength(4);
+  expect(screen.queryByRole("button", { name: "1. 题1-old" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "2. 题2-new" }));
+  expect(screen.getAllByRole("checkbox").map(c => (c as HTMLInputElement).checked)).toEqual([true, false, false, true]);
+  fireEvent.change(screen.getByLabelText("题目解析（成绩发布后可见）"), { target: { value: "教师未保存解析" } });
+  fireEvent.change(screen.getByLabelText("题干"), { target: { value: "教师未保存题干" } });
+  fireEvent.change(screen.getByLabelText("实验指导"), { target: { value: "教师未保存指导" } });
+  fireEvent.change(input, { target: { value: "第1题恰好2个正确答案，同时第1题至少3个正确答案。" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByText("请求失败，请稍后重试。");
+  expect(screen.getByLabelText("题干")).toHaveValue("教师未保存题干");
+  expect(screen.getByLabelText("题目解析（成绩发布后可见）")).toHaveValue("教师未保存解析");
+  expect(screen.getByLabelText("实验指导")).toHaveValue("教师未保存指导");
+  expect(screen.getAllByRole("checkbox").map(c => (c as HTMLInputElement).checked)).toEqual([true, false, false, true]);
+  client.clear();
+});
+
+it("preserves teacher edits made while a replacement request is in flight", async () => {
+  let finish!: (value: ReturnType<typeof r12Draft>) => void;
+  vi.mocked(labAssessmentApi.suggest).mockResolvedValueOnce(r12Draft("old"))
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const client = show();
+  const input = await screen.findByLabelText("与 AI 对话");
+  fireEvent.change(input, { target: { value: "生成4题" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "4. 题4-old" });
+  fireEvent.change(input, { target: { value: r12Correction } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "正在生成…" });
+  fireEvent.change(screen.getByLabelText("题干"), { target: { value: "请求中新增编辑" } });
+  finish(r12Draft("new", "replace"));
+  await screen.findByText("生成期间表单已修改，已保留你的编辑，请根据当前内容重新生成");
+  expect(screen.getByLabelText("题干")).toHaveValue("请求中新增编辑");
+  expect(screen.getByRole("button", { name: "4. 题4-old" })).toBeInTheDocument();
+  client.clear();
+});
+
+it("rejects an append exceeding capacity without partially applying questions", async () => {
+  const full = r12Draft("old");
+  full.questions = Array.from({ length: 48 }, (_, i) => ({ ...full.questions[0]!, title: `旧题${i}` }));
+  vi.mocked(labAssessmentApi.suggest).mockResolvedValueOnce(full)
+    .mockResolvedValueOnce(r12Draft("new"));
+  const client = show();
+  const input = await screen.findByLabelText("与 AI 对话");
+  fireEvent.change(input, { target: { value: "生成48题" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "48. 旧题47" });
+  fireEvent.change(input, { target: { value: "追加4题" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByText("追加后超过50题，已保留当前内容，请减少生成数量");
+  expect(within(screen.getByRole("navigation", { name: "题目列表" })).getAllByRole("button")).toHaveLength(48);
+  client.clear();
+});
 
 it("creates manual questions on a page with a teacher template upload", async () => {
   const client = show();
