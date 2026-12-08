@@ -59,7 +59,7 @@ def research_answer(
                            {"role": "user", "content": prompt}]
     used = 0
     inputs = 0
-    for _round in range(4):
+    for _round in range(6):
         if len(research.calls) >= research.max_calls or max_tokens - used < 384:
             break
         choice = "read_web_page" if research.needs_read else "search_web" if (
@@ -79,7 +79,7 @@ def research_answer(
             if choice == "search_web":
                 calls = [{"name": "search_web", "args": {"query": prompt.strip()[:200]}}]
             elif choice == "read_web_page":
-                source_id = next(key for key in research.results if key not in research.attempted)
+                source_id = research.next_source_id()
                 calls = [{"name": "read_web_page", "args": {"source_id": source_id}}]
             else:
                 break
@@ -117,11 +117,20 @@ def research_answer(
         # Validate before exposing any chunk: protocol markers can span transport
         # chunks or appear late in an otherwise normal-looking explanation.
         if body.strip() and not _link_only(body) and not _tool_protocol(body):
+            support = research.validate_answer(body)
+            if support == "UNSUPPORTED":
+                messages.append({"role": "system", "content": (
+                    "回答存在无法在对应已读正文中核对的引用。请重新核对编号与实际原文，"
+                    "只能逐字引用已读到的相关段落；没有依据则明确未找到相关资料，删除无依据引用。"
+                )})
+                continue
             if on_delta:
                 on_delta(body)
             return ModelReply(
                 body=body, token_count=used, input_token_count=inputs,
-                citation_status="CITED" if context or research.pages else "NO_RELIABLE_SOURCE",
+                citation_status="CITED" if support == "SUPPORTED" or any(
+                    f"[{index}]" in body for index in range(1, len(context) + 1)
+                ) else "NO_RELIABLE_SOURCE",
             )
         messages.append({"role": "system", "content": (
             "刚才没有形成可展示的解答。工具阶段已经结束，禁止输出 DSML、calls、invoke、"

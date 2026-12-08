@@ -85,6 +85,8 @@ export interface ReportComment {
 export interface StudentWorkspace {
   status: "NOT_REQUIRED" | "PENDING" | "RUNNING" | "FAILED" | "EXPIRED";
   expires_at: string;
+  error_code?: string;
+  preparation_trace_id?: string;
 }
 
 export interface Assessment {

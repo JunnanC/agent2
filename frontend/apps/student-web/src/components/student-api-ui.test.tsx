@@ -196,8 +196,11 @@ describe("课程与实验助手", () => {
   it("课程资料不足时展示模型整理的答案和实际读取网页来源，不提供搜索跳转", async () => {
     const reply = { ...message("web-reply", "ASSISTANT", "Python 是程序设计语言。[1]"),
       web_search: { provider: "BAIDU" as const, status: "FOUND" as const,
-        citation_status: "SUPPORTED" as const, url: "https://www.baidu.com/s?wd=Python" },
-      web_sources: [{ title: "Python 官方文档", url: "https://docs.python.org/zh-cn/", snippet: "<script>网页文字</script>", reference: 1 }],
+        citation_status: "SUPPORTED" as const, relevance_status: "RELEVANT" as const,
+        read_status: "SUCCEEDED" as const, url: "https://www.baidu.com/s?wd=Python" },
+        citation_status: "CITED" as const,
+        web_sources: [{ title: "Python 官方文档", url: "https://docs.python.org/zh-cn/", snippet: "<script>网页文字</script>", reference: 1,
+          citations: [{ reference: 1, quote: "Python 是一种程序设计语言。", supported: true }] }],
     };
     vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
     show(<CourseAgent courseId="course-1" />);

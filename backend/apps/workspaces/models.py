@@ -68,6 +68,8 @@ class StudentWorkspace(VersionedModel):
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     expires_at = models.DateTimeField(db_index=True)
     synced_at = models.DateTimeField(null=True, blank=True)
+    preparation_error = models.CharField(max_length=40, blank=True, default="")
+    preparation_trace_id = models.CharField(max_length=64, blank=True, default="")
 
     @property
     def container_name(self) -> str:

@@ -19,6 +19,16 @@ from ..models import ProgrammingSubmission, PublicationTask
 
 
 class WorkspaceAssessmentTests(TestCase):
+    def test_failed_workspace_retry_returns_pending_and_dispatches(self) -> None:
+        self._program(2)
+        self._post('/workspace', {}, 'enter-r8')
+        StudentWorkspace.objects.filter(task=self.task).update(status='FAILED')
+        with patch('apps.workspaces.tasks.sync_student_workspace.delay') as dispatch:
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self._post('/workspace', {}, 'retry-r8')
+        assert response['status'] == 'PENDING'
+        dispatch.assert_called_once()
+
     def test_report_only_submission_is_in_review_queue_and_publication_filter(self) -> None:
         type(self.publication).objects.filter(pk=self.publication.pk).update(template_version=None)
         asset = ObjectAsset.objects.create(

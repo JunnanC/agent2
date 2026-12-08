@@ -247,11 +247,25 @@ export interface AgentToolCall {
   public_id: string; session_id: string; tool_name: string; risk: string;
   state: { public_id: string; status: string; output: unknown; error_code: string; row_version: number } | null;
 }
+export interface AgentResearchStatus {
+  provider: "BAIDU" | "BING" | "DIRECT_URL";
+  url: string;
+  status: "FOUND" | "NO_RESULTS" | "NO_RELEVANT_RESULTS" | "READ_FAILED" | "FAILED";
+  search_status?: "SUCCEEDED" | "FAILED" | "PARTIAL" | "NOT_ATTEMPTED";
+  relevance_status?: "RELEVANT" | "NO_RELEVANT_RESULTS" | "NOT_APPLICABLE" | "UNKNOWN";
+  read_status?: "SUCCEEDED" | "FAILED" | "PARTIAL" | "NOT_ATTEMPTED";
+  citation_status?: "SUPPORTED" | "UNSUPPORTED" | "UNVERIFIED" | "NOT_CITED";
+  error_code?: string;
+}
+
 export interface AgentMessage {
   public_id: string; role: string; body: string; status: string; created_at: Iso8601;
+  citation_status?: "CITED" | "NO_RELIABLE_SOURCE" | "NOT_APPLICABLE";
   citations: Array<{ public_id: string; title: string; snippet: string; accessible: boolean; asset_id: string | null }>;
-  web_sources?: Array<{ title: string; snippet: string; url: string; reference?: number }>;
-  web_search?: { provider: "BAIDU" | "BING" | "DIRECT_URL"; url: string; status: "FOUND" | "NO_RESULTS" | "READ_FAILED" | "FAILED"; search_status?: "SUCCEEDED" | "FAILED"; relevance_status?: "RELEVANT" | "NO_RELEVANT_RESULTS" | "NOT_APPLICABLE"; read_status?: "SUCCEEDED" | "FAILED" | "NOT_ATTEMPTED"; citation_status?: "SUPPORTED" | "UNSUPPORTED"; error_code?: string } | null;
+  web_sources?: Array<{ title: string; snippet: string; evidence?: string; url: string; reference?: number; relevance_status?: string; citations?: Array<{ reference: number; quote: string; supported: boolean }> }>;
+  web_search?: AgentResearchStatus | null;
+  research_status?: AgentResearchStatus | null;
+  research_diagnostics?: { message_id: string; trace_id: string; steps: Array<{ operation?: string; source_id?: string; query?: string; provider?: string; status?: string; result_urls?: string[]; relevance_status?: string; read_status?: string; error_code?: string; url?: string }> } | null;
   tool_calls: AgentToolCall[];
 }
 export interface CourseAnswer {

@@ -44,7 +44,9 @@ def workspace_data(task: ExperimentTask) -> dict[str, Any]:
         status = "PENDING" if active else "EXPIRED"
         if active and workspace and workspace.expires_at == expires_at:
             status = workspace.status
-    return {"status": status, "expires_at": expires_at}
+    return {"status": status, "expires_at": expires_at,
+            "error_code": workspace.preparation_error if workspace and status == "FAILED" else "",
+            "preparation_trace_id": workspace.preparation_trace_id if workspace else ""}
 
 
 def ensure_student_workspace(task: ExperimentTask) -> StudentWorkspace | None:
@@ -79,7 +81,7 @@ def ensure_student_workspace(task: ExperimentTask) -> StudentWorkspace | None:
 
 
 @transaction.atomic
-def enter_workspace(*, actor: User, task_id: str) -> dict[str, Any]:
+def enter_workspace(*, actor: User, task_id: str, trace_id: str = "") -> dict[str, Any]:
     from apps.workspaces.tasks import sync_student_workspace
 
     task = _task(actor, task_id)
@@ -97,6 +99,14 @@ def enter_workspace(*, actor: User, task_id: str) -> dict[str, Any]:
         sync_workspace_progress(task)
     workspace = ensure_student_workspace(task)
     if workspace:
+        if workspace.status == StudentWorkspace.Status.FAILED:
+            workspace = compare_and_swap(
+                StudentWorkspace, pk=workspace.pk, expected_version=workspace.row_version,
+                changes={"status": StudentWorkspace.Status.PENDING, "preparation_error": "",
+                         "preparation_trace_id": trace_id},
+            )
+        elif workspace.status == StudentWorkspace.Status.PENDING:
+            StudentWorkspace.objects.filter(pk=workspace.pk).update(preparation_trace_id=trace_id)
         transaction.on_commit(lambda: sync_student_workspace.delay(workspace.pk), robust=True)
     return workspace_data(task)
 

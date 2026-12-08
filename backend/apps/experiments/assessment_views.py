@@ -330,7 +330,9 @@ class WorkspaceView(APIView):
     def post(self, request: HttpRequest, task_id: str) -> Response:
         from .workspace_assessment import enter_workspace
 
-        return _response(request, enter_workspace(actor=request.user, task_id=task_id))
+        return _response(request, enter_workspace(
+            actor=request.user, task_id=task_id, trace_id=str(getattr(request, "trace_id", "")),
+        ))
 
 
 class WorkspaceQuestionView(APIView):

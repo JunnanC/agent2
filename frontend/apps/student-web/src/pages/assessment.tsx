@@ -810,6 +810,8 @@ function AssessmentPage({ taskId }: { taskId: string }) {
       {workspaceFlow && (!workspace.status || workspace.status === "PENDING") && !workspace.entry.isError
         && <p role="status">正在准备实验环境…</p>}
       {workspaceFlow && workspace.status === "FAILED" && <p role="alert">实验环境准备失败。
+        {workspace.errorCode && <span>阶段：{workspace.errorCode === "WORKSPACE_DRAFT_SYNC_FAILED" ? "代码同步失败" : "环境准备失败"}。</span>}
+        {workspace.traceId && <span>参考编号：{workspace.traceId}。</span>}
         <button className="btn sm" onClick={() => void workspace.entry.refetch()}>重试准备</button></p>}
       {workspaceFlow && programmingState?.status === "SUBMITTED" && <p role="status">{programs.every((item) => item.submitted)
         ? "全部编程题已通过。" : "编程题已按当前作答提交。"}{data.submitted_at ? "实验已整体提交。" : "请检查其他部分并整体提交实验。"}</p>}
