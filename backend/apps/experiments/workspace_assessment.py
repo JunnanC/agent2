@@ -167,6 +167,12 @@ def request_attempt(
     if draft.row_version != expected_version:
         raise RowVersionConflict()
     workspace = ensure_student_workspace(task)
+    # Re-read the versioned row under lock immediately before admitting an
+    # attempt. Preparation workers may change FAILED/PENDING/RUNNING between
+    # the initial read and this transaction; the admission decision must use
+    # the current state and must not create a snapshot for a stale state.
+    if workspace is not None:
+        workspace = StudentWorkspace.objects.select_for_update().get(pk=workspace.pk)
     if workspace is None or workspace.status != StudentWorkspace.Status.RUNNING:
         raise StateConflict(detail={"workspace": "not_ready"})
     run = AssessmentRun.objects.create(
