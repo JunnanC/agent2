@@ -1,0 +1,30 @@
+{
+  "base": "93ef58381d4d1ec26d4c725e73998ec823bf9625",
+  "branch": "codex/r12-consistency-fixes",
+  "ancestors": [
+    {
+      "commit": "0623a52fc0065d9b8c2c46b4f8e096ea0c13b823",
+      "exit_code": 0
+    },
+    {
+      "commit": "d438bed10a064250d6bcc6b8fb453ed188c75d1c",
+      "exit_code": 0
+    },
+    {
+      "commit": "450dfe7a35a4d4237c8f14d25bd54caf94120690",
+      "exit_code": 0
+    },
+    {
+      "commit": "e0ca48fb653dbb1e24a631fcaaebb396b046882d",
+      "exit_code": 0
+    },
+    {
+      "commit": "89e3f60d14e3c15c2cdfb8a250ddcc023400cedc",
+      "exit_code": 0
+    },
+    {
+      "commit": "a6da30a8bd7f80200c3a6b5b087c7ef342ca8482",
+      "exit_code": 0
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "status": "WAITING_FOR_POST_DEPLOY_ACCEPTANCE",
+  "base": "93ef58381d4d1ec26d4c725e73998ec823bf9625",
+  "fix_commit": "222f2895d1560d596052371e8e48f81f921bb956",
+  "backend": {
+    "passed": 246,
+    "skipped": 2,
+    "skip_reason": "requires real MySQL row locks",
+    "exit": 0
+  },
+  "frontend": {
+    "lab_answering_extension_passed": 28,
+    "research_ui_passed": 24,
+    "exit": 0
+  },
+  "typecheck": 0,
+  "changed_frontend_lint": 0,
+  "whole_frontend_lint": {
+    "exit": 1,
+    "existing_error": "lab-environments.tsx:20:17 react-refresh/only-export-components",
+    "unchanged_from_base": true
+  },
+  "ruff": 0,
+  "diff_check": 0,
+  "real_AI": false,
+  "actual_browser": "new-source LabDesignDialog + controlled HTTP",
+  "real_local_web_tools": "original A/B prompt; fixed test-chosen query; target read succeeded; no final model answer",
+  "server_deployed": false,
+  "server_migrations": false,
+  "shared_config_changed": false,
+  "real_workspace_run": false,
+  "original_evidence_unchanged": true
+}
