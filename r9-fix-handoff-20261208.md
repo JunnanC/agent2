@@ -26,8 +26,8 @@
 | 后端 pytest：web_search/research_protocol/streaming/lab_agent/r9_evidence/direct_experiment/workspace_assessment/r9_constraints | 0 | 102 passed，`backend-final5.txt`；R8引句格式兼容回归先失败再修复，前次 `backend-final.txt` 保留 |
 | 后端 pytest R9两文件 | 0 | 26 passed，`r9-final.txt` |
 | 后端 pytest r9_constraints（补题号、矛盾数量） | 0 | 20 passed，`constraints-final2.txt` |
-| `npm.cmd test -- apps/student-web/src/components/student-api-ui.test.tsx apps/student-web/src/pages/assessment.test.tsx` | 0 | 25 passed，`frontend-final.txt`；jsdom有现存scrollTo提示 |
-| `npm.cmd run typecheck` | 0 | 共享包和三端通过，`typecheck-final.txt` |
+| `npm.cmd test -- apps/student-web/src/components/student-api-ui.test.tsx apps/student-web/src/pages/assessment.test.tsx` | 0 | 26 passed，`frontend-final2.txt`；含课程引用/来源展示无网页误提示；jsdom有现存scrollTo提示 |
+| `npm.cmd run typecheck` | 0 | 共享包和三端通过，`typecheck-final2.txt` |
 | Ruff 修改路径 | 0 | `ruff-final.txt` |
 | `manage.py makemigrations --check --dry-run --settings=education_experiment_platform.settings.test` | 0 | No changes detected，`makemigrations-test-settings.txt` |
 | 同上未指定测试配置（首次尝试） | 1 | 本地缺MySQLdb，未访问业务库，`makemigrations.txt` |
