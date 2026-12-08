@@ -1,0 +1,88 @@
+{
+  "case": "direct-mixed",
+  "prompt": "请读取Python原文 https://docs.example.edu/r10-python-direct",
+  "response": {
+    "public_id": "01M9AGSBM013SRHF65ZJTPKAYB",
+    "role": "ASSISTANT",
+    "body": "> 课程正文：Python是一种编程语言。 [1]\n\n> Python is a programming language. [2]",
+    "status": "COMPLETE",
+    "citation_status": "CITED",
+    "token_count": 35,
+    "cost_minor": 0,
+    "created_at": "2026-12-08T09:47:04.192235Z",
+    "trace_id": "r10-direct-mixed",
+    "citations": [
+      {
+        "public_id": "01M9AGSBM0655KJ1R7HKHBZ8GB",
+        "source_version_id": "01M9AGSBK9VSEZH340WGP9B2PC",
+        "title": "课程讲义",
+        "snippet": "课程正文：Python是一种编程语言。",
+        "score": 1.0,
+        "accessible": true,
+        "asset_id": null
+      }
+    ],
+    "web_sources": [
+      {
+        "title": "Python documentation",
+        "snippet": "Python is a programming language.",
+        "evidence": "Python is a programming language.",
+        "url": "https://docs.example.edu/r10-python-direct",
+        "reference": 2,
+        "relevance_status": "RELEVANT",
+        "citations": [
+          {
+            "source_id": "web:1",
+            "reference": 2,
+            "quote": "Python is a programming language.",
+            "supported": true
+          }
+        ]
+      }
+    ],
+    "web_search": null,
+    "research_status": {
+      "provider": "DIRECT_URL",
+      "url": "",
+      "status": "FOUND",
+      "search_status": "NOT_ATTEMPTED",
+      "relevance_status": "RELEVANT",
+      "read_status": "SUCCEEDED",
+      "citation_status": "SUPPORTED"
+    },
+    "research_diagnostics": {
+      "message_id": "01M9AGSBM013SRHF65ZJTPKAYB",
+      "trace_id": "r10-direct-mixed",
+      "steps": [
+        {
+          "query": "",
+          "provider": "DIRECT_URL",
+          "status": "SKIPPED_SEARCH",
+          "result_urls": [
+            "https://docs.example.edu/r10-python-direct"
+          ],
+          "relevance_status": "NOT_APPLICABLE",
+          "read_status": "NOT_ATTEMPTED"
+        },
+        {
+          "operation": "READ",
+          "source_id": "web:1",
+          "url": "https://docs.example.edu/r10-python-direct",
+          "provider": "WEB_PAGE",
+          "status": "SUCCEEDED",
+          "read_status": "SUCCEEDED",
+          "relevance_status": "RELEVANT",
+          "error_code": "",
+          "discovered_from": "DIRECT_URL"
+        }
+      ]
+    },
+    "tool_calls": []
+  },
+  "search_calls": 0,
+  "read_calls": 1,
+  "final_calls": 1,
+  "deltas": [
+    "> 课程正文：Python是一种编程语言。 [1]\n\n> Python is a programming language. [2]"
+  ]
+}

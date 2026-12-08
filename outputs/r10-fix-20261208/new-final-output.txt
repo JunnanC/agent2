@@ -1,0 +1,36 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\GAN45\agent2\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+django: version: 6.1.1, settings: education_experiment_platform.settings.test (from env)
+rootdir: C:\Users\GAN45\.codex\worktrees\r10-parser-research-status\agent2\backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, langsmith-0.14.17, django-4.11.1
+collecting ... collected 20 items
+
+apps/experiments/tests/test_r10_constraints.py::R10ConstraintApiTests::test_any_abd_regenerates_the_entire_draft Creating test database for alias 'default'...
+
+PASSED
+apps/experiments/tests/test_r10_constraints.py::R10ConstraintApiTests::test_full_original_accepts_all_four_ab PASSED
+apps/experiments/tests/test_r10_constraints.py::R10ConstraintApiTests::test_persistently_invalid_abd_rejected_after_generation {"timestamp":"2026-12-08T09:47:03.780890+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGSB5JP547263QBE6SD7NB/experiment-designs/suggest","trace_id":"","portal":""}
+PASSED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_course_only_creates_no_web_state PASSED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_fabricated_quote_retried_and_not_exposed PASSED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_read_failure PASSED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_success PASSED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_unrelated_body PASSED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_mixed_course_and_web_keep_numbering PASSED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_partial_direct_read_is_not_full_success PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u6bcf\u9898\u4fdd\u7559\u5b8c\u6574\u6559\u5e08\u7b54\u6848\u96c6\u5408\u548c\u89e3\u6790\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u4fdd\u7559\u6b63\u786e\u7b54\u6848\u53ca\u79c1\u6709\u89e3\u6790\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u4fdd\u7559\u6b63\u786e\u9009\u9879\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u7b54\u6848\u96c6\u5408\u9700\u8981\u5b8c\u6574\u4fdd\u5b58\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u56de\u5f52R8\uff1a\u660e\u786e\u751f\u62104\u9053 MULTIPLE_CHOICE \u591a\u9009\u9898\uff0c\u6bcf\u98984\u4e2a\u9009\u9879\u3001\u81f3\u5c112\u4e2a\u6b63\u786e\u7b54\u6848\u3002\u4e3a\u9a8c\u8bc1\u5b8c\u6574\u96c6\u5408\uff0c\u672c\u6b214\u9898\u5747A\u3001B\u6b63\u786e\uff0cC\u3001D\u9519\u8bef\u3002\u6bcf\u9898\u4fdd\u7559\u5b8c\u6574\u6559\u5e08\u7b54\u6848\u96c6\u5408\u548c\u89e3\u6790\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u6bcf\u9898\u6b63\u786e\u7b54\u6848\u4e3aG\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u6bcf\u9898\u6b63\u786e\u9009\u9879\u662f\u672a\u77e5\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u6bcf\u9898\u7b54\u6848\u96c6\u5408\uff1a\u5f85\u5b9a\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u6bcf\u9898\u7b54\u6848\u4e3a\u672a\u77e5\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u7b2c1\u81f34\u9898\u7b54\u6848\u4e3aAB\u3002] PASSEDDestroying test database for alias 'default'...
+
+
+
+======================== 20 passed in 63.90s (0:01:03) ========================

@@ -1,0 +1,511 @@
+{
+  "method": "isolated SQLite, controlled external dependencies",
+  "records": [
+    {
+      "case": "workspace-real-database-retry",
+      "response": {
+        "status": "PENDING",
+        "expires_at": "2026-12-10T09:41:37.709075Z",
+        "error_code": "",
+        "preparation_trace_id": "e24ea0040b0973575677a4e031b8e0ae"
+      },
+      "database_status": "PENDING",
+      "dispatch_count": 1,
+      "dispatch_args": "call(1)"
+    },
+    {
+      "case": "direct-url-persisted-status",
+      "response": {
+        "public_id": "01M9AGFE313V7HX9QQHYBNWSTG",
+        "role": "ASSISTANT",
+        "body": "> Python is a programming language. [1]",
+        "status": "COMPLETE",
+        "citation_status": "CITED",
+        "token_count": 21,
+        "cost_minor": 0,
+        "created_at": "2026-12-08 09:41:39.041144+00:00",
+        "trace_id": "r10-direct-trace",
+        "citations": [],
+        "web_sources": [
+          {
+            "title": "Python documentation",
+            "snippet": "Python is a programming language.",
+            "evidence": "Python is a programming language.",
+            "url": "https://docs.example.edu/r10-python-direct",
+            "reference": 1,
+            "relevance_status": "RELEVANT",
+            "citations": [
+              {
+                "source_id": "web:1",
+                "reference": 1,
+                "quote": "Python is a programming language.",
+                "supported": true
+              }
+            ]
+          }
+        ],
+        "web_search": null,
+        "research_status": {
+          "provider": "DIRECT_URL",
+          "url": "",
+          "status": "FOUND",
+          "search_status": "NOT_ATTEMPTED",
+          "relevance_status": "RELEVANT",
+          "read_status": "SUCCEEDED",
+          "citation_status": "SUPPORTED"
+        },
+        "research_diagnostics": {
+          "message_id": "01M9AGFE313V7HX9QQHYBNWSTG",
+          "trace_id": "r10-direct-trace",
+          "steps": [
+            {
+              "query": "",
+              "provider": "DIRECT_URL",
+              "status": "SKIPPED_SEARCH",
+              "result_urls": [
+                "https://docs.example.edu/r10-python-direct"
+              ],
+              "relevance_status": "NOT_APPLICABLE",
+              "read_status": "NOT_ATTEMPTED"
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:1",
+              "url": "https://docs.example.edu/r10-python-direct",
+              "provider": "WEB_PAGE",
+              "status": "SUCCEEDED",
+              "read_status": "SUCCEEDED",
+              "relevance_status": "RELEVANT",
+              "error_code": "",
+              "discovered_from": "DIRECT_URL"
+            }
+          ]
+        },
+        "tool_calls": []
+      },
+      "search_calls": 0
+    },
+    {
+      "case": "persisted-diagnostics",
+      "response": {
+        "public_id": "01M9AGFE55XDRKYJA3DGMAWA3T",
+        "role": "ASSISTANT",
+        "body": "> Python is a programming language. [1]",
+        "status": "COMPLETE",
+        "citation_status": "CITED",
+        "token_count": 12,
+        "cost_minor": 0,
+        "created_at": "2026-12-08 09:41:39.110201+00:00",
+        "trace_id": "r10-correlated-trace",
+        "citations": [],
+        "web_sources": [
+          {
+            "title": "Python documentation",
+            "snippet": "Python is a programming language.",
+            "evidence": "Python is a programming language.",
+            "url": "https://docs.example.edu/r10-python",
+            "reference": 1,
+            "relevance_status": "RELEVANT",
+            "citations": [
+              {
+                "source_id": "web:1",
+                "reference": 1,
+                "quote": "Python is a programming language.",
+                "supported": true
+              }
+            ]
+          }
+        ],
+        "web_search": {
+          "provider": "BING",
+          "url": "https://www.bing.com/search?q=Python",
+          "status": "FOUND",
+          "search_status": "SUCCEEDED",
+          "relevance_status": "RELEVANT",
+          "read_status": "SUCCEEDED",
+          "citation_status": "SUPPORTED"
+        },
+        "research_status": {
+          "provider": "BING",
+          "url": "https://www.bing.com/search?q=Python",
+          "status": "FOUND",
+          "search_status": "SUCCEEDED",
+          "relevance_status": "RELEVANT",
+          "read_status": "SUCCEEDED",
+          "citation_status": "SUPPORTED"
+        },
+        "research_diagnostics": {
+          "message_id": "01M9AGFE55XDRKYJA3DGMAWA3T",
+          "trace_id": "r10-correlated-trace",
+          "steps": [
+            {
+              "query": "Python",
+              "provider": "BING",
+              "status": "SUCCEEDED",
+              "result_urls": [
+                "https://docs.example.edu/r10-python"
+              ],
+              "relevance_status": "RELEVANT",
+              "read_status": "NOT_ATTEMPTED",
+              "result_count": 1
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:1",
+              "url": "https://docs.example.edu/r10-python",
+              "provider": "WEB_PAGE",
+              "status": "SUCCEEDED",
+              "read_status": "SUCCEEDED",
+              "relevance_status": "RELEVANT",
+              "error_code": "",
+              "discovered_from": "SEARCH"
+            }
+          ]
+        },
+        "tool_calls": []
+      },
+      "source_message_id": "01M9AGFE4KPQ9XH4H05X4ZESF1"
+    },
+    {
+      "case": "original-prompt-localization",
+      "clauses": [
+        {
+          "clause": "回归R8：明确生成4道 MULTIPLE_CHOICE 多选题",
+          "rules": "[]",
+          "errors": []
+        },
+        {
+          "clause": "每题4个选项、至少2个正确答案",
+          "rules": "[AnswerRule(relation='minimum', value=2, questions=None, explicit_all=True)]",
+          "errors": []
+        },
+        {
+          "clause": "为验证完整集合",
+          "rules": "[]",
+          "errors": []
+        },
+        {
+          "clause": "本次4题均A、B正确，C、D错误",
+          "rules": "[AnswerRule(relation='set', value=frozenset({0, 1}), questions=None, explicit_all=True)]",
+          "errors": []
+        },
+        {
+          "clause": "每题保留完整教师答案集合和解析",
+          "rules": "[]",
+          "errors": []
+        },
+        {
+          "clause": "",
+          "rules": "[]",
+          "errors": []
+        }
+      ]
+    },
+    {
+      "case": "search-fault-HTTP_401",
+      "response": {
+        "results": [],
+        "error": "search_unavailable",
+        "code": "HTTP_401",
+        "message": "搜索服务暂时不可用，本次查询失败，不能据此声称没有相关资料。"
+      },
+      "summary": {
+        "provider": "BING",
+        "url": "https://www.bing.com/search?q=Python+sorted+stable",
+        "status": "FAILED",
+        "search_status": "FAILED",
+        "relevance_status": "NO_RELEVANT_RESULTS",
+        "read_status": "NOT_ATTEMPTED",
+        "citation_status": "UNSUPPORTED",
+        "error_code": "HTTP_401"
+      },
+      "diagnostics": [
+        {
+          "query": "Python sorted stable",
+          "provider": "BING",
+          "status": "FAILED",
+          "result_urls": [],
+          "relevance_status": "UNKNOWN",
+          "read_status": "NOT_ATTEMPTED",
+          "error_code": "HTTP_401"
+        },
+        {
+          "query": "Python sorted stable documentation",
+          "provider": "BING",
+          "status": "FAILED",
+          "result_urls": [],
+          "relevance_status": "UNKNOWN",
+          "read_status": "NOT_ATTEMPTED",
+          "error_code": "HTTP_401"
+        }
+      ],
+      "calls": 2
+    },
+    {
+      "case": "search-fault-TIMEOUT",
+      "response": {
+        "results": [],
+        "error": "search_unavailable",
+        "code": "TIMEOUT",
+        "message": "搜索服务暂时不可用，本次查询失败，不能据此声称没有相关资料。"
+      },
+      "summary": {
+        "provider": "BING",
+        "url": "https://www.bing.com/search?q=Python+sorted+stable",
+        "status": "FAILED",
+        "search_status": "FAILED",
+        "relevance_status": "NO_RELEVANT_RESULTS",
+        "read_status": "NOT_ATTEMPTED",
+        "citation_status": "UNSUPPORTED",
+        "error_code": "TIMEOUT"
+      },
+      "diagnostics": [
+        {
+          "query": "Python sorted stable",
+          "provider": "BING",
+          "status": "FAILED",
+          "result_urls": [],
+          "relevance_status": "UNKNOWN",
+          "read_status": "NOT_ATTEMPTED",
+          "error_code": "TIMEOUT"
+        },
+        {
+          "query": "Python sorted stable documentation",
+          "provider": "BING",
+          "status": "FAILED",
+          "result_urls": [],
+          "relevance_status": "UNKNOWN",
+          "read_status": "NOT_ATTEMPTED",
+          "error_code": "TIMEOUT"
+        }
+      ],
+      "calls": 2
+    },
+    {
+      "case": "search-fault-INVALID_RESPONSE",
+      "response": {
+        "results": [],
+        "error": "search_unavailable",
+        "code": "INVALID_RESPONSE",
+        "message": "搜索服务暂时不可用，本次查询失败，不能据此声称没有相关资料。"
+      },
+      "summary": {
+        "provider": "BING",
+        "url": "https://www.bing.com/search?q=Python+sorted+stable",
+        "status": "FAILED",
+        "search_status": "FAILED",
+        "relevance_status": "NO_RELEVANT_RESULTS",
+        "read_status": "NOT_ATTEMPTED",
+        "citation_status": "UNSUPPORTED",
+        "error_code": "INVALID_RESPONSE"
+      },
+      "diagnostics": [
+        {
+          "query": "Python sorted stable",
+          "provider": "BING",
+          "status": "FAILED",
+          "result_urls": [],
+          "relevance_status": "UNKNOWN",
+          "read_status": "NOT_ATTEMPTED",
+          "error_code": "INVALID_RESPONSE"
+        },
+        {
+          "query": "Python sorted stable documentation",
+          "provider": "BING",
+          "status": "FAILED",
+          "result_urls": [],
+          "relevance_status": "UNKNOWN",
+          "read_status": "NOT_ATTEMPTED",
+          "error_code": "INVALID_RESPONSE"
+        }
+      ],
+      "calls": 2
+    },
+    {
+      "case": "bounded-supplied-link",
+      "search_result": {
+        "results": [
+          {
+            "source_id": "web:1",
+            "reference": 1,
+            "title": "Language portal",
+            "snippet": "release list",
+            "url": "https://research.example.edu/r10-index-731",
+            "relevance_status": "DISCOVERY_ONLY"
+          }
+        ],
+        "message": "候选尚未核实；读取正文，若不相关仅可沿实际页面链接继续有限发现。"
+      },
+      "first": {
+        "source_id": "web:1",
+        "reference": 1,
+        "title": "Language portal",
+        "url": "https://research.example.edu/r10-index-731",
+        "content": "Download releases.",
+        "evidence": "Download releases.",
+        "relevance_status": "NO_RELEVANT_RESULTS",
+        "discovered_links": [
+          {
+            "source_id": "web:2",
+            "title": "Sorting stable reference",
+            "url": "https://research.example.edu/actual-sort-731",
+            "reference": 2
+          }
+        ]
+      },
+      "second": {
+        "source_id": "web:2",
+        "reference": 2,
+        "title": "Sorting stable reference",
+        "url": "https://research.example.edu/actual-sort-731",
+        "content": "The R10 stable sorting rule preserves record order.",
+        "evidence": "The R10 stable sorting rule preserves record order.",
+        "relevance_status": "RELEVANT",
+        "discovered_links": []
+      },
+      "calls": [
+        {
+          "name": "search_web",
+          "status": "SUCCEEDED",
+          "provider": "BING"
+        },
+        {
+          "name": "read_web_page",
+          "status": "SUCCEEDED",
+          "source_id": "web:1"
+        },
+        {
+          "name": "read_web_page",
+          "status": "SUCCEEDED",
+          "source_id": "web:2"
+        },
+        {
+          "name": "search_web",
+          "status": "SUCCEEDED",
+          "provider": "BING"
+        },
+        {
+          "name": "search_web",
+          "status": "FAILED",
+          "error_code": "search_limit_reached"
+        },
+        {
+          "name": "search_web",
+          "status": "FAILED",
+          "error_code": "search_limit_reached"
+        },
+        {
+          "name": "search_web",
+          "status": "FAILED",
+          "error_code": "search_limit_reached"
+        },
+        {
+          "name": "search_web",
+          "status": "FAILED",
+          "error_code": "search_limit_reached"
+        }
+      ],
+      "diagnostics": [
+        {
+          "query": "sorting stable",
+          "provider": "BING",
+          "status": "SUCCEEDED",
+          "result_urls": [
+            "https://research.example.edu/r10-index-731"
+          ],
+          "relevance_status": "NO_RELEVANT_RESULTS",
+          "read_status": "NOT_ATTEMPTED",
+          "result_count": 1
+        },
+        {
+          "query": "sorting stable documentation",
+          "provider": "BING",
+          "status": "SUCCEEDED",
+          "result_urls": [
+            "https://research.example.edu/r10-index-731"
+          ],
+          "relevance_status": "NO_RELEVANT_RESULTS",
+          "read_status": "NOT_ATTEMPTED",
+          "result_count": 1
+        },
+        {
+          "operation": "READ",
+          "source_id": "web:1",
+          "url": "https://research.example.edu/r10-index-731",
+          "provider": "WEB_PAGE",
+          "status": "SUCCEEDED",
+          "read_status": "SUCCEEDED",
+          "relevance_status": "NO_RELEVANT_RESULTS",
+          "error_code": "",
+          "discovered_from": "SEARCH"
+        },
+        {
+          "operation": "READ",
+          "source_id": "web:2",
+          "url": "https://research.example.edu/actual-sort-731",
+          "provider": "WEB_PAGE",
+          "status": "SUCCEEDED",
+          "read_status": "SUCCEEDED",
+          "relevance_status": "RELEVANT",
+          "error_code": "",
+          "discovered_from": "https://research.example.edu/r10-index-731"
+        },
+        {
+          "query": "sorting stable",
+          "provider": "BING",
+          "status": "SUCCEEDED",
+          "result_urls": [
+            "https://research.example.edu/r10-index-731"
+          ],
+          "relevance_status": "NO_RELEVANT_RESULTS",
+          "read_status": "NOT_ATTEMPTED",
+          "result_count": 1
+        }
+      ],
+      "search_count": 3,
+      "read_count": 2
+    },
+    {
+      "case": "read-fault",
+      "response": {
+        "source_id": "web:1",
+        "error": "read_timeout",
+        "message": "未取得网页正文，不能声称已阅读全文。可尝试其他结果。"
+      },
+      "summary": {
+        "provider": "BING",
+        "url": "https://www.bing.com/search?q=stable+sorting",
+        "status": "READ_FAILED",
+        "search_status": "SUCCEEDED",
+        "relevance_status": "NO_RELEVANT_RESULTS",
+        "read_status": "FAILED",
+        "citation_status": "UNSUPPORTED"
+      },
+      "diagnostics": [
+        {
+          "query": "stable sorting",
+          "provider": "BING",
+          "status": "SUCCEEDED",
+          "result_urls": [
+            "https://docs.example.edu/r10-sort"
+          ],
+          "relevance_status": "RELEVANT",
+          "read_status": "NOT_ATTEMPTED",
+          "result_count": 1
+        },
+        {
+          "operation": "READ",
+          "source_id": "web:1",
+          "url": "https://docs.example.edu/r10-sort",
+          "provider": "WEB_PAGE",
+          "status": "FAILED",
+          "read_status": "FAILED",
+          "relevance_status": "UNKNOWN",
+          "error_code": "read_timeout",
+          "discovered_from": "SEARCH"
+        }
+      ],
+      "citation_status": "UNSUPPORTED"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "command": [
+    "C:\\Users\\GAN45\\agent2\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "-v",
+    "-s",
+    "C:\\Users\\GAN45\\.codex\\worktrees\\r10-parser-research-status\\agent2\\outputs\\r10-fix-20261208\\test_r8_private_prompt.py"
+  ],
+  "cwd": "C:\\Users\\GAN45\\.codex\\worktrees\\r10-parser-research-status\\agent2\\backend",
+  "commit": "f3d23c24dc529727a627a1ad4b5f842113a92291",
+  "diff_sha256": "9f29eed291d8505823e56c22c821a9bc2e3287473d851c7febc270d8a48afad2",
+  "exit_code": 0,
+  "seconds": 67.0,
+  "database": "isolated SQLite memory",
+  "model_web_dispatch": "controlled mocks",
+  "server_access": false
+}

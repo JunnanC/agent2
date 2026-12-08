@@ -1,0 +1,19 @@
+{
+  "command": [
+    "C:\\Users\\GAN45\\agent2\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "-v",
+    "-s",
+    "apps/experiments/tests/test_r10_constraints.py",
+    "apps/agents/tests/test_r10_direct_research.py"
+  ],
+  "cwd": "C:\\Users\\GAN45\\.codex\\worktrees\\r10-parser-research-status\\agent2\\backend",
+  "commit": "f3d23c24dc529727a627a1ad4b5f842113a92291",
+  "diff_sha256": "f1520549f9a8e71667905d1810510c5f170b5db679ec4e77c280ff8da56d44c3",
+  "exit_code": 1,
+  "seconds": 58.44,
+  "database": "isolated SQLite memory",
+  "model_web_dispatch": "controlled mocks",
+  "server_access": false
+}

@@ -1,0 +1,137 @@
+{
+  "method": "DJANGO_TEST_CLIENT_IN_MEMORY_SQLITE",
+  "commit": "f3d23c24dc529727a627a1ad4b5f842113a92291",
+  "server_access": false,
+  "model_calls": "MOCKED",
+  "business_database_access": false,
+  "total": 4,
+  "failures": 0,
+  "records": [
+    {
+      "case": "positive-explicit-AB",
+      "prompt": "生成1道多选题，正确答案均为A、B。",
+      "http_status": 200,
+      "model_calls": 2,
+      "response": {
+        "data": {
+          "guidance": "完成回归R9本地受控排序练习，记录观察过程。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "回归R9受控题目",
+              "description": "选择全部正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "选项一"
+                },
+                {
+                  "id": "1",
+                  "text": "选项二"
+                },
+                {
+                  "id": "2",
+                  "text": "选项三"
+                },
+                {
+                  "id": "3",
+                  "text": "选项四"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "教师私有解析。"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "57e59f3e97a815c8fc56a08dfe888ca2"
+        }
+      }
+    },
+    {
+      "case": "minimum-three",
+      "prompt": "生成1道多选题，每题4个选项、至少3个正确答案。",
+      "http_status": 409,
+      "model_calls": 2,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "第1题未满足教师明确的完整答案集合或数量约束。"
+          },
+          "trace_id": "400f67fbb9b8be28a3b5c5e1d432867f",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "case": "negated-example",
+      "prompt": "实验指导不要写“正确答案均为A、B”。本次正确选项为A、C。",
+      "http_status": 200,
+      "model_calls": 1,
+      "response": {
+        "data": {
+          "guidance": "完成回归R9本地受控排序练习，记录观察过程。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "回归R9受控题目",
+              "description": "选择全部正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "选项一"
+                },
+                {
+                  "id": "1",
+                  "text": "选项二"
+                },
+                {
+                  "id": "2",
+                  "text": "选项三"
+                },
+                {
+                  "id": "3",
+                  "text": "选项四"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "2"
+              ],
+              "explanation": "教师私有解析。"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "7c5d9a1a311612f1ff246cefcc5e52f1"
+        }
+      }
+    },
+    {
+      "case": "original-r8-wording",
+      "prompt": "明确生成1道MULTIPLE_CHOICE多选题，每题4选项、至少2正确。本次均A、B正确，C、D错误。",
+      "http_status": 409,
+      "model_calls": 2,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "第1题未满足教师明确的完整答案集合或数量约束。"
+          },
+          "trace_id": "95b1a9b9b842d43d6c3e972c7dcb9a0a",
+          "retryable": false
+        }
+      }
+    }
+  ]
+}

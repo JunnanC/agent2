@@ -1,0 +1,18 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\GAN45\agent2\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+django: version: 6.1.1, settings: education_experiment_platform.settings.test (from env)
+rootdir: C:\Users\GAN45\.codex\worktrees\r10-parser-research-status\agent2\backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, langsmith-0.14.17, django-4.11.1
+collecting ... collected 7 items
+
+apps/agents/tests/test_agents.py::AgentSafetyTests::test_activation_requires_platform_and_course_eval_for_exact_snapshot PASSED [ 14%]
+apps/agents/tests/test_agents.py::AgentSafetyTests::test_feedback_fact_is_append_only_and_triage_is_projection PASSED [ 28%]
+apps/agents/tests/test_agents.py::AgentSafetyTests::test_high_risk_tool_requires_matching_approval PASSED [ 42%]
+apps/agents/tests/test_agents.py::AgentSafetyTests::test_knowledge_session_freezes_profile_versions PASSED [ 57%]
+apps/agents/tests/test_agents.py::AgentSafetyTests::test_profile_cannot_activate_directly_from_draft PASSED [ 71%]
+apps/agents/tests/test_agents.py::AgentSafetyTests::test_session_freezes_latest_knowledge_versions PASSED [ 85%]
+apps/agents/tests/test_agents.py::AgentSafetyTests::test_task_session_creation_reuses_the_frozen_scope PASSED [100%]
+
+============================= 7 passed in 57.22s ==============================

@@ -1,0 +1,37 @@
+[p1 "R10 local response review" | space "R10 local persisted response verification"(64): 1 managed, 0 untracked — p1* "R10 local response review"]
+root
+  paragraph
+    text "R10 本地受控验证 · 后端实际落库响应回放 · 非服务器验收"
+  container "课程助手"
+    button "关闭助手" [ref=23, loc=role:button[name="关闭助手"]]
+      svg_root
+      text "关闭助手"
+    container
+      heading
+        text "课程助手"
+      container
+        log "助手对话" [ref=24]
+          container
+            text "我"
+            paragraph
+              text "R10 direct-unsupported"
+          container
+            text "助手"
+            paragraph
+              text "本次回答未能正常生成，请重试。"
+            paragraph
+              text "已读取网页，但本次回答的引用尚未获得正文核验支持。"
+            button [ref=25]
+              text "网页资料来源（"
+              text "1"
+              text "）"
+            container
+              button [ref=26, loc=role:button[name="有帮助"]]
+                text "有帮助"
+              button [ref=27, loc=role:button[name="没有帮助"]]
+                text "没有帮助"
+        form
+          text "向助手提问"
+          textbox [ref=28]
+          button [ref=29, loc=role:button[name="发送"]]
+            text "发送"

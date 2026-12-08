@@ -1,0 +1,19 @@
+{
+  "command": [
+    "C:\\Users\\GAN45\\agent2\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "-v",
+    "-s",
+    "C:\\Users\\GAN45\\.codex\\worktrees\\r10-parser-research-status\\agent2\\outputs\\r10-fix-20261208\\test_r10_independent.py",
+    "C:\\Users\\GAN45\\.codex\\worktrees\\r10-parser-research-status\\agent2\\outputs\\r10-fix-20261208\\test_r10_state.py::TestDiagnostics::test_direct_url_success_keeps_explicit_research_status"
+  ],
+  "cwd": "C:\\Users\\GAN45\\.codex\\worktrees\\r10-parser-research-status\\agent2\\backend",
+  "commit": "f3d23c24dc529727a627a1ad4b5f842113a92291",
+  "diff_sha256": "12a05e1653165eb2840d9b0d2f831d63c8874daf979ae7e78d605150723927df",
+  "exit_code": 0,
+  "seconds": 61.46,
+  "database": "isolated SQLite memory",
+  "model_web_dispatch": "controlled mocks",
+  "server_access": false
+}

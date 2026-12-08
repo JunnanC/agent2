@@ -1,0 +1,14 @@
+
+> edu-agent-frontend@0.16.0 test
+> vitest run apps/student-web/src/components/student-api-ui.test.tsx apps/student-web/src/pages/assessment.test.tsx
+
+
+ RUN  v5.0.5 C:/Users/GAN45/.codex/worktrees/r10-parser-research-status/agent2/frontend
+
+Not implemented: Window's scrollTo() method
+
+ Test Files  2 passed (2)
+      Tests  33 passed (33)
+   Start at  17:51:05
+   Duration  6.92s (tests 52%, environment 29%, import 10%, setup 5%, transform 4%)
+
