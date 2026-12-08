@@ -473,6 +473,36 @@ class CourseSearchFlowTests(TestCase):
         assert answer.status == "COMPLETE"
         assert message_data(answer)["web_search"]["status"] == "NO_RESULTS"
 
+    def test_authorized_course_quote_is_saved_and_serialized_as_cited(self):
+        source = AgentSource.objects.create(
+            course=self.course, knowledge_base=self.knowledge, title="课程讲义",
+            source_type="STATIC", status="ACTIVE",
+        )
+        version = AgentSourceVersion.objects.create(
+            source=source, version_no=1, digest_sha256="b" * 64, status="INDEXED",
+        )
+        _, question = self.question()
+        quote = "课程正文中的稳定性原句。"
+        candidate = RetrievalCandidate(version.public_id, source.title, quote, 1)
+        with (
+            patch(
+                "apps.agents.services.KeywordKnowledgeRetriever.search", return_value=[candidate],
+            ),
+            patch("apps.agents.services.source_text", return_value=quote),
+            patch("apps.agents.services.baidu_search") as search,
+            patch("apps.agents.services.ApprovedModelGateway.complete", return_value=ModelReply(
+                f"> {quote} [1]", 12, "CITED",
+            )),
+        ):
+            answer = process_agent_message(message_id=question.public_id, trace_id="course-cite")
+        data = message_data(answer)
+        search.assert_not_called()
+        assert answer.citation_status == "CITED"
+        assert data["citation_status"] == "CITED"
+        assert data["citations"][0]["title"] == "课程讲义"
+        assert data["web_sources"] == []
+        assert data["research_status"] is None
+
     def test_relogin_clears_history_pending_replies_and_old_streams(self):
         session, old = self.question()
         write_snapshot(old.public_id, "旧回复")

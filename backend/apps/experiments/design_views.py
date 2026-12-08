@@ -20,7 +20,7 @@ from apps.labtemplates.questions import QUESTION_TYPES
 from .assessment_views import AssessmentResponseSerializer
 from .design import normalized_design
 from .design_privacy import validate_student_text
-from .draft_constraints import constraint_errors
+from .draft_constraints import answer_constraints, constraint_errors
 from .environments import (
     TOOLCHAINS,
     approved_resources,
@@ -425,6 +425,12 @@ class ExperimentDraftSuggestionView(APIView):
 
             data["source_text"] = question_source(uploaded)
         try:
+            _, parse_errors = answer_constraints(data['purpose'])
+            history = data.get('history', [])
+            if history:
+                data['purpose'] = '\n'.join(history + [data['purpose']])
+            if parse_errors:
+                raise ValueError(parse_errors[0])
             draft = structured_lab_response(
                 LabDraft,
                 system=(
@@ -451,7 +457,7 @@ class ExperimentDraftSuggestionView(APIView):
                 ),
                 data={
                     "course": course.title,
-                    "purpose": serializer.validated_data["purpose"],
+                    "purpose": data["purpose"],
                     **data,
                 },
             )
@@ -470,8 +476,9 @@ class ExperimentDraftSuggestionView(APIView):
                     data={**data, 'validation_errors': violations,
                           'previous_draft': draft.model_dump(mode='json')},
                 )
-                if constraint_errors(draft, data['purpose']):
-                    raise ValueError('Explicit answer constraint not satisfied')
+                remaining = constraint_errors(draft, data['purpose'])
+                if remaining:
+                    raise ValueError('; '.join(remaining))
             questions = []
             for item in draft.questions[: data["choice_count"]]:
                 options = [
@@ -494,7 +501,8 @@ class ExperimentDraftSuggestionView(APIView):
             raise StateConflict(
                 detail={
                     "ai": "suggestion_unavailable",
-                    "hint": "AI 草稿生成失败，请保留当前内容后重试。",
+                    "hint": str(exc) if isinstance(exc, ValueError) else
+                    "AI 草稿生成失败，请保留当前内容后重试。",
                 }
             ) from exc
         validate_student_text({"guidance": draft.guidance, "questions": questions})
