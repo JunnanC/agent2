@@ -217,6 +217,26 @@ describe("课程与实验助手", () => {
     expect(screen.queryByText(/课程资料来源/)).not.toBeInTheDocument();
   });
 
+  it("课程正文原文引用显示授权课程来源，不冒充网页已读取", async () => {
+    const reply = { ...message("course-reply", "ASSISTANT", "课程原句。[1]"),
+      citation_status: "CITED" as const,
+      citations: [{ public_id: "course-citation", source_version_id: "course-source-v1",
+        title: "课程讲义", snippet: "课程正文原句。", score: 1, accessible: true, asset_id: null }],
+      research_status: null, web_search: null, web_sources: [],
+    };
+    vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "课程内容是什么" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    expect(await screen.findByText("课程原句。[1]")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("课程资料来源（1）"));
+    expect(screen.getByText("[1] 课程讲义")).toBeInTheDocument();
+    expect(screen.getByText("课程正文原句。")).toBeInTheDocument();
+    expect(screen.queryByText(/网页资料来源/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/已读取网页资料/)).not.toBeInTheDocument();
+  });
+
   it.each([undefined, "UNSUPPORTED" as const])("does not treat FOUND as supported without citation evidence (%s)", async (citationStatus) => {
     const reply = { ...message("unverified-search", "ASSISTANT", "本次尚未核实网页原文。"),
       web_search: { provider: "BING" as const, status: "FOUND" as const,

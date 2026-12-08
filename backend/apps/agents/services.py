@@ -1,6 +1,7 @@
 import hashlib
 import json
 import time
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -879,6 +880,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     research = CourseResearch(
         citation_offset=len(safe_candidates), search=baidu_search, read=read_web_page,
     )
+    research.authorize_context(safe_candidates)
     research.prompt = user_message.body
     gateway = ApprovedModelGateway()
     from .streaming import write_snapshot
@@ -912,8 +914,9 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     if not current_messages(session).filter(pk=user_message.pk).exists():
         return user_message
     support = research.validate_answer(reply.body)
-    cited_course = any(f"[{index}]" in reply.body
-                       for index in range(1, len(safe_candidates) + 1))
+    if support == 'UNSUPPORTED':
+        reply = replace(reply, body='本次回答未能正常生成，请重试。')
+        write_snapshot(user_message.public_id, reply.body)
     assistant = AgentMessage.objects.create(
         session=session,
         reply_to=user_message,
@@ -922,7 +925,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
         body_digest=_digest(reply.body),
         token_count=reply.token_count,
         cost_minor=reply.cost_minor,
-        citation_status="CITED" if support == "SUPPORTED" or cited_course
+        citation_status="CITED" if support == "SUPPORTED"
         else "NO_RELIABLE_SOURCE",
         status=AgentMessage.Status.COMPLETE,
         trace_id=trace_id,

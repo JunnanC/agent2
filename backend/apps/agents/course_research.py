@@ -7,7 +7,14 @@ from typing import Any
 from urllib.parse import urldefrag, urljoin, urlsplit
 
 from .ports import RetrievalCandidate
-from .research_evidence import navigation_link, normalized, quote_spans, relevant, terms
+from .research_evidence import (
+    navigation_link,
+    normalized,
+    quote_spans,
+    relevant,
+    source_entries,
+    terms,
+)
 from .web_pages import PageReadError, WebPage, read_web_page
 from .web_search import SearchUnavailable, baidu_search, search_url
 
@@ -92,6 +99,15 @@ class CourseResearch:
         self.citation_status = "NOT_CITED"
         self.search_count = 0
         self.origin: dict[str, str] = {}
+        self.course_context: list[RetrievalCandidate] = []
+        self.web_citation_status = "NOT_CITED"
+
+    def authorize_context(self, context: list[RetrievalCandidate]) -> None:
+        """Bind exactly the candidates authorized by the service to their prompt numbers."""
+        if self.results and self.offset != len(context):
+            raise ValueError('Course reference offset cannot change after web discovery')
+        self.course_context = list(context)
+        self.offset = len(context)
 
     def next_source_id(self) -> str:
         return max((key for key in self.results if key not in self.attempted),
@@ -281,7 +297,8 @@ class CourseResearch:
              "relevance_status": "RELEVANT" if self.page_relevance.get(key)
              else "NO_RELEVANT_RESULTS",
              "citations": [check for check in self.citation_checks
-                           if check["source_id"] == key]}
+                           if check["source_id"] == key
+                           and check.get('kind') != 'SOURCE_METADATA']}
             for key, row in self.pages.items()
         ]
 
@@ -293,7 +310,9 @@ class CourseResearch:
         ]
         matches = sorted(paragraphs, key=lambda part: len(terms(part) & query_terms), reverse=True)
         quoted = [check["quote"] for check in self.citation_checks
-                  if check.get("supported") and self.results[check["source_id"]].url == row.url]
+                  if check.get("supported") and check["source_id"] in self.results
+                  and check.get('kind') != 'SOURCE_METADATA'
+                  and self.results[check["source_id"]].url == row.url]
         return "\n\n".join(dict.fromkeys([*quoted, *matches[:8]]))[:6000]
 
     def _discover(self, page: WebPage) -> list[dict[str, Any]]:
@@ -318,24 +337,52 @@ class CourseResearch:
         return links
 
     def validate_answer(self, body: str) -> str:
-        """Only a cited, verbatim quote in relevant read text proves web support."""
+        """Validate course and web evidence in one number space, without offset exemptions."""
         self.citation_checks = []
         refs = {int(value) for value in re.findall(r'\[(\d+)\]', body)}
+        sources = {index: row for index, row in enumerate(self.course_context, 1)}
+        web = {self.reference(key): key for key in self.pages if self.page_relevance.get(key)}
+        sources.update({ref: self.pages[key] for ref, key in web.items()})
         quotes = quote_spans(body)
         for quote, ref in quotes:
-            key = next((key for key in self.pages if self.reference(key) == ref), None)
-            supported = bool(key and self.page_relevance.get(key)
-                             and normalized(quote) in normalized(self.pages[key].snippet))
-            self.citation_checks.append({"source_id": key or "", "reference": ref,
+            row = sources.get(ref)
+            if row and normalized(quote) == normalized(row.title) and re.search(
+                r'(?m)^\s*\[' + str(ref) + r'\]\s*' + re.escape(quote) + r'\s*$', body,
+            ):
+                continue
+            key = web.get(ref) or (row.source_version_id if row else '')
+            supported = bool(row and quote and normalized(quote) in normalized(row.snippet))
+            self.citation_checks.append({"source_id": key, "reference": ref,
                                          "quote": quote, "supported": supported})
-        known = {self.reference(key) for key in self.pages if self.page_relevance.get(key)}
-        invalid = refs - known - set(range(1, self.offset + 1))
+        for ref, text in source_entries(body):
+            row = sources.get(ref)
+            urls = re.findall(r'https?://[^\s<>\])]+', text)
+            urls = [url.rstrip('.,;。；') for url in urls]
+            # A bibliography line is metadata only when its title and URL agree
+            # with the actual source. Arbitrary prose cannot hide in this exemption.
+            title = text
+            for url in urls:
+                title = title.replace(url, '')
+            title = title.strip(' \t—–-:：[]()<>.,;。；')
+            supported = bool(row and urls and all(url == row.url for url in urls)
+                             and normalized(title) == normalized(row.title))
+            self.citation_checks.append({'source_id': web.get(ref, ''), 'reference': ref,
+                                         'quote': text, 'supported': supported,
+                                         'kind': 'SOURCE_METADATA'})
+        known = set(sources)
+        invalid = refs - known
         if invalid or any(not item["supported"] for item in self.citation_checks):
             self.citation_status = "UNSUPPORTED"
-        elif self.citation_checks:
+        elif any(item.get('kind') != 'SOURCE_METADATA' for item in self.citation_checks):
             self.citation_status = "SUPPORTED"
         else:
             self.citation_status = "UNVERIFIED" if refs & known else "NOT_CITED"
+        web_checks = [item for item in self.citation_checks
+                      if item['reference'] in web and item.get('kind') != 'SOURCE_METADATA']
+        self.web_citation_status = (
+            'UNSUPPORTED' if self.citation_status == 'UNSUPPORTED' else
+            'SUPPORTED' if web_checks else 'UNVERIFIED' if refs & set(web) else 'NOT_CITED'
+        )
         return self.citation_status
 
     def _record_read_diagnostic(self, source_id: str, status: str, error: str,
@@ -374,7 +421,7 @@ class CourseResearch:
         summary["search_status"] = search_status
         summary["relevance_status"] = relevance
         summary["read_status"] = read_status
-        summary["citation_status"] = self.citation_status if self.pages else "UNSUPPORTED"
+        summary["citation_status"] = self.web_citation_status if self.pages else "UNSUPPORTED"
         if self.last_error:
             summary["error_code"] = self.last_error
         return summary

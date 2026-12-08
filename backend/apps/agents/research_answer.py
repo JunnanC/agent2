@@ -38,6 +38,7 @@ def research_answer(
     research: CourseResearch, on_delta: Callable[[str], None] | None,
     history: list[dict[str, str]] | None,
 ) -> ModelReply:
+    research.authorize_context(context)
     requested_urls = research.add_requested_urls(prompt)
     system = (
         "你是课程学习助手，要理解资料并直接解答学生的问题。先给结论，再按需要解释和举例。"
@@ -97,7 +98,9 @@ def research_answer(
         "不要输出工具操作过程或让学生打开搜索页面。只引用本轮已授权课程资料和读取成功的网页；"
         "未读到正文时明确说明未能核实网页，不把摘要或模型知识说成已读正文。"
         "本轮已成功读取的网页及引用编号：" + json.dumps(research.sources(), ensure_ascii=False)
-        + "引用时必须使用已保存 evidence 中实际出现的句子；不得依据搜索摘要或记忆补写网页原文。"
+        + "课程引句逐字核对对应课程 content，网页引句逐字核对对应 evidence。"
+        "来源列表可使用 [编号] 标题 — URL；标题和 URL 必须与对应来源一致。"
+        "不得依据搜索摘要或记忆补写网页原文。"
     )}
     for _attempt in range(2):
         remaining = max_tokens - used
@@ -128,9 +131,7 @@ def research_answer(
                 on_delta(body)
             return ModelReply(
                 body=body, token_count=used, input_token_count=inputs,
-                citation_status="CITED" if support == "SUPPORTED" or any(
-                    f"[{index}]" in body for index in range(1, len(context) + 1)
-                ) else "NO_RELIABLE_SOURCE",
+                citation_status="CITED" if support == "SUPPORTED" else "NO_RELIABLE_SOURCE",
             )
         messages.append({"role": "system", "content": (
             "刚才没有形成可展示的解答。工具阶段已经结束，禁止输出 DSML、calls、invoke、"

@@ -20,7 +20,12 @@ from apps.labtemplates.questions import QUESTION_TYPES
 from .assessment_views import AssessmentResponseSerializer
 from .design import normalized_design
 from .design_privacy import validate_student_text
-from .draft_constraints import constraint_errors
+from .draft_constraints import (
+    ConstraintRequirementError,
+    answer_constraints,
+    constraint_errors,
+    requirement_errors,
+)
 from .environments import (
     TOOLCHAINS,
     approved_resources,
@@ -425,6 +430,13 @@ class ExperimentDraftSuggestionView(APIView):
 
             data["source_text"] = question_source(uploaded)
         try:
+            history = data.get('history', [])
+            if history:
+                data['purpose'] = '\n'.join(history + [data['purpose']])
+            rules, parse_errors = answer_constraints(data['purpose'])
+            parse_errors = parse_errors or requirement_errors(rules, data['choice_count'])
+            if parse_errors:
+                raise ConstraintRequirementError(parse_errors[0])
             draft = structured_lab_response(
                 LabDraft,
                 system=(
@@ -451,11 +463,13 @@ class ExperimentDraftSuggestionView(APIView):
                 ),
                 data={
                     "course": course.title,
-                    "purpose": serializer.validated_data["purpose"],
+                    "purpose": data["purpose"],
                     **data,
                 },
             )
             violations = constraint_errors(draft, data['purpose'])
+            if len(draft.questions) != data['choice_count']:
+                violations.append('选择题数量与教师请求不一致，必须完整重新生成。')
             if violations:
                 draft = structured_lab_response(
                     LabDraft,
@@ -470,10 +484,13 @@ class ExperimentDraftSuggestionView(APIView):
                     data={**data, 'validation_errors': violations,
                           'previous_draft': draft.model_dump(mode='json')},
                 )
-                if constraint_errors(draft, data['purpose']):
-                    raise ValueError('Explicit answer constraint not satisfied')
+                remaining = constraint_errors(draft, data['purpose'])
+                if len(draft.questions) != data['choice_count']:
+                    remaining.append('选择题数量与教师请求不一致。')
+                if remaining:
+                    raise ConstraintRequirementError('; '.join(remaining))
             questions = []
-            for item in draft.questions[: data["choice_count"]]:
+            for item in draft.questions:
                 options = [
                     {"id": str(index), "text": text} for index, text in enumerate(item.options)
                 ]
@@ -494,7 +511,8 @@ class ExperimentDraftSuggestionView(APIView):
             raise StateConflict(
                 detail={
                     "ai": "suggestion_unavailable",
-                    "hint": "AI 草稿生成失败，请保留当前内容后重试。",
+                    "hint": str(exc) if isinstance(exc, ConstraintRequirementError) else
+                    "AI 草稿生成失败，请保留当前内容后重试。",
                 }
             ) from exc
         validate_student_text({"guidance": draft.guidance, "questions": questions})

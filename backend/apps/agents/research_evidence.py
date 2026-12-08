@@ -55,15 +55,35 @@ def normalized(text: str) -> str:
     return re.sub(r'\s+', ' ', text).strip()
 
 
+def source_entries(body: str) -> list[tuple[int, str]]:
+    """Recognize reference definitions, retaining their text for metadata validation."""
+    return [(int(match[1]), match[2].strip()) for match in re.finditer(
+        r'(?im)^\s*(?:(?:来源|参考来源|sources?)\s*[:：]\s*)?'
+        r'(?:[-*]\s+)?\[(\d+)\]\s*:?\s*([^\n]*https?://[^\n]+)', body,
+    )]
+
+
 def quote_spans(body: str) -> list[tuple[str, int | None]]:
     quotes = []
-    for match in re.finditer(r'\[(\d+)\]\s*([^\n]+)', body):
-        quote = match[2].strip().strip('"“”>')
-        if len(quote) >= 12:
-            quotes.append((quote, int(match[1])))
-    for match in re.finditer(r'(?m)^>\s*(.+)|[“"]([^“”"\n]{12,})[”"]', body):
-        quote = re.sub(r'\s*\[\d+\]', '', match[1] or match[2]).strip()
-        tail = body[match.start():match.end() + 100]
-        ref = re.search(r'\[(\d+)\]', tail)
-        quotes.append((quote, int(ref[1]) if ref else None))
-    return quotes
+    metadata = {f'[{ref}]': text for ref, text in source_entries(body)}
+    for line in body.splitlines():
+        if any(marker in line and text in line for marker, text in metadata.items()):
+            continue
+        inline = re.search(r'\[(\d+)\]\s+([^\n]+)', line)
+        if inline and 'http://' not in inline[2] and 'https://' not in inline[2]:
+            quote = inline[2].strip().strip('"“”>')
+            if len(quote) >= 12:
+                quotes.append((quote, int(inline[1])))
+        # A reference on the following paragraph must never bind this quote.
+        prefix = re.match(r'^\s*\[(\d+)\]\s+(.+)', line)
+        matches = list(re.finditer(r'^[ \t]*>\s*(.+)|[“"]([^“”"\n]+)[”"]', line))
+        if prefix and not matches:
+            quotes.append((prefix[2].strip(), int(prefix[1])))
+        for match in matches:
+            refs = re.findall(r'\[(\d+)\]', match[0] + line[match.end():])
+            if not refs and prefix:
+                refs = [prefix[1]]
+            quote = re.sub(r'\s*\[\d+\]', '', match[1] or match[2]).strip()
+            for ref in refs or [None]:
+                quotes.append((quote, int(ref) if ref is not None else None))
+    return list(dict.fromkeys(quotes))
