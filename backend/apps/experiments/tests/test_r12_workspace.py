@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from django.test import TestCase
 
 from apps.agents.tests.test_r12_research import record
+from apps.experiments.models import AssessmentRun
 from apps.experiments.tests import test_workspace_assessment as workspace_fixtures
 from apps.workspaces.models import StudentWorkspace
 from apps.workspaces.tasks import sync_student_workspace
@@ -77,18 +78,93 @@ class R12WorkspaceTests(TestCase):
         url = f'{self.path}/questions/{question.public_id}'
         draft = self.student_client.get(url + '/code/python', **self.student_headers).json()['data']
         results = []
-        for status in ['FAILED', 'PENDING']:
+        for mode, status in [('self-test', 'FAILED'), ('final-run', 'PENDING')]:
             StudentWorkspace.objects.filter(task=self.task).update(status=status)
             with patch('apps.experiments.workspace_assessment.create_code_snapshot',
                        side_effect=self._snapshot) as snapshot:
-                response = self.student_client.post(url + '/self-test', {
+                response = self.student_client.post(url + '/' + mode, {
                     'language': 'python', 'row_version': draft['row_version'], 'stdin': '',
-                }, content_type='application/json', HTTP_IDEMPOTENCY_KEY='gate-' + status,
+                }, content_type='application/json', HTTP_IDEMPOTENCY_KEY='gate-' + mode,
                     **self.student_headers)
-            results.append({'status': status, 'http': response.status_code,
+            results.append({'mode': mode, 'status': status, 'http': response.status_code,
                             'response': response.json(), 'snapshot_calls': snapshot.call_count})
         record('workspace-api-gate', {'results': results, 'real_runtime': False})
         assert all(r['http'] == 409 and r['snapshot_calls'] == 0 for r in results)
+        assert AssessmentRun.objects.count() == 0
+
+    def test_worker_rechecks_workspace_before_execution_and_does_not_run_not_ready_attempt(self):
+        question = self._program(2)
+        self._post('/workspace', {}, 'worker-gate-entry')
+        workspace = StudentWorkspace.objects.get(task=self.task)
+        StudentWorkspace.objects.filter(pk=workspace.pk).update(
+            status=StudentWorkspace.Status.FAILED,
+        )
+        draft = self.student_client.get(
+            f'{self.path}/questions/{question.public_id}/code/python',
+            **self.student_headers,
+        ).json()['data']
+        with patch(
+            'apps.experiments.workspace_assessment.create_code_snapshot',
+            side_effect=self._snapshot,
+        ):
+            response = self.student_client.post(
+                f'{self.path}/questions/{question.public_id}/self-test',
+                {'language': 'python', 'row_version': draft['row_version'], 'stdin': ''},
+                content_type='application/json', HTTP_IDEMPOTENCY_KEY='worker-gate',
+                **self.student_headers,
+            )
+        assert response.status_code == 409
+        assert not AssessmentRun.objects.exists()
+
+    def test_existing_attempt_worker_gate_finishes_without_runtime_when_workspace_fails(self):
+        from datetime import timedelta
+        from uuid import uuid4
+
+        from django.utils import timezone
+
+        from apps.experiments.workspace_judge import execute_workspace_attempt
+
+        question = self._program(2)
+        self._post('/workspace', {}, 'worker-existing-entry')
+        workspace = StudentWorkspace.objects.get(task=self.task)
+        StudentWorkspace.objects.filter(pk=workspace.pk).update(
+            status=StudentWorkspace.Status.RUNNING,
+        )
+        draft = self.student_client.get(
+            f'{self.path}/questions/{question.public_id}/code/python',
+            **self.student_headers,
+        ).json()['data']
+        with patch(
+            'apps.experiments.workspace_assessment.create_code_snapshot',
+            side_effect=self._snapshot,
+        ):
+            response = self.student_client.post(
+                f'{self.path}/questions/{question.public_id}/self-test',
+                {'language': 'python', 'row_version': draft['row_version'], 'stdin': ''},
+                content_type='application/json', HTTP_IDEMPOTENCY_KEY='worker-existing',
+                **self.student_headers,
+            )
+        assert response.status_code == 201
+        run = AssessmentRun.objects.get(pk=response.json()['data']['id'])
+        lease = uuid4()
+        AssessmentRun.objects.filter(pk=run.pk).update(
+            status='RUNNING', lease_token=lease,
+            lease_until=timezone.now() + timedelta(minutes=5),
+        )
+        run.refresh_from_db()
+        StudentWorkspace.objects.filter(pk=workspace.pk).update(
+            status=StudentWorkspace.Status.FAILED,
+        )
+        with (
+            patch('apps.experiments.workspace_judge._read_source') as read_source,
+            patch('apps.experiments.workspace_judge.workspace_runtime') as runtime,
+        ):
+            execute_workspace_attempt(run)
+        run.refresh_from_db()
+        assert run.status == 'COMPLETED'
+        assert run.result_status == 'WORKSPACE_NOT_READY'
+        read_source.assert_not_called()
+        runtime.assert_not_called()
 
     def test_dispatch_failure_is_visible_and_old_callback_cannot_fail_new_attempt(self):
         from apps.workspaces.tasks import dispatch_workspace_preparation
