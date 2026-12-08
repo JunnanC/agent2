@@ -97,6 +97,7 @@ def research_answer(
         "不要输出工具操作过程或让学生打开搜索页面。只引用本轮已授权课程资料和读取成功的网页；"
         "未读到正文时明确说明未能核实网页，不把摘要或模型知识说成已读正文。"
         "本轮已成功读取的网页及引用编号：" + json.dumps(research.sources(), ensure_ascii=False)
+        + "引用时必须使用已保存 evidence 中实际出现的句子；不得依据搜索摘要或记忆补写网页原文。"
     )}
     for _attempt in range(2):
         remaining = max_tokens - used

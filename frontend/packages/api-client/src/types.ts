@@ -251,7 +251,7 @@ export interface AgentMessage {
   public_id: string; role: string; body: string; status: string; created_at: Iso8601;
   citations: Array<{ public_id: string; title: string; snippet: string; accessible: boolean; asset_id: string | null }>;
   web_sources?: Array<{ title: string; snippet: string; url: string; reference?: number }>;
-  web_search?: { provider: "BAIDU" | "BING"; url: string; status: "FOUND" | "NO_RESULTS" | "READ_FAILED" | "FAILED"; error_code?: string } | null;
+  web_search?: { provider: "BAIDU" | "BING" | "DIRECT_URL"; url: string; status: "FOUND" | "NO_RESULTS" | "READ_FAILED" | "FAILED"; search_status?: "SUCCEEDED" | "FAILED"; relevance_status?: "RELEVANT" | "NO_RELEVANT_RESULTS" | "NOT_APPLICABLE"; read_status?: "SUCCEEDED" | "FAILED" | "NOT_ATTEMPTED"; citation_status?: "SUPPORTED" | "UNSUPPORTED"; error_code?: string } | null;
   tool_calls: AgentToolCall[];
 }
 export interface CourseAnswer {
