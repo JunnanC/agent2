@@ -1025,6 +1025,33 @@ class TestDirectExperiment(TestCase):
         publication.refresh_from_db()
         assert publication.status == "DRAFT" and not publication.tasks.exists()
 
+    def test_repeated_ai_generation_never_publishes_known_choice_answer_pattern(self) -> None:
+        safe = {
+            "guidance": "请选择所有稳定排序算法。", "report_requirements": "",
+            "questions": [{
+                "task_type": "MULTIPLE_CHOICE", "title": "稳定排序",
+                "description": "选择所有稳定排序算法。", "options": ["插入", "冒泡", "快速"],
+                "correct_indices": [0, 1], "explanation": "根据排序定义判断。",
+            }],
+        }
+        leaky = {**safe, "guidance": "正确答案均为A、B"}
+        path = self.course_url + "/experiment-designs/suggest"
+        with patch("apps.agents.lab_agent.structured_lab_response") as model:
+            for index, draft_data in enumerate((leaky, safe, leaky), 1):
+                model.return_value = LabDraft.model_validate(draft_data)
+                response = self.teacher.post(
+                    path, {"purpose": "生成多选题", "choice_count": 1, "programming_count": 0},
+                    content_type="application/json", HTTP_IDEMPOTENCY_KEY=f"repeat-choice-{index}",
+                    **self.teacher_headers,
+                )
+                assert response.status_code == (
+                    200 if draft_data is safe else 409
+                ), response.content
+                if draft_data is safe:
+                    assert response.json()["data"]["questions"][0]["correct_option_ids"] == [
+                        "0", "1",
+                    ]
+
     def test_save_and_publish_guard_private_data_in_existing_drafts(self) -> None:
         publication = self.make_publication(program=True, report_max="0")
         TaskPublication.objects.filter(pk=publication.pk).update(status="DRAFT")

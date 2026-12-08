@@ -935,6 +935,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
             "web_sources": web_sources,
             "web_search": research.summary(),
             "research_tools": research.calls,
+            "research_diagnostics": research.diagnostics,
         },
         result_count=len(safe_candidates) + len(web_sources),
         filtered_count=len(candidates) - len(authorized),

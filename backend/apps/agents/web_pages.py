@@ -23,6 +23,7 @@ class WebPage:
     url: str
     title: str
     text: str
+    links: tuple[tuple[str, str], ...] = ()
 
 
 def public_address(url: str) -> tuple[str, str, int, str]:
@@ -77,12 +78,18 @@ class _Document(HTMLParser):
         self.text: list[str] = []
         self.main: list[str] = []
         self.title: list[str] = []
+        self.links: list[tuple[str, str]] = []
+        self._anchor_href = ""
+        self._anchor_text: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
         hidden = tag in self.dropped or "hidden" in attributes or \
             attributes.get("aria-hidden") == "true"
         hidden = hidden or bool(self.stack and self.stack[-1][1])
+        if tag == "a" and not hidden:
+            self._anchor_href = attributes.get("href") or ""
+            self._anchor_text = []
         if tag not in self.void:
             self.stack.append((tag, hidden))
         if not hidden and tag in self.blocks:
@@ -95,6 +102,12 @@ class _Document(HTMLParser):
             self.handle_endtag(tag)
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._anchor_href:
+            text = re.sub(r"\s+", " ", "".join(self._anchor_text)).strip()
+            if text:
+                self.links.append((self._anchor_href, text[:180]))
+            self._anchor_href = ""
+            self._anchor_text = []
         for index in range(len(self.stack) - 1, -1, -1):
             if self.stack[index][0] == tag:
                 del self.stack[index:]
@@ -110,6 +123,8 @@ class _Document(HTMLParser):
             self.title.append(data)
             return
         self.text.append(data)
+        if self._anchor_href:
+            self._anchor_text.append(data)
         if any(tag in {"main", "article"} for tag, _ in self.stack):
             self.main.append(data)
 
@@ -171,7 +186,8 @@ def read_web_page(url: str) -> WebPage:
             if len(text.strip()) < 40:
                 raise PageReadError("no_readable_content")
             return WebPage(url=url, title="".join(parser.title).strip()[:180],
-                           text=text.strip()[:MAX_PAGE_CHARS])
+                           text=text.strip()[:MAX_PAGE_CHARS],
+                           links=tuple(parser.links[:200]))
         except (OSError, LookupError) as exc:
             raise PageReadError("page_unavailable") from exc
         finally:

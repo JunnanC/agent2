@@ -195,7 +195,8 @@ describe("课程与实验助手", () => {
 
   it("课程资料不足时展示模型整理的答案和实际读取网页来源，不提供搜索跳转", async () => {
     const reply = { ...message("web-reply", "ASSISTANT", "Python 是程序设计语言。[1]"),
-      web_search: { provider: "BAIDU" as const, status: "FOUND" as const, url: "https://www.baidu.com/s?wd=Python" },
+      web_search: { provider: "BAIDU" as const, status: "FOUND" as const,
+        citation_status: "SUPPORTED" as const, url: "https://www.baidu.com/s?wd=Python" },
       web_sources: [{ title: "Python 官方文档", url: "https://docs.python.org/zh-cn/", snippet: "<script>网页文字</script>", reference: 1 }],
     };
     vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
@@ -211,6 +212,21 @@ describe("课程与实验助手", () => {
     expect(screen.getByText("<script>网页文字</script>")).toBeInTheDocument();
     expect(document.querySelector(".agent-citations script")).toBeNull();
     expect(screen.queryByText(/课程资料来源/)).not.toBeInTheDocument();
+  });
+
+  it.each([undefined, "UNSUPPORTED" as const])("does not treat FOUND as supported without citation evidence (%s)", async (citationStatus) => {
+    const reply = { ...message("unverified-search", "ASSISTANT", "本次尚未核实网页原文。"),
+      web_search: { provider: "BING" as const, status: "FOUND" as const,
+        citation_status: citationStatus, url: "https://www.bing.com/search?q=Python" },
+      web_sources: [],
+    };
+    vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "Python 是什么" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    expect(await screen.findByText("已找到搜索结果，但未能读取可核验正文；本次回答不把搜索摘要当作网页原文。")).toBeInTheDocument();
+    expect(screen.queryByText("已读取网页资料并结合问题整理回答。")).not.toBeInTheDocument();
   });
 
   it("distinguishes a failed search service from valid empty results", async () => {

@@ -260,6 +260,30 @@ class PublicWebPageTests(SimpleTestCase):
 
 
 class CourseResearchToolTests(SimpleTestCase):
+    def test_unrelated_search_results_trigger_bounded_query_rewrites(self):
+        relevant = RetrievalCandidate(
+            "web:bing:1", "Sorting Techniques", "Python sorting stability documentation", 0,
+            url="https://docs.python.org/3/howto/sorting.html",
+        )
+        search = Mock(side_effect=[[], [relevant]])
+        research = CourseResearch(search=search)
+        result = research.execute("search_web", {"query": "Python sorted stable"})
+        assert result["results"][0]["url"].endswith("sorting.html")
+        assert search.call_count == 2
+        assert research.diagnostics[0]["relevance_status"] == "NO_RELEVANT_RESULTS"
+        assert research.diagnostics[1]["relevance_status"] == "RELEVANT"
+
+    def test_search_diagnostics_distinguish_provider_failure_from_no_relevance(self):
+        research = CourseResearch(search=Mock(side_effect=SearchUnavailable("BING", "TIMEOUT")))
+        result = research.execute("search_web", {"query": "Python sorted stable"})
+        assert result["error"] == "search_unavailable"
+        assert research.summary() == {
+            "provider": "BING", "url": research.summary()["url"], "status": "FAILED",
+            "search_status": "FAILED", "relevance_status": "NO_RELEVANT_RESULTS",
+            "read_status": "NOT_ATTEMPTED", "citation_status": "UNSUPPORTED",
+            "error_code": "TIMEOUT",
+        }
+
     def test_empty_fallback_keeps_provider_and_does_not_invent_sources(self):
         research = CourseResearch(search=lambda *args, **kwargs: SearchResults([], provider="BING"))
         research.execute("search_web", {"query": "unmatched query"})
