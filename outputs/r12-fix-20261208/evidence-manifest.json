@@ -253,8 +253,8 @@
     },
     {
       "path": "handoff-findings.md",
-      "bytes": 18245,
-      "sha256": "ea0be03e1ab6bc2b0a3ef605bb6cf96ec6c769d25f6229de4238041722e387d4"
+      "bytes": 18809,
+      "sha256": "6fad28ff6d89a70e975a25cbe0c250c77b22966fdd9f9e51e83ee6dfa8827a0c"
     },
     {
       "path": "network-original-prompts.txt",
@@ -348,8 +348,8 @@
     },
     {
       "path": "validation-summary.json",
-      "bytes": 1048,
-      "sha256": "63b1388cfd8a2174d352b994805836f50ce9033d1d53603f06e99ca1aa7d4c6c"
+      "bytes": 1208,
+      "sha256": "9bacd119e838934333d00d038071c00103dbd933dc95a9a195a1a0fb337107ae"
     },
     {
       "path": "verification-commands.md",
@@ -650,6 +650,16 @@
       "path": "browser/vite.config.mjs",
       "bytes": 3618,
       "sha256": "600bbb57e4eb939cbefb52fc64221e35c873755ac725ba9a7cdc5f4baa11ac31"
+    },
+    {
+      "path": "server-ai-user-confirmation.json",
+      "bytes": 359,
+      "sha256": "cfcd29bb285260bff59611a644e87d582f412f43581db06cfa6c4e1485243258"
+    },
+    {
+      "path": "evidence-manifest-before-ai-clarification.json",
+      "bytes": 27229,
+      "sha256": "516c02bc440f9048fb2733010f2d0287971ef433597bf308f4ddf206155e41f3"
     }
   ],
   "source_files": [

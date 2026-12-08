@@ -29,5 +29,10 @@
   "server_migrations": false,
   "shared_config_changed": false,
   "real_workspace_run": false,
-  "original_evidence_unchanged": true
+  "original_evidence_unchanged": true,
+  "server_ai_availability": {
+    "configured_and_usable": true,
+    "provenance": "user_confirmation_2026-12-08",
+    "independently_checked": false
+  }
 }
