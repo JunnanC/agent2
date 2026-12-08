@@ -1044,9 +1044,13 @@ class TestDirectExperiment(TestCase):
                     content_type="application/json", HTTP_IDEMPOTENCY_KEY=f"repeat-choice-{index}",
                     **self.teacher_headers,
                 )
-                assert response.status_code == (200 if draft_data is safe else 409), response.content
+                assert response.status_code == (
+                    200 if draft_data is safe else 409
+                ), response.content
                 if draft_data is safe:
-                    assert response.json()["data"]["questions"][0]["correct_option_ids"] == ["0", "1"]
+                    assert response.json()["data"]["questions"][0]["correct_option_ids"] == [
+                        "0", "1",
+                    ]
 
     def test_save_and_publish_guard_private_data_in_existing_drafts(self) -> None:
         publication = self.make_publication(program=True, report_max="0")

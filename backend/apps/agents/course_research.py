@@ -10,7 +10,6 @@ from .ports import RetrievalCandidate
 from .web_pages import PageReadError, WebPage, read_web_page
 from .web_search import SearchUnavailable, baidu_search, search_url
 
-
 _QUERY_STOP_WORDS = {
     "a", "an", "and", "are", "as", "be", "by", "for", "from", "how", "in", "is",
     "of", "on", "or", "the", "to", "what", "with", "official", "documentation", "docs",
@@ -48,13 +47,16 @@ def _query_variants(query: str) -> list[str]:
     """Return bounded rewrites for a search page that returned unrelated hits."""
     variants = [query.strip()[:200]]
     lowered = query.lower()
-    if "python" in lowered and any(word in lowered for word in ("sorted", "sorting", "stable", "sort")):
+    if "python" in lowered and any(
+        word in lowered for word in ("sorted", "sorting", "stable", "sort")
+    ):
         variants.extend([
             "Python sorting stability stable sort documentation",
             'Python "Sorts are guaranteed to be stable" documentation',
             "site:docs.python.org Python sorting stable",
         ])
     return list(dict.fromkeys(variants))[:3]
+
 
 RESEARCH_TOOLS = [
     {"type": "function", "function": {
@@ -145,7 +147,8 @@ class CourseResearch:
             for attempt, query in enumerate(_query_variants(self.last_query), 1):
                 diagnostic: dict[str, Any] = {
                     "query": query, "provider": self.last_provider, "status": "FAILED",
-                    "result_urls": [], "relevance_status": "UNKNOWN", "read_status": "NOT_ATTEMPTED",
+                    "result_urls": [], "relevance_status": "UNKNOWN",
+                    "read_status": "NOT_ATTEMPTED",
                 }
                 try:
                     candidate_rows = self.search(query, limit=3)
@@ -164,13 +167,16 @@ class CourseResearch:
                     self.diagnostics.append(diagnostic)
                 except Exception as exc:
                     search_error = exc
-                    diagnostic["error_code"] = exc.code if isinstance(exc, SearchUnavailable) else "SEARCH_FAILED"
+                    diagnostic["error_code"] = (
+                        exc.code if isinstance(exc, SearchUnavailable) else "SEARCH_FAILED"
+                    )
                     diagnostic["provider"] = getattr(exc, "provider", self.last_provider)
                     self.diagnostics.append(diagnostic)
                     if attempt == len(_query_variants(self.last_query)):
                         break
             if not rows and search_error is not None and all(
-                item.get("status") == "FAILED" for item in self.diagnostics[-len(_query_variants(self.last_query)):]
+                item.get("status") == "FAILED"
+                for item in self.diagnostics[-len(_query_variants(self.last_query)):]
             ):
                 exc = search_error
                 self.last_error = (
@@ -185,7 +191,10 @@ class CourseResearch:
             if not rows:
                 call["status"] = "NO_RELEVANT_RESULTS"
                 call["provider"] = self.last_provider
-                return {"results": [], "message": "搜索已完成，但未找到与问题相关的资料；可改写查询后继续。"}
+                return {
+                    "results": [],
+                    "message": "搜索已完成，但未找到与问题相关的资料；可改写查询后继续。",
+                }
             self.last_provider = getattr(rows, "provider", "BAIDU")
             found = []
             for row in rows[:3]:
@@ -243,12 +252,18 @@ class CourseResearch:
         return self.offset + list(self.results).index(key) + 1
 
     def sources(self) -> list[dict[str, Any]]:
-        return [{"title": row.title, "snippet": row.snippet[:6000], "evidence": self._evidence(row),
-                 "url": row.url, "reference": self.reference(key)} for key, row in self.pages.items()]
+        return [
+            {"title": row.title, "snippet": row.snippet[:6000], "evidence": self._evidence(row),
+             "url": row.url, "reference": self.reference(key)}
+            for key, row in self.pages.items()
+        ]
 
     def _evidence(self, row: RetrievalCandidate) -> str:
         terms = _query_terms(self.last_query)
-        paragraphs = [part.strip() for part in re.split(r"\n{2,}|(?<=[.!?。！？])\s+", row.snippet) if part.strip()]
+        paragraphs = [
+            part.strip() for part in re.split(r"\n{2,}|(?<=[.!?。！？])\s+", row.snippet)
+            if part.strip()
+        ]
         matches = [part for part in paragraphs if any(term in part.lower() for term in terms)]
         return "\n\n".join(matches[:8])[:6000] or row.snippet[:1200]
 
@@ -273,7 +288,9 @@ class CourseResearch:
                    "url": search_url(self.last_query, self.last_provider), "status": status}
         summary["search_status"] = "FAILED" if self.last_error else "SUCCEEDED"
         summary["relevance_status"] = "RELEVANT" if self.results else "NO_RELEVANT_RESULTS"
-        summary["read_status"] = "SUCCEEDED" if self.pages else "FAILED" if self.results else "NOT_ATTEMPTED"
+        summary["read_status"] = (
+            "SUCCEEDED" if self.pages else "FAILED" if self.results else "NOT_ATTEMPTED"
+        )
         summary["citation_status"] = "SUPPORTED" if self.pages else "UNSUPPORTED"
         if self.last_error:
             summary["error_code"] = self.last_error

@@ -280,8 +280,10 @@ class CourseResearchToolTests(SimpleTestCase):
         assert research.summary() == {
             "provider": "BING", "url": research.summary()["url"], "status": "FAILED",
             "search_status": "FAILED", "relevance_status": "NO_RELEVANT_RESULTS",
-            "read_status": "NOT_ATTEMPTED", "citation_status": "UNSUPPORTED", "error_code": "TIMEOUT",
+            "read_status": "NOT_ATTEMPTED", "citation_status": "UNSUPPORTED",
+            "error_code": "TIMEOUT",
         }
+
     def test_empty_fallback_keeps_provider_and_does_not_invent_sources(self):
         research = CourseResearch(search=lambda *args, **kwargs: SearchResults([], provider="BING"))
         research.execute("search_web", {"query": "unmatched query"})
