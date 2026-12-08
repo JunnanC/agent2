@@ -1,0 +1,29 @@
+[
+  {
+    "case": "exact-g1-before",
+    "raw_evidence": "private/exact-g1-before.json",
+    "http_status": 200,
+    "model_calls": 1,
+    "trace": "c33744c7f40244ee8c4491065e333f3c",
+    "prompt_sha256": "66ff21e732e52594e93a54c3c47a7a074c874eb8a8eb418f66f498807b0dc0d4",
+    "boundary": "exact private original prompt; isolated SQLite; controlled model"
+  },
+  {
+    "case": "exact-g1-after",
+    "raw_evidence": "private/exact-g1-after.json",
+    "http_status": 409,
+    "model_calls": 2,
+    "trace": "00c37172badaaf49bdce66d5b32fc50f",
+    "prompt_sha256": "66ff21e732e52594e93a54c3c47a7a074c874eb8a8eb418f66f498807b0dc0d4",
+    "boundary": "exact private original prompt; isolated SQLite; controlled model"
+  },
+  {
+    "case": "exact-g1-regenerated",
+    "raw_evidence": "private/exact-g1-regenerated.json",
+    "http_status": 200,
+    "model_calls": 2,
+    "trace": "f0fd880a59b9e49f75d2437a13b0d4ac",
+    "prompt_sha256": "66ff21e732e52594e93a54c3c47a7a074c874eb8a8eb418f66f498807b0dc0d4",
+    "boundary": "exact private original prompt; controlled generation and semantic review"
+  }
+]

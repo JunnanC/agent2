@@ -58,6 +58,9 @@ def execute_workspace_attempt(run: AssessmentRun) -> None:
             if deadline is None:
                 _finish(run, status="COMPLETED", result_status="WINDOW_CLOSED")
                 return
+            if workspace.status != StudentWorkspace.Status.RUNNING:
+                _finish(run, status="COMPLETED", result_status="WORKSPACE_NOT_READY")
+                return
             if ProgrammingSubmission.objects.filter(
                 task_id=run.task_id,
                 question_id=run.question_id,

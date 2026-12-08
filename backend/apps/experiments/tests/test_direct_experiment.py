@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
+import pytest
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
@@ -1101,3 +1102,11 @@ class TestDirectExperiment(TestCase):
         assert response.json()["error"]["detail"]["student_content"] == "hidden_case_leak"
         publication.refresh_from_db()
         assert publication.status == "DRAFT" and publication.tasks.count() == before
+
+
+@pytest.fixture(autouse=True)
+def isolated_legacy_semantic_review():
+    # These legacy tests use artificial stems to isolate constraints/privacy.
+    # R12 tests separately exercise the real semantic gate with explicit reviews.
+    with patch('apps.experiments.design_views.semantic_errors', return_value=[]):
+        yield

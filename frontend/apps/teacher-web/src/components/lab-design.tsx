@@ -105,6 +105,8 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   });
   const [savedTemplateName, setSavedTemplateName] = useState(reportTemplateName);
   const [form, setForm] = useState(initial);
+  const latestForm = useRef(form);
+  latestForm.current = form;
   const [purpose, setPurpose] = useState("");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [removeTemplate, setRemoveTemplate] = useState(false);
@@ -127,18 +129,30 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   }
 
   const suggest = useMutation({
-    mutationFn: () => labAssessmentApi.suggest(courseId, purpose.trim(), environment?.language, { choice_count: Number(choiceCount), programming_count: Number(programCount), history: conversation.slice(-10), existing_titles: form.questions.map(item => item.title), file: sourceFile ?? undefined }),
+    mutationFn: async (submission: { purpose: string; snapshot: LabDesignInput }) => ({
+      draft: await labAssessmentApi.suggest(courseId, submission.purpose, environment?.language, { choice_count: Number(choiceCount), programming_count: Number(programCount), history: conversation.slice(-10), existing_titles: submission.snapshot.questions.map(item => item.title), file: sourceFile ?? undefined }),
+      submission,
+    }),
     onMutate: () => onBusyChange(true),
     onSettled: () => onBusyChange(false),
-    onSuccess: (draft) => {
-      setConversation(current => [...current, purpose.trim(), `已生成 ${draft.questions.length} 题：${draft.questions.map(item => item.title).join("、")}`]);
-      setActive(form.questions.length);
+    onSuccess: ({ draft, submission }) => {
+      if (latestForm.current !== submission.snapshot) {
+        toast.notify("生成期间表单已修改，已保留你的编辑，请根据当前内容重新生成", "error");
+        return;
+      }
+      const replace = draft.application_mode === "replace";
+      if (!replace && submission.snapshot.questions.length + draft.questions.length > 50) {
+        toast.notify("追加后超过50题，已保留当前内容，请减少生成数量", "error");
+        return;
+      }
+      setConversation(current => [...current, submission.purpose, `已生成 ${draft.questions.length} 题：${draft.questions.map(item => item.title).join("、")}`]);
+      setActive(replace ? 0 : submission.snapshot.questions.length);
       setForm((current) => ({
         ...current,
         guidance: current.guidance || draft.guidance,
-        questions: [...current.questions, ...draft.questions.slice(0, 50 - current.questions.length)],
+        questions: replace ? draft.questions : [...current.questions, ...draft.questions],
       }));
-      toast.notify("题目草稿已加入，请核对题意和答案，可继续提出修改要求");
+      toast.notify(replace ? "题目已完整替换，请核对题意和答案" : "题目草稿已加入，请核对题意和答案，可继续提出修改要求");
     },
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
@@ -223,8 +237,8 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
         <label>与 AI 对话<textarea rows={3} className="field" value={purpose} maxLength={4000}
           onChange={(event) => setPurpose(event.target.value)} placeholder="输入出题要求，或继续要求补充、调整题目" /></label>
         <button className="btn" type="button"
-          disabled={(!purpose.trim() && !sourceFile) || Number(choiceCount) + Number(programCount) === 0 || (Number(programCount) > 0 && !environment) || form.questions.length >= 50 || suggest.isPending || save.isPending}
-          onClick={() => suggest.mutate()}>{suggest.isPending ? "正在生成…" : "生成 AI 草稿"}</button>
+          disabled={(!purpose.trim() && !sourceFile) || Number(choiceCount) + Number(programCount) === 0 || (Number(programCount) > 0 && !environment) || suggest.isPending || save.isPending}
+          onClick={() => suggest.mutate({ purpose: purpose.trim(), snapshot: form })}>{suggest.isPending ? "正在生成…" : "生成 AI 草稿"}</button>
       </div>
       <div className="page-actions">
         {Object.entries(kindLabels).map(([kind, label]) => (

@@ -2,6 +2,7 @@
 
 from unittest.mock import patch
 
+import pytest
 from django.test import TestCase
 
 from apps.agents.lab_agent import LabDraft
@@ -72,3 +73,11 @@ class R9ConstraintApiTests(TestCase):
         assert response.status_code == 200, response.content
         assert response.json()['data']['questions'][0]['correct_option_ids'] == ['0', '2']
         assert model.call_count == 1
+
+
+@pytest.fixture(autouse=True)
+def isolated_legacy_semantic_review():
+    # These legacy tests use artificial stems to isolate constraints/privacy.
+    # R12 tests separately exercise the real semantic gate with explicit reviews.
+    with patch('apps.experiments.design_views.semantic_errors', return_value=[]):
+        yield

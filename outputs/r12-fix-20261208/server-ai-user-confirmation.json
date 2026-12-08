@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-08",
+  "timezone": "Asia/Shanghai",
+  "provenance": "user_confirmation",
+  "server_ai_credentials_configured": true,
+  "server_ai_usable": true,
+  "independently_checked_this_turn": false,
+  "local_test_configuration_observation_changed": false,
+  "fix_deployed": false,
+  "real_ai_validation_of_fixed_code_completed": false
+}

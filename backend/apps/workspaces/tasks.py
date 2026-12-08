@@ -21,6 +21,25 @@ from .runtime import WorkspaceRuntime
 logger = logging.getLogger(__name__)
 
 
+def dispatch_workspace_preparation(workspace_id: int, trace_id: str) -> None:
+    try:
+        sync_student_workspace.delay(workspace_id)
+    except Exception:
+        logger.exception('Student workspace preparation dispatch failed', extra={
+            'id': workspace_id, 'trace_id': trace_id, 'stage': 'WORKSPACE_DISPATCH_FAILED',
+        })
+        with transaction.atomic():
+            workspace = StudentWorkspace.objects.select_for_update().filter(pk=workspace_id).first()
+            # A delayed callback cannot overwrite a newer retry or completed worker.
+            if (workspace and workspace.status == StudentWorkspace.Status.PENDING
+                    and workspace.preparation_trace_id == trace_id):
+                compare_and_swap(
+                    StudentWorkspace, pk=workspace.pk, expected_version=workspace.row_version,
+                    changes={'status': StudentWorkspace.Status.FAILED,
+                             'preparation_error': 'WORKSPACE_DISPATCH_FAILED'},
+                )
+
+
 @contextmanager
 def workspace_runtime(workspace: StudentWorkspace) -> Iterator[WorkspaceRuntime]:
     client, executor = _executor(workspace.task, workspace.container_name)
@@ -59,6 +78,14 @@ def sync_student_workspace(workspace_id: int) -> None:
                     expected_version=workspace.row_version,
                     changes={"status": StudentWorkspace.Status.EXPIRED},
                 )
+            return
+        # The row lock serializes deliveries; a duplicate queued message must
+        # neither retry FAILED nor prepare an already synchronized RUNNING row.
+        if workspace.status == StudentWorkspace.Status.FAILED:
+            return
+        if (workspace.status == StudentWorkspace.Status.RUNNING and workspace.synced_at
+                and not CodeDraft.objects.filter(task=workspace.task,
+                    updated_at__gt=workspace.synced_at).exists()):
             return
         stage = "WORKSPACE_PREPARE_FAILED"
         try:

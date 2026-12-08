@@ -92,3 +92,11 @@ class R10ConstraintApiTests(TestCase):
         assert response.status_code == 409, response.content
         assert response.json()['error']['code'] == 'STATE_CONFLICT'
         assert model.call_count == 2
+
+
+@pytest.fixture(autouse=True)
+def isolated_legacy_semantic_review():
+    # These legacy tests use artificial stems to isolate constraints/privacy.
+    # R12 tests separately exercise the real semantic gate with explicit reviews.
+    with patch('apps.experiments.design_views.semantic_errors', return_value=[]):
+        yield

@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Callable
+from hashlib import sha256
 from typing import Any
 
 from .course_research import RESEARCH_TOOLS, CourseResearch
@@ -119,8 +120,19 @@ def research_answer(
         inputs += input_tokens or max(1, len(str(messages)) // 3)
         # Validate before exposing any chunk: protocol markers can span transport
         # chunks or appear late in an otherwise normal-looking explanation.
+        diagnostic = {
+            'operation': 'ANSWER', 'attempt': _attempt + 1,
+            'candidate_sha256': sha256(body.encode('utf8')).hexdigest(),
+            'candidate_chars': len(body), 'status': 'REJECTED',
+            'error_code': 'EMPTY_ANSWER' if not body.strip() else
+            'LINK_ONLY_ANSWER' if _link_only(body) else 'TOOL_PROTOCOL_IN_ANSWER',
+        }
         if body.strip() and not _link_only(body) and not _tool_protocol(body):
             support = research.validate_answer(body)
+            diagnostic.update(citation_status=support, error_code='UNSUPPORTED_CITATION'
+                              if support == 'UNSUPPORTED' else '',
+                              status='REJECTED' if support == 'UNSUPPORTED' else 'ACCEPTED')
+            research.diagnostics.append(diagnostic)
             if support == "UNSUPPORTED":
                 messages.append({"role": "system", "content": (
                     "回答存在无法在对应已读正文中核对的引用。请重新核对编号与实际原文，"
@@ -133,6 +145,7 @@ def research_answer(
                 body=body, token_count=used, input_token_count=inputs,
                 citation_status="CITED" if support == "SUPPORTED" else "NO_RELIABLE_SOURCE",
             )
+        research.diagnostics.append(diagnostic)
         messages.append({"role": "system", "content": (
             "刚才没有形成可展示的解答。工具阶段已经结束，禁止输出 DSML、calls、invoke、"
             "parameter 或任何工具调用协议。请用普通文字直接解释问题，不要只给链接。"

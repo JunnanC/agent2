@@ -9,7 +9,8 @@ _LETTERS = r"[A-F](?:\s*[,，、和及+]?\s*[A-F])*"
 _NUMBER = r"(?:\d+|[一二两三四五六])"
 _RELATION = r"至少|不低于|至多|最多|不超过|恰好|正好|仅有|只有"
 _SUBJECT = r"正确答案|正确选项|答案集合|答案"
-_ADJUST = r"改为|改成|调整为|更正为|现在(?:改|是|为)|以.{1,24}为准"
+_ADJUST = (r"改为|改成|调整为|更正为|现在(?:改|是|为)|以.{1,24}为准|"
+           r"(?:明确)?(?:调整|更正|修改)(?=第" + _NUMBER + r"题|[:：])")
 _SAFE_HINT = "无法可靠解释答案约束，请使用明确题号或每题，并明确完整集合、至少、至多或恰好数量。"
 _EXAMPLE = r"例如|示例|比如|举例"
 _NEGATION = r"不要|禁止|勿|避免|不能|不应|不得"
@@ -134,7 +135,7 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
 
         set_pattern = (
             r"(?:" + _SUBJECT + r")\s*(?:均|都)?\s*(?:只能|仅|只)?\s*"
-            r"(?:为|是|选|=|：|:)\s*(" + _LETTERS + r")"
+            r"(?:(?:调整|更正|修改)?为|是|选|=|：|:)\s*(" + _LETTERS + r")"
         )
         for match in re.finditer(set_pattern, clause, re.I):
             if re.match(r'\s*[、,，]\s*[G-Z](?=$|[、,，。\s；;])',
@@ -196,7 +197,9 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
             if scope:
                 new_rules = [AnswerRule("override_" + rule.relation, rule.value, scope,
                                         rule.explicit_all) for rule in new_rules]
-            rules = [rule for rule in rules if rule.questions != scope]
+            replaced = {_relation(rule) for rule in new_rules}
+            rules = [rule for rule in rules
+                     if rule.questions != scope or _relation(rule) not in replaced]
         rules.extend(rule for rule in new_rules if rule not in rules)
     return rules, list(dict.fromkeys(errors))
 
@@ -206,10 +209,58 @@ def _relation(rule: AnswerRule) -> str:
 
 
 def _applies(rules: list[AnswerRule], index: int) -> list[AnswerRule]:
-    local_override = any(rule.relation.startswith("override_") and rule.questions
-                         and index in rule.questions for rule in rules)
+    local_overrides = {_relation(rule) for rule in rules
+                       if rule.relation.startswith("override_") and rule.questions
+                       and index in rule.questions}
     return [rule for rule in rules if (rule.questions and index in rule.questions)
-            or rule.questions is None and not local_override]
+            or rule.questions is None and _relation(rule) not in local_overrides]
+
+
+def resolve_answer_constraints(
+    history: list[str], purpose: str,
+) -> tuple[list[AnswerRule], list[str]]:
+    """A correction replaces historical rules in its stated scope and relation only.
+
+    Parse this turn independently so two incompatible new rules still fail.
+    Explicitly correcting all listed questions applies to each listed rule, not
+    to unrelated historical questions or quantity limits.
+    """
+    previous, previous_errors = answer_constraints('\n'.join(history))
+    current, errors = answer_constraints(purpose)
+    if previous_errors or errors:
+        return [], previous_errors or errors
+    whole_turn_correction = bool(re.search(
+        r'明确更正\s*[:：]|以本次.{0,12}覆盖之前要求', purpose))
+    merged = list(previous)
+    for rule in current:
+        correction = rule.relation.startswith('override_') or whole_turn_correction
+        if correction:
+            merged = [old for old in merged if _relation(old) != _relation(rule)
+                      or old.questions != rule.questions
+                      and not (whole_turn_correction and rule.questions is None
+                               and rule.explicit_all)]
+            if rule.questions:
+                rule = AnswerRule('override_' + _relation(rule), rule.value,
+                                  rule.questions, rule.explicit_all)
+        if rule not in merged:
+            merged.append(rule)
+    # Don't resolve contradictions within this new turn by order of iteration.
+    current_errors = requirement_errors(current, max(
+        [max(rule.questions) for rule in current if rule.questions] + [1]))
+    return merged, current_errors
+
+
+def draft_application_mode(purpose: str) -> str:
+    """Interpret the latest teacher instruction, never the historical request."""
+    text = re.sub(r'(?:不要|不得|不能|禁止|无需).{0,4}(?:追加|覆盖|替换)', '', purpose)
+    if re.search(r'覆盖|替换|明确更正|明确调整|调整第\d+题|'
+                 r'第\d+题.{0,18}(?:改为|调整为|更正为)', text):
+        return 'replace'
+    if re.search(r'追加|补充|新增', text):
+        return 'append'
+    if re.search(r'重新生成|重生成', text):
+        return 'replace'
+    return 'append'
 
 
 def requirement_errors(rules: list[AnswerRule], question_count: int) -> list[str]:
@@ -245,8 +296,9 @@ def answer_constraint(purpose: str) -> tuple[set[int] | None, int | None]:
     return None, rule.value if _relation(rule) == "exact" else None
 
 
-def constraint_errors(draft: Any, purpose: str) -> list[str]:
-    rules, errors = answer_constraints(purpose)
+def constraint_errors(draft: Any, purpose: str, *,
+                      rules: list[AnswerRule] | None = None) -> list[str]:
+    rules, errors = answer_constraints(purpose) if rules is None else (rules, [])
     errors = errors or requirement_errors(rules, len(draft.questions))
     if errors:
         return errors

@@ -111,8 +111,14 @@ class CourseResearch:
 
     def next_source_id(self) -> str:
         return max((key for key in self.results if key not in self.attempted),
-                   key=lambda key: _is_relevant(
-                       self.prompt or self.last_query, self.results[key]))
+                   key=lambda key: self._discovery_score(self.results[key]))
+
+    def _discovery_score(self, row: RetrievalCandidate) -> tuple[bool, int, int]:
+        query = self.prompt or self.last_query
+        # Match actual labels/snippets before generic documentation navigation.
+        # A target discovered late must outrank unattempted home/download pages.
+        return (_is_relevant(query, row), len(terms(query) & terms(row.title + ' ' + row.snippet)),
+                len(terms(query) & terms(urlsplit(row.url).path)))
 
     @property
     def needs_read(self) -> bool:
@@ -267,8 +273,14 @@ class CourseResearch:
                     self.results[source_id], title=page.title or self.results[source_id].title,
                     snippet=page.text, url=page.url,
                 )
+                labels = {normalized(label) for _url, label in page.links}
+                labels.add(normalized(page.title))
+                # A linked target title is discovery, not evidence about it.
+                content = '\n'.join(line for line in page.text.splitlines()
+                                    if normalized(line) not in labels)
                 self.page_relevance[source_id] = relevant(
-                    self.prompt or self.last_query, self.pages[source_id], body=True,
+                    self.prompt or self.last_query,
+                    replace(self.pages[source_id], snippet=content), body=True,
                 )
                 self._record_read_diagnostic(source_id, "SUCCEEDED", "", page.text)
                 discovered = self._discover(page)
@@ -282,7 +294,7 @@ class CourseResearch:
                 "content": page_row.snippet,
                 "evidence": self._evidence(page_row),
                 "relevance_status": "RELEVANT" if self.page_relevance[source_id]
-                else "NO_RELEVANT_RESULTS",
+                else "DISCOVERY_ONLY" if discovered else "NO_RELEVANT_RESULTS",
                 "discovered_links": discovered,
             }
         return {"error": "unsupported_tool"}
@@ -319,11 +331,11 @@ class CourseResearch:
         from .web_search import _public_link
 
         links = []
-        candidates = sorted(page.links, key=lambda link: _is_relevant(
-            self.prompt or self.last_query, RetrievalCandidate('', link[1], '', 0)), reverse=True)
+        candidates = sorted(page.links, key=lambda link: self._discovery_score(
+            RetrievalCandidate('', link[1], '', 0, url=urljoin(page.url, link[0]))), reverse=True)
         for href, label in candidates:
             url = urldefrag(urljoin(page.url, href))[0]
-            if (len(self.results) >= 9 or not _public_link(url)
+            if (len(self.results) >= 3 + 3 * self.max_reads or not _public_link(url)
                     or any(row.url == url for row in self.results.values())
                     or not navigation_link(self.prompt or self.last_query, label, url)):
                 continue
@@ -399,7 +411,9 @@ class CourseResearch:
     def summary(self) -> dict[str, str] | None:
         # Direct URL discovery/reads are research activity even without a search.
         # Authorized course context alone must not create a web research state.
-        if not self.last_query and not self.diagnostics:
+        if not self.last_query and not any(
+            step.get('operation') != 'ANSWER' for step in self.diagnostics
+        ):
             return None
         searches = [item for item in self.diagnostics if "query" in item
                     and item.get("provider") != "DIRECT_URL"]
