@@ -1,0 +1,52 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\GAN45\agent2\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+django: version: 6.1.1, settings: education_experiment_platform.settings.test (from env)
+rootdir: C:\Users\GAN45\.codex\worktrees\r10-parser-research-status\agent2
+plugins: anyio-4.15.1, langsmith-0.14.17, django-4.11.1
+collecting ... collected 32 items
+
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_ambiguous Creating test database for alias 'default'...
+
+{"timestamp":"2026-12-08T09:39:27.721676+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGBCYDY8S4T7PFSEDHAVPD/experiment-designs/suggest","trace_id":"","portal":""}
+PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_conflict {"timestamp":"2026-12-08T09:39:27.764974+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGBDVHRTF4TAWNCRAF9V62/experiment-designs/suggest","trace_id":"","portal":""}
+PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_exact_accepts PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_exact_rejects {"timestamp":"2026-12-08T09:39:27.848703+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGBDY24FRPSJK2DMT58SZW/experiment-designs/suggest","trace_id":"","portal":""}
+PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_full_regeneration PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_history_adjust PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_local_adjust PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_maximum_accepts PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_maximum_rejects {"timestamp":"2026-12-08T09:39:28.072598+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGBE544GZZQ9DQYPQYESTP/experiment-designs/suggest","trace_id":"","portal":""}
+PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_minimum_accepts PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_minimum_rejects {"timestamp":"2026-12-08T09:39:28.165392+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGBE7VSN0VPEN8Q58K6TME/experiment-designs/suggest","trace_id":"","portal":""}
+PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_negated PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_negated_comma PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_original_four_accepts_ab PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_original_four_rejects_abd {"timestamp":"2026-12-08T09:39:28.351812+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGBEDQTD1DGHQFRE6TNKQF/experiment-designs/suggest","trace_id":"","portal":""}
+PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::TestR10Api::test_per_question PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::TestDiagnostics::test_direct_url_success_keeps_explicit_research_status PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[normal-list-> Sorts are guaranteed to be stable. [1]\n\n[1] Sorting Techniques \u2014 Python documentation \u2014 https://docs.python.org/3/howto/sorting.html-False-True-SUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[mixed-> \u8bfe\u7a0b\u539f\u6587\uff1a\u7a33\u5b9a\u6392\u5e8f\u4fdd\u6301\u76f8\u7b49\u5173\u952e\u5b57\u7684\u76f8\u5bf9\u6b21\u5e8f\u3002 [1]\n\n> Sorts are guaranteed to be stable. [2]\n\n[1] \u8bfe\u7a0b\u8bb2\u4e49\n[2] Sorting Techniques \u2014 Python documentation \u2014 https://docs.python.org/3/howto/sorting.html-True-True-SUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[mixed-swapped-> \u8bfe\u7a0b\u539f\u6587\uff1a\u7a33\u5b9a\u6392\u5e8f\u4fdd\u6301\u76f8\u7b49\u5173\u952e\u5b57\u7684\u76f8\u5bf9\u6b21\u5e8f\u3002 [2]\n\n> Sorts are guaranteed to be stable. [1]-True-True-UNSUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[wrong-number-> Sorts are guaranteed to be stable. [9]-False-True-UNSUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[fabricated-> Sorts deliberately randomize equal keys. [1]-False-True-UNSUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[not-read-> Sorts are guaranteed to be stable. [1]-False-False-UNSUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[unauthorized-course-> \u8bfe\u7a0b\u539f\u6587\uff1a\u7a33\u5b9a\u6392\u5e8f\u4fdd\u6301\u76f8\u7b49\u5173\u952e\u5b57\u7684\u76f8\u5bf9\u6b21\u5e8f\u3002 [2]-False-True-UNSUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[wrong-metadata-> Sorts are guaranteed to be stable. [1]\n\n[1] Fake title \u2014 https://example.org/fake-False-True-UNSUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[metadata-only-[1] Sorting Techniques \u2014 Python documentation \u2014 https://docs.python.org/3/howto/sorting.html-False-True-UNVERIFIED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[markdown-list-> Sorts are guaranteed to be stable. [1]\n\n[1] [Sorting Techniques \u2014 Python documentation](https://docs.python.org/3/howto/sorting.html)-False-True-SUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[quote-url-same-line-> Fabricated stability claim. [1] Sorting Techniques \u2014 Python documentation \u2014 https://docs.python.org/3/howto/sorting.html-False-True-UNSUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_evidence[quoted-claim-in-source-> Sorts are guaranteed to be stable. [1]\n\n[1] Fabricated claim Sorting Techniques \u2014 Python documentation \u2014 https://docs.python.org/3/howto/sorting.html-False-True-UNSUPPORTED] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_final_answer_body_and_stream[False] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_final_answer_body_and_stream[True] PASSED
+..\outputs\r10-fix-20261208\test_r10_independent.py::test_original_valid_draft_constraint_result PASSEDDestroying test database for alias 'default'...
+
+
+
+============================= 32 passed in 56.26s =============================

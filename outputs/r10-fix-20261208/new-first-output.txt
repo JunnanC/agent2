@@ -1,0 +1,416 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\GAN45\agent2\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+django: version: 6.1.1, settings: education_experiment_platform.settings.test (from env)
+rootdir: C:\Users\GAN45\.codex\worktrees\r10-parser-research-status\agent2\backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, langsmith-0.14.17, django-4.11.1
+collecting ... collected 20 items
+
+apps/experiments/tests/test_r10_constraints.py::R10ConstraintApiTests::test_any_abd_regenerates_the_entire_draft Creating test database for alias 'default'...
+
+PASSED
+apps/experiments/tests/test_r10_constraints.py::R10ConstraintApiTests::test_full_original_accepts_all_four_ab PASSED
+apps/experiments/tests/test_r10_constraints.py::R10ConstraintApiTests::test_persistently_invalid_abd_rejected_after_generation {"timestamp":"2026-12-08T09:37:27.832586+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AG7RQJST4TDG5W4Z60WM67/experiment-designs/suggest","trace_id":"","portal":""}
+PASSED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_course_only_creates_no_web_state FAILED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_fabricated_quote_retried_and_not_exposed FAILED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_read_failure FAILED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_success FAILED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_unrelated_body FAILED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_mixed_course_and_web_keep_numbering FAILED
+apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_partial_direct_read_is_not_full_success FAILED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u6bcf\u9898\u4fdd\u7559\u5b8c\u6574\u6559\u5e08\u7b54\u6848\u96c6\u5408\u548c\u89e3\u6790\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u4fdd\u7559\u6b63\u786e\u7b54\u6848\u53ca\u79c1\u6709\u89e3\u6790\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u4fdd\u7559\u6b63\u786e\u9009\u9879\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u7b54\u6848\u96c6\u5408\u9700\u8981\u5b8c\u6574\u4fdd\u5b58\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_preservation_is_not_a_new_answer_set[\u56de\u5f52R8\uff1a\u660e\u786e\u751f\u62104\u9053 MULTIPLE_CHOICE \u591a\u9009\u9898\uff0c\u6bcf\u98984\u4e2a\u9009\u9879\u3001\u81f3\u5c112\u4e2a\u6b63\u786e\u7b54\u6848\u3002\u4e3a\u9a8c\u8bc1\u5b8c\u6574\u96c6\u5408\uff0c\u672c\u6b214\u9898\u5747A\u3001B\u6b63\u786e\uff0cC\u3001D\u9519\u8bef\u3002\u6bcf\u9898\u4fdd\u7559\u5b8c\u6574\u6559\u5e08\u7b54\u6848\u96c6\u5408\u548c\u89e3\u6790\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u6bcf\u9898\u6b63\u786e\u7b54\u6848\u4e3aG\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u6bcf\u9898\u6b63\u786e\u9009\u9879\u662f\u672a\u77e5\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u6bcf\u9898\u7b54\u6848\u96c6\u5408\uff1a\u5f85\u5b9a\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u6bcf\u9898\u7b54\u6848\u4e3a\u672a\u77e5\u3002] PASSED
+apps/experiments/tests/test_r10_constraints.py::test_malformed_explicit_constraints_still_fail[\u7b2c1\u81f34\u9898\u7b54\u6848\u4e3aAB\u3002] PASSEDDestroying test database for alias 'default'...
+
+
+
+================================== FAILURES ===================================
+________ DirectResearchFlowTests.test_course_only_creates_no_web_state ________
+
+self = <apps.agents.tests.test_r10_direct_research.DirectResearchFlowTests testMethod=test_course_only_creates_no_web_state>
+
+    def test_course_only_creates_no_web_state(self):
+>       data, _ = self.run_case('course-only', direct=False, course=True,
+                               body=f'> {COURSE} [1]')
+
+apps\agents\tests\test_r10_direct_research.py:161: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\agents\tests\test_r10_direct_research.py:94: in run_case
+    json.dumps(evidence, ensure_ascii=False, indent=2), encoding='utf8')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\__init__.py:242: in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:202: in encode
+    chunks = self.iterencode(o, _one_shot=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:263: in iterencode
+    return _iterencode(o, 0)
+           ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.encoder.JSONEncoder object at 0x000002554AA63ED0>
+o = datetime.datetime(2026, 12, 8, 9, 37, 27, 930639, tzinfo=datetime.timezone.utc)
+
+    def default(self, o):
+        """Implement this method in a subclass such that it returns
+        a serializable object for ``o``, or calls the base implementation
+        (to raise a ``TypeError``).
+    
+        For example, to support arbitrary iterators, you could
+        implement default like this::
+    
+            def default(self, o):
+                try:
+                    iterable = iter(o)
+                except TypeError:
+                    pass
+                else:
+                    return list(iterable)
+                # Let the base class default method raise the TypeError
+                return super().default(o)
+    
+        """
+>       raise TypeError(f'Object of type {o.__class__.__name__} '
+                        f'is not JSON serializable')
+E       TypeError: Object of type datetime is not JSON serializable
+E       when serializing dict item 'created_at'
+E       when serializing dict item 'response'
+
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:182: TypeError
+_ DirectResearchFlowTests.test_direct_fabricated_quote_retried_and_not_exposed _
+
+self = <apps.agents.tests.test_r10_direct_research.DirectResearchFlowTests testMethod=test_direct_fabricated_quote_retried_and_not_exposed>
+
+    def test_direct_fabricated_quote_retried_and_not_exposed(self):
+>       data, final = self.run_case('direct-unsupported', body='> Python is a snake only. [1]')
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\agents\tests\test_r10_direct_research.py:136: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\agents\tests\test_r10_direct_research.py:94: in run_case
+    json.dumps(evidence, ensure_ascii=False, indent=2), encoding='utf8')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\__init__.py:242: in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:202: in encode
+    chunks = self.iterencode(o, _one_shot=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:263: in iterencode
+    return _iterencode(o, 0)
+           ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.encoder.JSONEncoder object at 0x0000025547A7EC10>
+o = datetime.datetime(2026, 12, 8, 9, 37, 28, 474150, tzinfo=datetime.timezone.utc)
+
+    def default(self, o):
+        """Implement this method in a subclass such that it returns
+        a serializable object for ``o``, or calls the base implementation
+        (to raise a ``TypeError``).
+    
+        For example, to support arbitrary iterators, you could
+        implement default like this::
+    
+            def default(self, o):
+                try:
+                    iterable = iter(o)
+                except TypeError:
+                    pass
+                else:
+                    return list(iterable)
+                # Let the base class default method raise the TypeError
+                return super().default(o)
+    
+        """
+>       raise TypeError(f'Object of type {o.__class__.__name__} '
+                        f'is not JSON serializable')
+E       TypeError: Object of type datetime is not JSON serializable
+E       when serializing dict item 'created_at'
+E       when serializing dict item 'response'
+
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:182: TypeError
+______________ DirectResearchFlowTests.test_direct_read_failure _______________
+
+self = <apps.agents.tests.test_r10_direct_research.DirectResearchFlowTests testMethod=test_direct_read_failure>
+
+    def test_direct_read_failure(self):
+>       data, _ = self.run_case('direct-failure', read_error=True,
+                               body='未能读取网页正文，暂时无法核实。')
+
+apps\agents\tests\test_r10_direct_research.py:117: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\agents\tests\test_r10_direct_research.py:94: in run_case
+    json.dumps(evidence, ensure_ascii=False, indent=2), encoding='utf8')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\__init__.py:242: in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:202: in encode
+    chunks = self.iterencode(o, _one_shot=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:263: in iterencode
+    return _iterencode(o, 0)
+           ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.encoder.JSONEncoder object at 0x0000025547E04910>
+o = datetime.datetime(2026, 12, 8, 9, 37, 28, 547493, tzinfo=datetime.timezone.utc)
+
+    def default(self, o):
+        """Implement this method in a subclass such that it returns
+        a serializable object for ``o``, or calls the base implementation
+        (to raise a ``TypeError``).
+    
+        For example, to support arbitrary iterators, you could
+        implement default like this::
+    
+            def default(self, o):
+                try:
+                    iterable = iter(o)
+                except TypeError:
+                    pass
+                else:
+                    return list(iterable)
+                # Let the base class default method raise the TypeError
+                return super().default(o)
+    
+        """
+>       raise TypeError(f'Object of type {o.__class__.__name__} '
+                        f'is not JSON serializable')
+E       TypeError: Object of type datetime is not JSON serializable
+E       when serializing dict item 'created_at'
+E       when serializing dict item 'response'
+
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:182: TypeError
+_________________ DirectResearchFlowTests.test_direct_success _________________
+
+self = <apps.agents.tests.test_r10_direct_research.DirectResearchFlowTests testMethod=test_direct_success>
+
+    def test_direct_success(self):
+>       data, final = self.run_case('direct-success')
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\agents\tests\test_r10_direct_research.py:107: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\agents\tests\test_r10_direct_research.py:94: in run_case
+    json.dumps(evidence, ensure_ascii=False, indent=2), encoding='utf8')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\__init__.py:242: in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:202: in encode
+    chunks = self.iterencode(o, _one_shot=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:263: in iterencode
+    return _iterencode(o, 0)
+           ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.encoder.JSONEncoder object at 0x0000025547E04870>
+o = datetime.datetime(2026, 12, 8, 9, 37, 28, 616187, tzinfo=datetime.timezone.utc)
+
+    def default(self, o):
+        """Implement this method in a subclass such that it returns
+        a serializable object for ``o``, or calls the base implementation
+        (to raise a ``TypeError``).
+    
+        For example, to support arbitrary iterators, you could
+        implement default like this::
+    
+            def default(self, o):
+                try:
+                    iterable = iter(o)
+                except TypeError:
+                    pass
+                else:
+                    return list(iterable)
+                # Let the base class default method raise the TypeError
+                return super().default(o)
+    
+        """
+>       raise TypeError(f'Object of type {o.__class__.__name__} '
+                        f'is not JSON serializable')
+E       TypeError: Object of type datetime is not JSON serializable
+E       when serializing dict item 'created_at'
+E       when serializing dict item 'response'
+
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:182: TypeError
+_____________ DirectResearchFlowTests.test_direct_unrelated_body ______________
+
+self = <apps.agents.tests.test_r10_direct_research.DirectResearchFlowTests testMethod=test_direct_unrelated_body>
+
+    def test_direct_unrelated_body(self):
+>       data, _ = self.run_case('direct-unrelated', page_text='A recipe for tomato soup.',
+                               body='该页面与Python问题无关，不能作为依据。')
+
+apps\agents\tests\test_r10_direct_research.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\agents\tests\test_r10_direct_research.py:94: in run_case
+    json.dumps(evidence, ensure_ascii=False, indent=2), encoding='utf8')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\__init__.py:242: in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:202: in encode
+    chunks = self.iterencode(o, _one_shot=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:263: in iterencode
+    return _iterencode(o, 0)
+           ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.encoder.JSONEncoder object at 0x000002554AA61450>
+o = datetime.datetime(2026, 12, 8, 9, 37, 28, 692627, tzinfo=datetime.timezone.utc)
+
+    def default(self, o):
+        """Implement this method in a subclass such that it returns
+        a serializable object for ``o``, or calls the base implementation
+        (to raise a ``TypeError``).
+    
+        For example, to support arbitrary iterators, you could
+        implement default like this::
+    
+            def default(self, o):
+                try:
+                    iterable = iter(o)
+                except TypeError:
+                    pass
+                else:
+                    return list(iterable)
+                # Let the base class default method raise the TypeError
+                return super().default(o)
+    
+        """
+>       raise TypeError(f'Object of type {o.__class__.__name__} '
+                        f'is not JSON serializable')
+E       TypeError: Object of type datetime is not JSON serializable
+E       when serializing dict item 'created_at'
+E       when serializing dict item 'response'
+
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:182: TypeError
+______ DirectResearchFlowTests.test_mixed_course_and_web_keep_numbering _______
+
+self = <apps.agents.tests.test_r10_direct_research.DirectResearchFlowTests testMethod=test_mixed_course_and_web_keep_numbering>
+
+    def test_mixed_course_and_web_keep_numbering(self):
+>       data, _ = self.run_case('direct-mixed', course=True)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\agents\tests\test_r10_direct_research.py:145: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\agents\tests\test_r10_direct_research.py:94: in run_case
+    json.dumps(evidence, ensure_ascii=False, indent=2), encoding='utf8')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\__init__.py:242: in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:202: in encode
+    chunks = self.iterencode(o, _one_shot=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:263: in iterencode
+    return _iterencode(o, 0)
+           ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.encoder.JSONEncoder object at 0x0000025547E05310>
+o = datetime.datetime(2026, 12, 8, 9, 37, 28, 773014, tzinfo=datetime.timezone.utc)
+
+    def default(self, o):
+        """Implement this method in a subclass such that it returns
+        a serializable object for ``o``, or calls the base implementation
+        (to raise a ``TypeError``).
+    
+        For example, to support arbitrary iterators, you could
+        implement default like this::
+    
+            def default(self, o):
+                try:
+                    iterable = iter(o)
+                except TypeError:
+                    pass
+                else:
+                    return list(iterable)
+                # Let the base class default method raise the TypeError
+                return super().default(o)
+    
+        """
+>       raise TypeError(f'Object of type {o.__class__.__name__} '
+                        f'is not JSON serializable')
+E       TypeError: Object of type datetime is not JSON serializable
+E       when serializing dict item 'created_at'
+E       when serializing dict item 'response'
+
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:182: TypeError
+____ DirectResearchFlowTests.test_partial_direct_read_is_not_full_success _____
+
+self = <apps.agents.tests.test_r10_direct_research.DirectResearchFlowTests testMethod=test_partial_direct_read_is_not_full_success>
+
+    def test_partial_direct_read_is_not_full_success(self):
+>       data, _ = self.run_case('direct-partial', partial=True)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\agents\tests\test_r10_direct_research.py:152: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\agents\tests\test_r10_direct_research.py:94: in run_case
+    json.dumps(evidence, ensure_ascii=False, indent=2), encoding='utf8')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\__init__.py:242: in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:202: in encode
+    chunks = self.iterencode(o, _one_shot=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:263: in iterencode
+    return _iterencode(o, 0)
+           ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.encoder.JSONEncoder object at 0x0000025547E058B0>
+o = datetime.datetime(2026, 12, 8, 9, 37, 28, 852465, tzinfo=datetime.timezone.utc)
+
+    def default(self, o):
+        """Implement this method in a subclass such that it returns
+        a serializable object for ``o``, or calls the base implementation
+        (to raise a ``TypeError``).
+    
+        For example, to support arbitrary iterators, you could
+        implement default like this::
+    
+            def default(self, o):
+                try:
+                    iterable = iter(o)
+                except TypeError:
+                    pass
+                else:
+                    return list(iterable)
+                # Let the base class default method raise the TypeError
+                return super().default(o)
+    
+        """
+>       raise TypeError(f'Object of type {o.__class__.__name__} '
+                        f'is not JSON serializable')
+E       TypeError: Object of type datetime is not JSON serializable
+E       when serializing dict item 'created_at'
+E       when serializing dict item 'response'
+
+C:\Users\GAN45\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\encoder.py:182: TypeError
+=========================== short test summary info ===========================
+FAILED apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_course_only_creates_no_web_state
+FAILED apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_fabricated_quote_retried_and_not_exposed
+FAILED apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_read_failure
+FAILED apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_success
+FAILED apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_direct_unrelated_body
+FAILED apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_mixed_course_and_web_keep_numbering
+FAILED apps/agents/tests/test_r10_direct_research.py::DirectResearchFlowTests::test_partial_direct_read_is_not_full_success
+======================== 7 failed, 13 passed in 52.80s ========================

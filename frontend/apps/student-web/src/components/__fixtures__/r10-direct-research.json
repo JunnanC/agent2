@@ -1,0 +1,515 @@
+{
+  "provenance": "Unedited JSONRenderer(message_data(persisted answer)) from test_r10_direct_research.py; isolated SQLite, controlled model/page/dispatch",
+  "source_sha256": "a9485c0b96a6ead7521f7fe3212afa04d9281fbdbcee73efc88ddcfa26b7fc93",
+  "cases": [
+    {
+      "case": "direct-success",
+      "prompt": "请读取Python原文 https://docs.example.edu/r10-python-direct",
+      "response": {
+        "public_id": "01M9AGSBG8VKJXYGTWB7CXRXFJ",
+        "role": "ASSISTANT",
+        "body": "> Python is a programming language. [1]",
+        "status": "COMPLETE",
+        "citation_status": "CITED",
+        "token_count": 21,
+        "cost_minor": 0,
+        "created_at": "2026-12-08T09:47:04.072310Z",
+        "trace_id": "r10-direct-success",
+        "citations": [],
+        "web_sources": [
+          {
+            "title": "Python documentation",
+            "snippet": "Python is a programming language.",
+            "evidence": "Python is a programming language.",
+            "url": "https://docs.example.edu/r10-python-direct",
+            "reference": 1,
+            "relevance_status": "RELEVANT",
+            "citations": [
+              {
+                "source_id": "web:1",
+                "reference": 1,
+                "quote": "Python is a programming language.",
+                "supported": true
+              }
+            ]
+          }
+        ],
+        "web_search": null,
+        "research_status": {
+          "provider": "DIRECT_URL",
+          "url": "",
+          "status": "FOUND",
+          "search_status": "NOT_ATTEMPTED",
+          "relevance_status": "RELEVANT",
+          "read_status": "SUCCEEDED",
+          "citation_status": "SUPPORTED"
+        },
+        "research_diagnostics": {
+          "message_id": "01M9AGSBG8VKJXYGTWB7CXRXFJ",
+          "trace_id": "r10-direct-success",
+          "steps": [
+            {
+              "query": "",
+              "provider": "DIRECT_URL",
+              "status": "SKIPPED_SEARCH",
+              "result_urls": [
+                "https://docs.example.edu/r10-python-direct"
+              ],
+              "relevance_status": "NOT_APPLICABLE",
+              "read_status": "NOT_ATTEMPTED"
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:1",
+              "url": "https://docs.example.edu/r10-python-direct",
+              "provider": "WEB_PAGE",
+              "status": "SUCCEEDED",
+              "read_status": "SUCCEEDED",
+              "relevance_status": "RELEVANT",
+              "error_code": "",
+              "discovered_from": "DIRECT_URL"
+            }
+          ]
+        },
+        "tool_calls": []
+      },
+      "search_calls": 0,
+      "read_calls": 1,
+      "final_calls": 1,
+      "deltas": [
+        "> Python is a programming language. [1]"
+      ]
+    },
+    {
+      "case": "direct-failure",
+      "prompt": "请读取Python原文 https://docs.example.edu/r10-python-direct",
+      "response": {
+        "public_id": "01M9AGSBE72N064PEYMQFNT5BF",
+        "role": "ASSISTANT",
+        "body": "未能读取网页正文，暂时无法核实。",
+        "status": "COMPLETE",
+        "citation_status": "NO_RELIABLE_SOURCE",
+        "token_count": 10,
+        "cost_minor": 0,
+        "created_at": "2026-12-08T09:47:04.007824Z",
+        "trace_id": "r10-direct-failure",
+        "citations": [],
+        "web_sources": [],
+        "web_search": null,
+        "research_status": {
+          "provider": "DIRECT_URL",
+          "url": "",
+          "status": "READ_FAILED",
+          "search_status": "NOT_ATTEMPTED",
+          "relevance_status": "UNKNOWN",
+          "read_status": "FAILED",
+          "citation_status": "UNSUPPORTED"
+        },
+        "research_diagnostics": {
+          "message_id": "01M9AGSBE72N064PEYMQFNT5BF",
+          "trace_id": "r10-direct-failure",
+          "steps": [
+            {
+              "query": "",
+              "provider": "DIRECT_URL",
+              "status": "SKIPPED_SEARCH",
+              "result_urls": [
+                "https://docs.example.edu/r10-python-direct"
+              ],
+              "relevance_status": "NOT_APPLICABLE",
+              "read_status": "NOT_ATTEMPTED"
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:1",
+              "url": "https://docs.example.edu/r10-python-direct",
+              "provider": "WEB_PAGE",
+              "status": "FAILED",
+              "read_status": "FAILED",
+              "relevance_status": "UNKNOWN",
+              "error_code": "read_timeout",
+              "discovered_from": "DIRECT_URL"
+            }
+          ]
+        },
+        "tool_calls": []
+      },
+      "search_calls": 0,
+      "read_calls": 1,
+      "final_calls": 1,
+      "deltas": [
+        "未能读取网页正文，暂时无法核实。"
+      ]
+    },
+    {
+      "case": "direct-unrelated",
+      "prompt": "请读取Python原文 https://docs.example.edu/r10-python-direct",
+      "response": {
+        "public_id": "01M9AGSBJ3JDT2K1W1M5769QR4",
+        "role": "ASSISTANT",
+        "body": "该页面与Python问题无关，不能作为依据。",
+        "status": "COMPLETE",
+        "citation_status": "NO_RELIABLE_SOURCE",
+        "token_count": 13,
+        "cost_minor": 0,
+        "created_at": "2026-12-08T09:47:04.131755Z",
+        "trace_id": "r10-direct-unrelated",
+        "citations": [],
+        "web_sources": [
+          {
+            "title": "Python documentation",
+            "snippet": "A recipe for tomato soup.",
+            "evidence": "A recipe for tomato soup.",
+            "url": "https://docs.example.edu/r10-python-direct",
+            "reference": 1,
+            "relevance_status": "NO_RELEVANT_RESULTS",
+            "citations": []
+          }
+        ],
+        "web_search": null,
+        "research_status": {
+          "provider": "DIRECT_URL",
+          "url": "",
+          "status": "NO_RELEVANT_RESULTS",
+          "search_status": "NOT_ATTEMPTED",
+          "relevance_status": "NO_RELEVANT_RESULTS",
+          "read_status": "SUCCEEDED",
+          "citation_status": "NOT_CITED"
+        },
+        "research_diagnostics": {
+          "message_id": "01M9AGSBJ3JDT2K1W1M5769QR4",
+          "trace_id": "r10-direct-unrelated",
+          "steps": [
+            {
+              "query": "",
+              "provider": "DIRECT_URL",
+              "status": "SKIPPED_SEARCH",
+              "result_urls": [
+                "https://docs.example.edu/r10-python-direct"
+              ],
+              "relevance_status": "NOT_APPLICABLE",
+              "read_status": "NOT_ATTEMPTED"
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:1",
+              "url": "https://docs.example.edu/r10-python-direct",
+              "provider": "WEB_PAGE",
+              "status": "SUCCEEDED",
+              "read_status": "SUCCEEDED",
+              "relevance_status": "NO_RELEVANT_RESULTS",
+              "error_code": "",
+              "discovered_from": "DIRECT_URL"
+            }
+          ]
+        },
+        "tool_calls": []
+      },
+      "search_calls": 0,
+      "read_calls": 1,
+      "final_calls": 1,
+      "deltas": [
+        "该页面与Python问题无关，不能作为依据。"
+      ]
+    },
+    {
+      "case": "direct-unsupported",
+      "prompt": "请读取Python原文 https://docs.example.edu/r10-python-direct",
+      "response": {
+        "public_id": "01M9AGSBC65V1BHMC6RXBKZ0NF",
+        "role": "ASSISTANT",
+        "body": "本次回答未能正常生成，请重试。",
+        "status": "COMPLETE",
+        "citation_status": "NO_RELIABLE_SOURCE",
+        "token_count": 30,
+        "cost_minor": 0,
+        "created_at": "2026-12-08T09:47:03.942724Z",
+        "trace_id": "r10-direct-unsupported",
+        "citations": [],
+        "web_sources": [
+          {
+            "title": "Python documentation",
+            "snippet": "Python is a programming language.",
+            "evidence": "Python is a programming language.",
+            "url": "https://docs.example.edu/r10-python-direct",
+            "reference": 1,
+            "relevance_status": "RELEVANT",
+            "citations": []
+          }
+        ],
+        "web_search": null,
+        "research_status": {
+          "provider": "DIRECT_URL",
+          "url": "",
+          "status": "FOUND",
+          "search_status": "NOT_ATTEMPTED",
+          "relevance_status": "RELEVANT",
+          "read_status": "SUCCEEDED",
+          "citation_status": "NOT_CITED"
+        },
+        "research_diagnostics": {
+          "message_id": "01M9AGSBC65V1BHMC6RXBKZ0NF",
+          "trace_id": "r10-direct-unsupported",
+          "steps": [
+            {
+              "query": "",
+              "provider": "DIRECT_URL",
+              "status": "SKIPPED_SEARCH",
+              "result_urls": [
+                "https://docs.example.edu/r10-python-direct"
+              ],
+              "relevance_status": "NOT_APPLICABLE",
+              "read_status": "NOT_ATTEMPTED"
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:1",
+              "url": "https://docs.example.edu/r10-python-direct",
+              "provider": "WEB_PAGE",
+              "status": "SUCCEEDED",
+              "read_status": "SUCCEEDED",
+              "relevance_status": "RELEVANT",
+              "error_code": "",
+              "discovered_from": "DIRECT_URL"
+            }
+          ]
+        },
+        "tool_calls": []
+      },
+      "search_calls": 0,
+      "read_calls": 1,
+      "final_calls": 2,
+      "deltas": [
+        "本次回答未能正常生成，请重试。"
+      ]
+    },
+    {
+      "case": "direct-mixed",
+      "prompt": "请读取Python原文 https://docs.example.edu/r10-python-direct",
+      "response": {
+        "public_id": "01M9AGSBM013SRHF65ZJTPKAYB",
+        "role": "ASSISTANT",
+        "body": "> 课程正文：Python是一种编程语言。 [1]\n\n> Python is a programming language. [2]",
+        "status": "COMPLETE",
+        "citation_status": "CITED",
+        "token_count": 35,
+        "cost_minor": 0,
+        "created_at": "2026-12-08T09:47:04.192235Z",
+        "trace_id": "r10-direct-mixed",
+        "citations": [
+          {
+            "public_id": "01M9AGSBM0655KJ1R7HKHBZ8GB",
+            "source_version_id": "01M9AGSBK9VSEZH340WGP9B2PC",
+            "title": "课程讲义",
+            "snippet": "课程正文：Python是一种编程语言。",
+            "score": 1.0,
+            "accessible": true,
+            "asset_id": null
+          }
+        ],
+        "web_sources": [
+          {
+            "title": "Python documentation",
+            "snippet": "Python is a programming language.",
+            "evidence": "Python is a programming language.",
+            "url": "https://docs.example.edu/r10-python-direct",
+            "reference": 2,
+            "relevance_status": "RELEVANT",
+            "citations": [
+              {
+                "source_id": "web:1",
+                "reference": 2,
+                "quote": "Python is a programming language.",
+                "supported": true
+              }
+            ]
+          }
+        ],
+        "web_search": null,
+        "research_status": {
+          "provider": "DIRECT_URL",
+          "url": "",
+          "status": "FOUND",
+          "search_status": "NOT_ATTEMPTED",
+          "relevance_status": "RELEVANT",
+          "read_status": "SUCCEEDED",
+          "citation_status": "SUPPORTED"
+        },
+        "research_diagnostics": {
+          "message_id": "01M9AGSBM013SRHF65ZJTPKAYB",
+          "trace_id": "r10-direct-mixed",
+          "steps": [
+            {
+              "query": "",
+              "provider": "DIRECT_URL",
+              "status": "SKIPPED_SEARCH",
+              "result_urls": [
+                "https://docs.example.edu/r10-python-direct"
+              ],
+              "relevance_status": "NOT_APPLICABLE",
+              "read_status": "NOT_ATTEMPTED"
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:1",
+              "url": "https://docs.example.edu/r10-python-direct",
+              "provider": "WEB_PAGE",
+              "status": "SUCCEEDED",
+              "read_status": "SUCCEEDED",
+              "relevance_status": "RELEVANT",
+              "error_code": "",
+              "discovered_from": "DIRECT_URL"
+            }
+          ]
+        },
+        "tool_calls": []
+      },
+      "search_calls": 0,
+      "read_calls": 1,
+      "final_calls": 1,
+      "deltas": [
+        "> 课程正文：Python是一种编程语言。 [1]\n\n> Python is a programming language. [2]"
+      ]
+    },
+    {
+      "case": "direct-partial",
+      "prompt": "请读取Python原文 https://docs.example.edu/r10-python-direct https://docs.example.edu/r10-python-failed",
+      "response": {
+        "public_id": "01M9AGSBNWATPTNRX5NCZJVEG3",
+        "role": "ASSISTANT",
+        "body": "> Python is a programming language. [1]",
+        "status": "COMPLETE",
+        "citation_status": "CITED",
+        "token_count": 58,
+        "cost_minor": 0,
+        "created_at": "2026-12-08T09:47:04.252375Z",
+        "trace_id": "r10-direct-partial",
+        "citations": [],
+        "web_sources": [
+          {
+            "title": "Python documentation",
+            "snippet": "Python is a programming language.",
+            "evidence": "Python is a programming language.",
+            "url": "https://docs.example.edu/r10-python-direct",
+            "reference": 1,
+            "relevance_status": "RELEVANT",
+            "citations": [
+              {
+                "source_id": "web:1",
+                "reference": 1,
+                "quote": "Python is a programming language.",
+                "supported": true
+              }
+            ]
+          }
+        ],
+        "web_search": null,
+        "research_status": {
+          "provider": "DIRECT_URL",
+          "url": "",
+          "status": "FOUND",
+          "search_status": "NOT_ATTEMPTED",
+          "relevance_status": "RELEVANT",
+          "read_status": "PARTIAL",
+          "citation_status": "SUPPORTED"
+        },
+        "research_diagnostics": {
+          "message_id": "01M9AGSBNWATPTNRX5NCZJVEG3",
+          "trace_id": "r10-direct-partial",
+          "steps": [
+            {
+              "query": "",
+              "provider": "DIRECT_URL",
+              "status": "SKIPPED_SEARCH",
+              "result_urls": [
+                "https://docs.example.edu/r10-python-direct"
+              ],
+              "relevance_status": "NOT_APPLICABLE",
+              "read_status": "NOT_ATTEMPTED"
+            },
+            {
+              "query": "",
+              "provider": "DIRECT_URL",
+              "status": "SKIPPED_SEARCH",
+              "result_urls": [
+                "https://docs.example.edu/r10-python-failed"
+              ],
+              "relevance_status": "NOT_APPLICABLE",
+              "read_status": "NOT_ATTEMPTED"
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:1",
+              "url": "https://docs.example.edu/r10-python-direct",
+              "provider": "WEB_PAGE",
+              "status": "SUCCEEDED",
+              "read_status": "SUCCEEDED",
+              "relevance_status": "RELEVANT",
+              "error_code": "",
+              "discovered_from": "DIRECT_URL"
+            },
+            {
+              "operation": "READ",
+              "source_id": "web:2",
+              "url": "https://docs.example.edu/r10-python-failed",
+              "provider": "WEB_PAGE",
+              "status": "FAILED",
+              "read_status": "FAILED",
+              "relevance_status": "UNKNOWN",
+              "error_code": "read_timeout",
+              "discovered_from": "DIRECT_URL"
+            }
+          ]
+        },
+        "tool_calls": []
+      },
+      "search_calls": 0,
+      "read_calls": 2,
+      "final_calls": 1,
+      "deltas": [
+        "> Python is a programming language. [1]"
+      ]
+    },
+    {
+      "case": "course-only",
+      "prompt": "解释课程中的Python",
+      "response": {
+        "public_id": "01M9AGSBA3V757T838PPGX37WQ",
+        "role": "ASSISTANT",
+        "body": "> 课程正文：Python是一种编程语言。 [1]",
+        "status": "COMPLETE",
+        "citation_status": "CITED",
+        "token_count": 13,
+        "cost_minor": 0,
+        "created_at": "2026-12-08T09:47:03.875731Z",
+        "trace_id": "r10-course-only",
+        "citations": [
+          {
+            "public_id": "01M9AGSBA494JE0EEYW4VFH10J",
+            "source_version_id": "01M9AGSB8AG718G4HVPMPATKDX",
+            "title": "课程讲义",
+            "snippet": "课程正文：Python是一种编程语言。",
+            "score": 1.0,
+            "accessible": true,
+            "asset_id": null
+          }
+        ],
+        "web_sources": [],
+        "web_search": null,
+        "research_status": null,
+        "research_diagnostics": {
+          "message_id": "01M9AGSBA3V757T838PPGX37WQ",
+          "trace_id": "r10-course-only",
+          "steps": []
+        },
+        "tool_calls": []
+      },
+      "search_calls": 0,
+      "read_calls": 0,
+      "final_calls": 1,
+      "deltas": [
+        "> 课程正文：Python是一种编程语言。 [1]"
+      ]
+    }
+  ]
+}

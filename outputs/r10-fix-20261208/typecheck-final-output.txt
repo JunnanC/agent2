@@ -1,0 +1,8 @@
+
+> edu-agent-frontend@0.16.0 typecheck
+> npm run typecheck:packages && npx tsc -p apps/student-web --noEmit && npx tsc -p apps/teacher-web --noEmit && npx tsc -p apps/admin-web --noEmit
+
+
+> edu-agent-frontend@0.16.0 typecheck:packages
+> tsc -p packages/ui --noEmit && tsc -p packages/auth-client --noEmit && tsc -p packages/query-keys --noEmit && tsc -p packages/event-client --noEmit && tsc -p packages/api-client --noEmit
+

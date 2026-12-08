@@ -397,7 +397,9 @@ class CourseResearch:
         })
 
     def summary(self) -> dict[str, str] | None:
-        if not self.last_query:
+        # Direct URL discovery/reads are research activity even without a search.
+        # Authorized course context alone must not create a web research state.
+        if not self.last_query and not self.diagnostics:
             return None
         searches = [item for item in self.diagnostics if "query" in item
                     and item.get("provider") != "DIRECT_URL"]

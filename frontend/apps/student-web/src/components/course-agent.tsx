@@ -24,6 +24,8 @@ function researchHint(message: AgentMessage): string | null {
       : "已读取网页资料并结合问题整理回答。";
   }
   if (state.search_status === "FAILED" || state.status === "FAILED") return "联网搜索服务暂时不可用，本次查询失败，请稍后重试。";
+  if (state.read_status === "FAILED") return "未能读取网页正文；本次回答没有可核验的网页依据。";
+  if (state.search_status === "NOT_ATTEMPTED" && state.read_status === "NOT_ATTEMPTED") return "尚未读取指定网页正文，本次回答未核实该网页。";
   if (state.status === "NO_RESULTS") return "搜索请求已完成，未返回结果。";
   if (state.relevance_status === "NO_RELEVANT_RESULTS") return "未找到与本次问题相关的正文依据；已读取的无关页面不能支持回答。";
   if (state.read_status === "SUCCEEDED" || state.read_status === "PARTIAL") return "已读取网页，但本次回答的引用尚未获得正文核验支持。";

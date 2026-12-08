@@ -1,0 +1,61 @@
+{
+  "case": "direct-failure",
+  "prompt": "请读取Python原文 https://docs.example.edu/r10-python-direct",
+  "response": {
+    "public_id": "01M9AGSBE72N064PEYMQFNT5BF",
+    "role": "ASSISTANT",
+    "body": "未能读取网页正文，暂时无法核实。",
+    "status": "COMPLETE",
+    "citation_status": "NO_RELIABLE_SOURCE",
+    "token_count": 10,
+    "cost_minor": 0,
+    "created_at": "2026-12-08T09:47:04.007824Z",
+    "trace_id": "r10-direct-failure",
+    "citations": [],
+    "web_sources": [],
+    "web_search": null,
+    "research_status": {
+      "provider": "DIRECT_URL",
+      "url": "",
+      "status": "READ_FAILED",
+      "search_status": "NOT_ATTEMPTED",
+      "relevance_status": "UNKNOWN",
+      "read_status": "FAILED",
+      "citation_status": "UNSUPPORTED"
+    },
+    "research_diagnostics": {
+      "message_id": "01M9AGSBE72N064PEYMQFNT5BF",
+      "trace_id": "r10-direct-failure",
+      "steps": [
+        {
+          "query": "",
+          "provider": "DIRECT_URL",
+          "status": "SKIPPED_SEARCH",
+          "result_urls": [
+            "https://docs.example.edu/r10-python-direct"
+          ],
+          "relevance_status": "NOT_APPLICABLE",
+          "read_status": "NOT_ATTEMPTED"
+        },
+        {
+          "operation": "READ",
+          "source_id": "web:1",
+          "url": "https://docs.example.edu/r10-python-direct",
+          "provider": "WEB_PAGE",
+          "status": "FAILED",
+          "read_status": "FAILED",
+          "relevance_status": "UNKNOWN",
+          "error_code": "read_timeout",
+          "discovered_from": "DIRECT_URL"
+        }
+      ]
+    },
+    "tool_calls": []
+  },
+  "search_calls": 0,
+  "read_calls": 1,
+  "final_calls": 1,
+  "deltas": [
+    "未能读取网页正文，暂时无法核实。"
+  ]
+}

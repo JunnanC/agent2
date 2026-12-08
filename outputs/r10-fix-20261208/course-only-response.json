@@ -1,0 +1,41 @@
+{
+  "case": "course-only",
+  "prompt": "解释课程中的Python",
+  "response": {
+    "public_id": "01M9AGSBA3V757T838PPGX37WQ",
+    "role": "ASSISTANT",
+    "body": "> 课程正文：Python是一种编程语言。 [1]",
+    "status": "COMPLETE",
+    "citation_status": "CITED",
+    "token_count": 13,
+    "cost_minor": 0,
+    "created_at": "2026-12-08T09:47:03.875731Z",
+    "trace_id": "r10-course-only",
+    "citations": [
+      {
+        "public_id": "01M9AGSBA494JE0EEYW4VFH10J",
+        "source_version_id": "01M9AGSB8AG718G4HVPMPATKDX",
+        "title": "课程讲义",
+        "snippet": "课程正文：Python是一种编程语言。",
+        "score": 1.0,
+        "accessible": true,
+        "asset_id": null
+      }
+    ],
+    "web_sources": [],
+    "web_search": null,
+    "research_status": null,
+    "research_diagnostics": {
+      "message_id": "01M9AGSBA3V757T838PPGX37WQ",
+      "trace_id": "r10-course-only",
+      "steps": []
+    },
+    "tool_calls": []
+  },
+  "search_calls": 0,
+  "read_calls": 0,
+  "final_calls": 1,
+  "deltas": [
+    "> 课程正文：Python是一种编程语言。 [1]"
+  ]
+}

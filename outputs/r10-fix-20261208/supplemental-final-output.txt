@@ -1,0 +1,23 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\GAN45\agent2\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+django: version: 6.1.1, settings: education_experiment_platform.settings.test (from env)
+rootdir: C:\Users\GAN45\.codex\worktrees\r10-parser-research-status\agent2
+plugins: anyio-4.15.1, langsmith-0.14.17, django-4.11.1
+collecting ... collected 9 items
+
+..\outputs\r10-fix-20261208\test_r10_state.py::TestWorkspaceState::test_retry_persists_pending_and_dispatches Creating test database for alias 'default'...
+
+PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::TestDiagnostics::test_direct_url_success_keeps_explicit_research_status PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::TestDiagnostics::test_persisted_message_trace_and_whitelisted_diagnostics PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::test_full_prompt_clause_localization PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::test_search_failure_statuses[HTTP_401] PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::test_search_failure_statuses[TIMEOUT] PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::test_search_failure_statuses[INVALID_RESPONSE] PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::test_actual_supplied_link_discovery_and_limits PASSED
+..\outputs\r10-fix-20261208\test_r10_state.py::test_read_failure_never_supported PASSEDDestroying test database for alias 'default'...
+
+
+
+============================= 9 passed in 58.00s ==============================

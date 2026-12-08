@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from apps.agents.lab_agent import LabDraft
 from apps.experiments.draft_constraints import constraint_errors
-from apps.experiments.tests.test_direct_experiment import TestDirectExperiment as Fixture
+from apps.experiments.tests import test_direct_experiment as fixtures
 
 
 def draft(indices):
@@ -42,8 +42,8 @@ def test_answer_constraints_distinguish_relations_scope_and_adjustments():
 
 
 class R9ConstraintApiTests(TestCase):
-    _login = Fixture._login
-    setUp = Fixture.setUp
+    _login = fixtures.TestDirectExperiment._login
+    setUp = fixtures.TestDirectExperiment.setUp
 
     def post_case(self, purpose, outputs, **extra):
         with patch('apps.agents.lab_agent.structured_lab_response', side_effect=outputs) as model:

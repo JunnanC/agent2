@@ -1,0 +1,14 @@
+const task=await taskSpace(64);
+const page=task.page('p1');
+await page.goto('http://127.0.0.1:5181/?case=direct-mixed');
+await page.click('loc=role:button[name="课程助手"]');
+await page.fill('loc=role:textbox[name="向助手提问"]','复核混合来源编号');
+await page.click('loc=role:button[name="发送"]');
+await page.waitForSelector('text="网页资料来源（1）"',{state:'visible'});
+await page.click('@53');
+const state=await page.snapshot();
+const fs=await import('node:fs/promises');
+const out='C:/Users/GAN45/.codex/worktrees/r10-parser-research-status/agent2/outputs/r10-fix-20261208/';
+await fs.writeFile(out+'browser-mixed-expanded.txt',state);
+await page.screenshot({path:out+'browser-mixed-expanded.png'});
+console.log(state);

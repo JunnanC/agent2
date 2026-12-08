@@ -1,0 +1,42 @@
+{
+  "result": "local assertions verified; not deployed or final acceptance",
+  "worktree": "C:\\Users\\GAN45\\.codex\\worktrees\\r10-parser-research-status\\agent2",
+  "tested_source_commit": "89e3f60d14e3c15c2cdfb8a250ddcc023400cedc",
+  "source_sha256": {
+    "backend/apps/agents/course_research.py": "f3afa34b4fb121b82ed70fac4cd83609d426e87ebfca1acaf4b1564e2c96df85",
+    "backend/apps/agents/research_answer.py": "fb75e7e4307856a4f729848cdc39417127f638578fa7b2446bae8b7be641deb2",
+    "backend/apps/agents/tests/test_research_protocol.py": "88a66a11680f55cee8c12a4a8f30e4976c9b60cc466c472f977b44c6ab9840b2",
+    "backend/apps/agents/tests/test_r10_direct_research.py": "a9485c0b96a6ead7521f7fe3212afa04d9281fbdbcee73efc88ddcfa26b7fc93",
+    "backend/apps/experiments/draft_constraints.py": "005baa207d4dbbc1436311b96502278cf5394eaa957bbaf679b6cd5ee40525dd",
+    "backend/apps/experiments/tests/test_r9_constraints.py": "625a1673023c265d6ad763b2a6deb775122232b493928682b4ab81b32c4934cb",
+    "backend/apps/experiments/tests/test_r10_constraints.py": "83ccb57c4fd487612ba0f03481bb74546066bdea41d62f93af5905ca0f9f6e0f",
+    "frontend/apps/student-web/src/components/course-agent.tsx": "c922f4852f3613ee2be379393ec03a4ba3fac45d555d0b2432da5f896987a140",
+    "frontend/apps/student-web/src/components/student-api-ui.test.tsx": "b37a3db9816e9ae0da8fee63a0a7c9aa40b5511ea53806a168bf3ff41ac43223",
+    "frontend/apps/student-web/src/components/__fixtures__/r10-direct-research.json": "5b98d9079fa9556cf6a456f6d736eda765e3578905a7ff23be101dc9e832a46e",
+    "docs/r10-fix/spec.md": "2db9ea632a9dd6196d0b86a54662f15cd05bf648bb2f42106606406eb73c3311",
+    "docs/r10-fix/plan.md": "25a4351242b7aa198f492b4532e343de10c65c363532dc3de3ed3dca3d814bfc",
+    "docs/r10-fix/task.md": "524095b4cf855e61c938d0975254c03dc09b5ceea2951781d371429498535bc9",
+    "docs/r10-fix/checklist.md": "c1d8dab31cd5ad165b67b551fb85ccf445106d9da6968e15fa516b17cd518aac"
+  },
+  "receipts": [
+    "backend-final2",
+    "new-final",
+    "frontend-final3",
+    "typecheck-final",
+    "private-prompt",
+    "after-original",
+    "supplemental-final",
+    "replay-api-final",
+    "safety-final",
+    "ruff-final",
+    "diff-check-final",
+    "frontend-lint-final"
+  ],
+  "browser_cases": 7,
+  "replay_actual_statuses": [
+    200,
+    409,
+    200,
+    409
+  ]
+}

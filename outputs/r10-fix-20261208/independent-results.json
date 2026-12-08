@@ -1,0 +1,2158 @@
+{
+  "method": "isolated SQLite + controlled model/web",
+  "records": [
+    {
+      "case": "api-ambiguous",
+      "prompt": "正确答案为A、C。",
+      "history": [],
+      "expected_status": 409,
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "无法确定答案约束适用哪些题目，请标明题号或明确“每题/均”。"
+          },
+          "trace_id": "18db8eae65b73bacceb4527ffcadf503",
+          "retryable": false
+        }
+      },
+      "model_calls": 0,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析2-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析2-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-conflict",
+      "prompt": "每题至少3个且至多2个正确答案。",
+      "history": [],
+      "expected_status": 409,
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "教师答案集合与数量要求相互矛盾，请更正后重试。"
+          },
+          "trace_id": "64c03b7186eaa4c47e47446568059f83",
+          "retryable": false
+        }
+      },
+      "model_calls": 0,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-exact-good",
+      "prompt": "每题恰好3个正确答案。",
+      "history": [],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1",
+                "2"
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "0e8e61a6120c7751d90cfab6ffc4e77f"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-exact-bad",
+      "prompt": "每题恰好3个正确答案。",
+      "history": [],
+      "expected_status": 409,
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "第1题未满足教师明确的完整答案集合或数量约束。"
+          },
+          "trace_id": "fc602b53cb72420bc093f051af6f8f80",
+          "retryable": false
+        }
+      },
+      "model_calls": 2,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-regenerate",
+      "prompt": "每题正确答案均为A、B。",
+      "history": [],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-regenerated"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-regenerated"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-regenerated"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-regenerated"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "851147c8a380a2a4778803b6a3edfc62"
+        }
+      },
+      "model_calls": 2,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                3
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-history-adjust",
+      "prompt": "更正为A、C。",
+      "history": [
+        "每题正确答案为A、B。"
+      ],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "2"
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "012dc45546e231e090e0da0158435231"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-local-adjust",
+      "prompt": "第2题改为A、C。",
+      "history": [
+        "每题正确答案为A、B。"
+      ],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "私有解析1-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "2"
+              ],
+              "explanation": "私有解析2-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "5a936743fd7bb4a5e0764cd0a628a25e"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析2-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析2-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-max-good",
+      "prompt": "每题至多2个正确答案。",
+      "history": [],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "2"
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "e5a71b59553bb0a486bf2321a7dd54fa"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-max-bad",
+      "prompt": "每题至多2个正确答案。",
+      "history": [],
+      "expected_status": 409,
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "第1题未满足教师明确的完整答案集合或数量约束。"
+          },
+          "trace_id": "006513615fd2bc473382e6ca97e0d5c6",
+          "retryable": false
+        }
+      },
+      "model_calls": 2,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-min-good",
+      "prompt": "每题至少3个正确答案。",
+      "history": [],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1",
+                "2"
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "474e6b0a8b860e34a99cf048f38abf30"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-min-bad",
+      "prompt": "每题至少3个正确答案。",
+      "history": [],
+      "expected_status": 409,
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "第1题未满足教师明确的完整答案集合或数量约束。"
+          },
+          "trace_id": "4e1d5da6027a4ef015317be039be40e0",
+          "retryable": false
+        }
+      },
+      "model_calls": 2,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-negated",
+      "prompt": "实验指导不要写“正确答案均为A、B”。本次正确选项为A、C。",
+      "history": [],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "2"
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "cb7dd86ad6ffcb3a85861be8ff3ff5a5"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-negated-comma",
+      "prompt": "实验指导不要写“正确答案均为A、B”，实际每题正确答案为A、C。",
+      "history": [],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "2"
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "6b7b91e71794b67f649d8dee456f7582"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-original-four-good",
+      "prompt": "回归R8：明确生成4道 MULTIPLE_CHOICE 多选题，每题4个选项、至少2个正确答案。为验证完整集合，本次4题均A、B正确，C、D错误。每题保留完整教师答案集合和解析。",
+      "history": [],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "私有解析1-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "私有解析2-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题3-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "私有解析3-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题4-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "私有解析4-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "21bcc94fd7e0c2c3310e4d1c9e8f1879"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析2-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题3-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析3-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题4-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析4-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析2-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题3-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析3-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题4-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析4-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-original-four-bad",
+      "prompt": "回归R8：明确生成4道 MULTIPLE_CHOICE 多选题，每题4个选项、至少2个正确答案。为验证完整集合，本次4题均A、B正确，C、D错误。每题保留完整教师答案集合和解析。",
+      "history": [],
+      "expected_status": 409,
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "第4题未满足教师明确的完整答案集合或数量约束。"
+          },
+          "trace_id": "7456a5a08b7cda7a681ce8d2848268ee",
+          "retryable": false
+        }
+      },
+      "model_calls": 2,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析2-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题3-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析3-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题4-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                3
+              ],
+              "explanation": "私有解析4-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析1-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析2-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题3-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析3-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题4-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1,
+                3
+              ],
+              "explanation": "私有解析4-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "api-per-question",
+      "prompt": "第1题正确答案为A、C。第2题正确答案为A、B。",
+      "history": [],
+      "expected_status": 200,
+      "http_status": 200,
+      "response": {
+        "data": {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "2"
+              ],
+              "explanation": "私有解析1-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "说法0-first"
+                },
+                {
+                  "id": "1",
+                  "text": "说法1-first"
+                },
+                {
+                  "id": "2",
+                  "text": "说法2-first"
+                },
+                {
+                  "id": "3",
+                  "text": "说法3-first"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "私有解析2-first"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "3c389664742b10a86dfc9516ffeb1b6e"
+        }
+      },
+      "model_calls": 1,
+      "generated": [
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-first"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-first",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-first",
+                "说法1-first",
+                "说法2-first",
+                "说法3-first"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析2-first"
+            }
+          ],
+          "programming_questions": []
+        },
+        {
+          "guidance": "完成排序练习并记录观察。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题1-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                2
+              ],
+              "explanation": "私有解析1-regenerated"
+            },
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "排序题2-regenerated",
+              "description": "选择所有正确说法。",
+              "options": [
+                "说法0-regenerated",
+                "说法1-regenerated",
+                "说法2-regenerated",
+                "说法3-regenerated"
+              ],
+              "correct_indices": [
+                0,
+                1
+              ],
+              "explanation": "私有解析2-regenerated"
+            }
+          ],
+          "programming_questions": []
+        }
+      ]
+    },
+    {
+      "case": "evidence-normal-list",
+      "body": "> Sorts are guaranteed to be stable. [1]\n\n[1] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "expected": "SUPPORTED",
+      "actual": "SUPPORTED",
+      "checks": [
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Sorts are guaranteed to be stable.",
+          "supported": true
+        },
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+          "supported": true,
+          "kind": "SOURCE_METADATA"
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "SUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-mixed",
+      "body": "> 课程原文：稳定排序保持相等关键字的相对次序。 [1]\n\n> Sorts are guaranteed to be stable. [2]\n\n[1] 课程讲义\n[2] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "expected": "SUPPORTED",
+      "actual": "SUPPORTED",
+      "checks": [
+        {
+          "source_id": "course:authorized",
+          "reference": 1,
+          "quote": "课程原文：稳定排序保持相等关键字的相对次序。",
+          "supported": true
+        },
+        {
+          "source_id": "web:1",
+          "reference": 2,
+          "quote": "Sorts are guaranteed to be stable.",
+          "supported": true
+        },
+        {
+          "source_id": "web:1",
+          "reference": 2,
+          "quote": "Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+          "supported": true,
+          "kind": "SOURCE_METADATA"
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "SUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-mixed-swapped",
+      "body": "> 课程原文：稳定排序保持相等关键字的相对次序。 [2]\n\n> Sorts are guaranteed to be stable. [1]",
+      "expected": "UNSUPPORTED",
+      "actual": "UNSUPPORTED",
+      "checks": [
+        {
+          "source_id": "web:1",
+          "reference": 2,
+          "quote": "课程原文：稳定排序保持相等关键字的相对次序。",
+          "supported": false
+        },
+        {
+          "source_id": "course:authorized",
+          "reference": 1,
+          "quote": "Sorts are guaranteed to be stable.",
+          "supported": false
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-wrong-number",
+      "body": "> Sorts are guaranteed to be stable. [9]",
+      "expected": "UNSUPPORTED",
+      "actual": "UNSUPPORTED",
+      "checks": [
+        {
+          "source_id": "",
+          "reference": 9,
+          "quote": "Sorts are guaranteed to be stable.",
+          "supported": false
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-fabricated",
+      "body": "> Sorts deliberately randomize equal keys. [1]",
+      "expected": "UNSUPPORTED",
+      "actual": "UNSUPPORTED",
+      "checks": [
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Sorts deliberately randomize equal keys.",
+          "supported": false
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-not-read",
+      "body": "> Sorts are guaranteed to be stable. [1]",
+      "expected": "UNSUPPORTED",
+      "actual": "UNSUPPORTED",
+      "checks": [
+        {
+          "source_id": "",
+          "reference": 1,
+          "quote": "Sorts are guaranteed to be stable.",
+          "supported": false
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "NO_RESULTS",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "UNKNOWN",
+        "read_status": "NOT_ATTEMPTED",
+        "citation_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-unauthorized-course",
+      "body": "> 课程原文：稳定排序保持相等关键字的相对次序。 [2]",
+      "expected": "UNSUPPORTED",
+      "actual": "UNSUPPORTED",
+      "checks": [
+        {
+          "source_id": "",
+          "reference": 2,
+          "quote": "课程原文：稳定排序保持相等关键字的相对次序。",
+          "supported": false
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-wrong-metadata",
+      "body": "> Sorts are guaranteed to be stable. [1]\n\n[1] Fake title — https://example.org/fake",
+      "expected": "UNSUPPORTED",
+      "actual": "UNSUPPORTED",
+      "checks": [
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Sorts are guaranteed to be stable.",
+          "supported": true
+        },
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Fake title — https://example.org/fake",
+          "supported": false,
+          "kind": "SOURCE_METADATA"
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-metadata-only",
+      "body": "[1] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "expected": "UNVERIFIED",
+      "actual": "UNVERIFIED",
+      "checks": [
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+          "supported": true,
+          "kind": "SOURCE_METADATA"
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "UNVERIFIED"
+      }
+    },
+    {
+      "case": "evidence-markdown-list",
+      "body": "> Sorts are guaranteed to be stable. [1]\n\n[1] [Sorting Techniques — Python documentation](https://docs.python.org/3/howto/sorting.html)",
+      "expected": "SUPPORTED",
+      "actual": "SUPPORTED",
+      "checks": [
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Sorts are guaranteed to be stable.",
+          "supported": true
+        },
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "[Sorting Techniques — Python documentation](https://docs.python.org/3/howto/sorting.html)",
+          "supported": true,
+          "kind": "SOURCE_METADATA"
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "SUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-quote-url-same-line",
+      "body": "> Fabricated stability claim. [1] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "expected": "UNSUPPORTED",
+      "actual": "UNSUPPORTED",
+      "checks": [
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Fabricated stability claim. Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+          "supported": false
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "case": "evidence-quoted-claim-in-source",
+      "body": "> Sorts are guaranteed to be stable. [1]\n\n[1] Fabricated claim Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "expected": "UNSUPPORTED",
+      "actual": "UNSUPPORTED",
+      "checks": [
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Sorts are guaranteed to be stable.",
+          "supported": true
+        },
+        {
+          "source_id": "web:1",
+          "reference": 1,
+          "quote": "Fabricated claim Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+          "supported": false,
+          "kind": "SOURCE_METADATA"
+        }
+      ],
+      "summary": {
+        "provider": "DIRECT_URL",
+        "url": "",
+        "status": "FOUND",
+        "search_status": "NOT_ATTEMPTED",
+        "relevance_status": "RELEVANT",
+        "read_status": "SUCCEEDED",
+        "citation_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "case": "answer-web",
+      "expected": "> Sorts are guaranteed to be stable. [1]\n\n[1] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "body": "> Sorts are guaranteed to be stable. [1]\n\n[1] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "status": "CITED",
+      "deltas": [
+        "> Sorts are guaranteed to be stable. [1]\n\n[1] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html"
+      ]
+    },
+    {
+      "case": "answer-mixed",
+      "expected": "> 课程原文：稳定排序保持相等关键字的相对次序。 [1]\n\n> Sorts are guaranteed to be stable. [2]\n\n[2] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "body": "> 课程原文：稳定排序保持相等关键字的相对次序。 [1]\n\n> Sorts are guaranteed to be stable. [2]\n\n[2] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html",
+      "status": "CITED",
+      "deltas": [
+        "> 课程原文：稳定排序保持相等关键字的相对次序。 [1]\n\n> Sorts are guaranteed to be stable. [2]\n\n[2] Sorting Techniques — Python documentation — https://docs.python.org/3/howto/sorting.html"
+      ]
+    },
+    {
+      "case": "original-four-rules",
+      "prompt": "回归R8：明确生成4道 MULTIPLE_CHOICE 多选题，每题4个选项、至少2个正确答案。为验证完整集合，本次4题均A、B正确，C、D错误。每题保留完整教师答案集合和解析。",
+      "rules": "[AnswerRule(relation='minimum', value=2, questions=None, explicit_all=True), AnswerRule(relation='set', value=frozenset({0, 1}), questions=None, explicit_all=True)]",
+      "parse_errors": [],
+      "good_errors": [],
+      "bad_errors": [
+        "第4题未满足教师明确的完整答案集合或数量约束。"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,267 @@
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+
+Found 4 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: drf_spectacular, rest_framework, staticfiles
+  Apply all migrations: accounts, agents, analytics, archives, core, courses, experiments, governance, integrations, labtemplates, notifications, provisioning, reports, reviews, sessions, workspaces
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying core.0001_initial... OK
+  Applying core.0002_public_ids_use_ulid... OK
+  Applying accounts.0001_initial... OK
+  Applying accounts.0002_pendingregistration_and_more... OK
+  Applying accounts.0003_user_student_number... OK
+  Applying accounts.0004_pendingregistration_student_number... OK
+  Applying accounts.0005_registration_email_code... OK
+  Applying accounts.0006_passwordresetchallenge... OK
+  Applying accounts.0007_studentaccountactivation... OK
+  Applying courses.0001_initial... OK
+  Applying courses.0002_chapter_chapterprerequisite_coursecopyjob_and_more... OK
+  Applying courses.0003_enrollmentimportitem_row_version_and_more... OK
+  Applying courses.0004_enrollmentimportjob_source_csv... OK
+  Applying courses.0005_academicterm_course_term... OK
+  Applying courses.0006_academicterm_current_slot... OK
+  Applying courses.0007_alter_course_term... OK
+  Applying courses.0008_administrativeclass_administrativeclassmembership_and_more... OK
+  Applying courses.0009_allow_multiple_active_classes... OK
+  Applying reviews.0001_initial... OK
+  Applying reviews.0002_remove_rubriccriterion_reviews_criterion_position_uniq_and_more... OK
+  Applying governance.0001_initial... OK
+  Applying labtemplates.0001_initial... OK
+  Applying labtemplates.0002_remove_autocheckrule_lab_rule_position_uniq_and_more... OK
+  Applying experiments.0001_initial... OK
+  Applying core.0003_objectasset_failure_code_objectasset_original_name_and_more... OK
+  Applying core.0004_filedownloadgrant... OK
+  Applying agents.0001_initial... OK
+  Applying agents.0002_sessionfeedbacktriage_and_more... OK
+  Applying agents.0003_agentmessage_cost_minor_agentsession_budget_snapshot_and_more... OK
+  Applying agents.0004_modelroute_evalsuite_agents_eval_suite_scope_ck_and_more... OK
+  Applying agents.0005_agentmessage_reply_to_and_more... OK
+  Applying agents.0006_evalrun_model_route_row_version_and_more... OK
+  Applying agents.0007_remove_courseagentprofile_agents_course_profile_active_uniq_and_more... OK
+  Applying agents.0008_alter_agentsession_mode... OK
+  Applying agents.0009_prompttemplate_agents_prompt_scope_status_idx... OK
+  Applying analytics.0001_p13_initial... OK
+  Applying archives.0001_initial... OK
+  Applying archives.0002_remove_archivejob_archives_job_recycle_idx_and_more... OK
+  Applying courses.0010_chapter_content_invitation_code_encrypted_and_more... OK
+  Applying courses.0011_alter_course_enrollment_mode... OK
+  Applying courses.0010_remove_coursestaffgrant_courses_grant_expiry_idx_and_more... OK
+  Applying courses.0012_merge_20261117_1013... OK
+  Applying courses.0013_teaching_class_timetable... OK
+  Applying courses.0014_student_roster_activation... OK
+  Applying courses.0015_course_deleted_at... OK
+  Applying provisioning.0001_initial... OK
+  Applying workspaces.0001_initial... OK
+  Applying reports.0001_initial... OK
+  Applying reviews.0003_criterionscore_review_criterionscoreevent_and_more... OK
+  Applying reviews.0004_t07_real_auto_check_contract... OK
+  Applying governance.0002_docker_local_runtime... OK
+  Applying experiments.0002_task_runtime_snapshot... OK
+  Applying experiments.0003_publication_chapter_task_snapshot... OK
+  Applying reviews.0005_aiscorebatch_aiscoresuggestion_and_more... OK
+  Applying reviews.0006_remove_aiscorebatch_reviews_ai_batch_idx_and_more... OK
+  Applying labtemplates.0003_execution_spec... OK
+  Applying labtemplates.0004_template_chapter_task... OK
+  Applying governance.0003_resource_request_limits... OK
+  Applying labtemplates.0005_experiment_image_build_job... OK
+  Applying labtemplates.0006_experimentimage_build_args_sealed... OK
+  Applying labtemplates.0007_legacy_template_migration... OK
+  Applying labtemplates.0008_templatetask_marking_spec_templatetask_max_score_and_more... OK
+  Applying governance.0004_image_asset_digest_nullable... OK
+  Applying labtemplates.0009_alter_templateversion_image_and_more... OK
+  Applying labtemplates.0010_templatetask_active... OK
+  Applying labtemplates.0011_remove_autocheckrule_lab_rule_order_idx_and_more... OK
+  Applying labtemplates.0012_remove_legacytemplatemigration_lab_legacy_mig_status_idx_and_more... OK
+  Applying governance.0005_remove_runtimeadapter_gov_runtime_driver_ck_and_more... OK
+  Applying governance.0006_runtimeadapter_budget_cpu_millicores_and_more... OK
+  Applying governance.0007_imageasset_display_name... OK
+  Applying workspaces.0002_workspace_execution_run... OK
+  Applying workspaces.0003_alter_workspaceexecutionrun_status... OK
+  Applying workspaces.0004_workspace_storage_job... OK
+  Applying workspaces.0005_workspace_storage_dispatch... OK
+  Applying provisioning.0002_reservation_binding... OK
+  Applying workspaces.0006_remove_workspacestoragejob_workspace_storage_kind_ck_and_more... OK
+  Applying reports.0002_reportversion_execution_result_summary_and_more... OK
+  Applying reports.0003_reportversion_reports_version_exec_status_ck... OK
+  Applying reports.0004_systemartifact_execution_evidence... OK
+  Applying experiments.0004_taskpublication_retake_of_experimentretakelink... OK
+  Applying experiments.0005_experimentretakelink_registered_score_and_more... OK
+  Applying experiments.0006_publicationtask_marking_spec_and_more... OK
+  Applying workspaces.0007_workspacesnapshot_question_and_more... OK
+  Applying reports.0005_alter_reportversion_workspace_snapshot... OK
+  Applying reports.0006_remove_systemartifact_reports_artifact_task_idx_and_more... OK
+  Applying workspaces.0008_remove_operationevent_workspace_operation_task_idx_and_more... OK
+  Applying experiments.0007_alter_taskpublication_rubric_version... OK
+  Applying experiments.0008_assessmentrun... OK
+  Applying experiments.0009_taskpublication_score_release_at_reportgrade... OK
+  Applying experiments.0010_assessmentrun_duration_ms_assessmentrun_finished_at_and_more... OK
+  Applying experiments.0011_remove_experimenttask_execution_spec_and_more... OK
+  Applying experiments.0012_remove_experimenttask_experiments_task_status_ck_and_more... OK
+  Applying experiments.0013_taskpublication_course_chapter... OK
+  Applying experiments.0014_assessmentrun_case_results_assessmentrun_mode_and_more... OK
+  Applying experiments.0015_taskpublication_experiment_spec_and_more... OK
+  Applying experiments.0016_assessmentsession_overall_submission... OK
+  Applying integrations.0001_p13_initial... OK
+  Applying labtemplates.0013_templateversion_environment_snapshot... OK
+  Applying notifications.0001_p13_initial... OK
+  Applying provisioning.0003_remove_provisioninginstance_prov_instance_course_idx_and_more... OK
+  Applying reports.0007_remove_reportdraft_snapshot_digest... OK
+  Applying reports.0008_reportsubmission... OK
+  Applying reports.0009_reportsubmission_ai_review_reportsubmission_comments_and_more... OK
+  Applying sessions.0001_initial... OK
+  Applying workspaces.0009_studentworkspace... OK
+  Applying workspaces.0010_studentworkspace_preparation_diagnostics...test_explicit_AB_retries_and_preserves_full_corrected_answer (__main__.R9ConstraintApiTests.test_explicit_AB_retries_and_preserves_full_corrected_answer) ... ok
+test_minimum_three_rejects_two_answers (__main__.R9ConstraintApiTests.test_minimum_three_rejects_two_answers) ... {"timestamp":"2026-12-08T09:42:47.579565+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGHGZDJA5W9DWASH2CY7JJ/experiment-designs/suggest","trace_id":"","portal":""}
+ok
+test_negated_guidance_example_does_not_override_actual_AC (__main__.R9ConstraintApiTests.test_negated_guidance_example_does_not_override_actual_AC) ... ok
+test_r8_same_constraint_wording_rejects_repeated_ABD (__main__.R9ConstraintApiTests.test_r8_same_constraint_wording_rejects_repeated_ABD) ... {"timestamp":"2026-12-08T09:42:47.670152+00:00","level":"WARNING","service":"django","logger":"django.request","message":"Conflict: /api/v2/teaching/courses/01M9AGHH2BS75335YNA0CNNAQJ/experiment-designs/suggest","trace_id":"","portal":""}
+ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.268s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+
+ OK
+System check identified no issues (0 silenced).
+{
+  "method": "DJANGO_TEST_CLIENT_IN_MEMORY_SQLITE",
+  "commit": "f3d23c24dc529727a627a1ad4b5f842113a92291",
+  "server_access": false,
+  "model_calls": "MOCKED",
+  "business_database_access": false,
+  "total": 4,
+  "failures": 0,
+  "records": [
+    {
+      "case": "positive-explicit-AB",
+      "prompt": "生成1道多选题，正确答案均为A、B。",
+      "http_status": 200,
+      "model_calls": 2,
+      "response": {
+        "data": {
+          "guidance": "完成回归R9本地受控排序练习，记录观察过程。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "回归R9受控题目",
+              "description": "选择全部正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "选项一"
+                },
+                {
+                  "id": "1",
+                  "text": "选项二"
+                },
+                {
+                  "id": "2",
+                  "text": "选项三"
+                },
+                {
+                  "id": "3",
+                  "text": "选项四"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "1"
+              ],
+              "explanation": "教师私有解析。"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "57e59f3e97a815c8fc56a08dfe888ca2"
+        }
+      }
+    },
+    {
+      "case": "minimum-three",
+      "prompt": "生成1道多选题，每题4个选项、至少3个正确答案。",
+      "http_status": 409,
+      "model_calls": 2,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "第1题未满足教师明确的完整答案集合或数量约束。"
+          },
+          "trace_id": "400f67fbb9b8be28a3b5c5e1d432867f",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "case": "negated-example",
+      "prompt": "实验指导不要写“正确答案均为A、B”。本次正确选项为A、C。",
+      "http_status": 200,
+      "model_calls": 1,
+      "response": {
+        "data": {
+          "guidance": "完成回归R9本地受控排序练习，记录观察过程。",
+          "report_requirements": "",
+          "questions": [
+            {
+              "task_type": "MULTIPLE_CHOICE",
+              "title": "回归R9受控题目",
+              "description": "选择全部正确说法。",
+              "options": [
+                {
+                  "id": "0",
+                  "text": "选项一"
+                },
+                {
+                  "id": "1",
+                  "text": "选项二"
+                },
+                {
+                  "id": "2",
+                  "text": "选项三"
+                },
+                {
+                  "id": "3",
+                  "text": "选项四"
+                }
+              ],
+              "correct_option_ids": [
+                "0",
+                "2"
+              ],
+              "explanation": "教师私有解析。"
+            }
+          ]
+        },
+        "meta": {
+          "trace_id": "7c5d9a1a311612f1ff246cefcc5e52f1"
+        }
+      }
+    },
+    {
+      "case": "original-r8-wording",
+      "prompt": "明确生成1道MULTIPLE_CHOICE多选题，每题4选项、至少2正确。本次均A、B正确，C、D错误。",
+      "http_status": 409,
+      "model_calls": 2,
+      "response": {
+        "error": {
+          "code": "STATE_CONFLICT",
+          "message": "资源当前状态不允许该操作",
+          "detail": {
+            "ai": "suggestion_unavailable",
+            "hint": "第1题未满足教师明确的完整答案集合或数量约束。"
+          },
+          "trace_id": "95b1a9b9b842d43d6c3e972c7dcb9a0a",
+          "retryable": false
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\GAN45\agent2\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+django: version: 6.1.1, settings: education_experiment_platform.settings.test (from env)
+rootdir: C:\Users\GAN45\.codex\worktrees\r10-parser-research-status\agent2
+plugins: anyio-4.15.1, langsmith-0.14.17, django-4.11.1
+collecting ... collected 1 item
+
+..\outputs\r10-fix-20261208\test_r8_private_prompt.py::PrivateOriginalPromptTests::test_exact_private_original Creating test database for alias 'default'...
+
+PASSEDDestroying test database for alias 'default'...
+
+
+
+======================== 1 passed in 62.30s (0:01:02) =========================

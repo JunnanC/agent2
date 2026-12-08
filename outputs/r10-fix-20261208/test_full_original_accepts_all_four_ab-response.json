@@ -1,0 +1,201 @@
+{
+  "purpose": "回归R8：明确生成4道 MULTIPLE_CHOICE 多选题，每题4个选项、至少2个正确答案。为验证完整集合，本次4题均A、B正确，C、D错误。每题保留完整教师答案集合和解析。",
+  "http_status": 200,
+  "response": {
+    "data": {
+      "guidance": "完成练习并记录观察。",
+      "report_requirements": "",
+      "questions": [
+        {
+          "task_type": "MULTIPLE_CHOICE",
+          "title": "题1-first",
+          "description": "完整题干1-first",
+          "options": [
+            {
+              "id": "0",
+              "text": "完整选项0-first"
+            },
+            {
+              "id": "1",
+              "text": "完整选项1-first"
+            },
+            {
+              "id": "2",
+              "text": "完整选项2-first"
+            },
+            {
+              "id": "3",
+              "text": "完整选项3-first"
+            }
+          ],
+          "correct_option_ids": [
+            "0",
+            "1"
+          ],
+          "explanation": "私有解析1-first"
+        },
+        {
+          "task_type": "MULTIPLE_CHOICE",
+          "title": "题2-first",
+          "description": "完整题干2-first",
+          "options": [
+            {
+              "id": "0",
+              "text": "完整选项0-first"
+            },
+            {
+              "id": "1",
+              "text": "完整选项1-first"
+            },
+            {
+              "id": "2",
+              "text": "完整选项2-first"
+            },
+            {
+              "id": "3",
+              "text": "完整选项3-first"
+            }
+          ],
+          "correct_option_ids": [
+            "0",
+            "1"
+          ],
+          "explanation": "私有解析2-first"
+        },
+        {
+          "task_type": "MULTIPLE_CHOICE",
+          "title": "题3-first",
+          "description": "完整题干3-first",
+          "options": [
+            {
+              "id": "0",
+              "text": "完整选项0-first"
+            },
+            {
+              "id": "1",
+              "text": "完整选项1-first"
+            },
+            {
+              "id": "2",
+              "text": "完整选项2-first"
+            },
+            {
+              "id": "3",
+              "text": "完整选项3-first"
+            }
+          ],
+          "correct_option_ids": [
+            "0",
+            "1"
+          ],
+          "explanation": "私有解析3-first"
+        },
+        {
+          "task_type": "MULTIPLE_CHOICE",
+          "title": "题4-first",
+          "description": "完整题干4-first",
+          "options": [
+            {
+              "id": "0",
+              "text": "完整选项0-first"
+            },
+            {
+              "id": "1",
+              "text": "完整选项1-first"
+            },
+            {
+              "id": "2",
+              "text": "完整选项2-first"
+            },
+            {
+              "id": "3",
+              "text": "完整选项3-first"
+            }
+          ],
+          "correct_option_ids": [
+            "0",
+            "1"
+          ],
+          "explanation": "私有解析4-first"
+        }
+      ]
+    },
+    "meta": {
+      "trace_id": "f182618fad262ef1c4f2e92d044ccc01"
+    }
+  },
+  "model_calls": 1,
+  "controlled_drafts": [
+    {
+      "guidance": "完成练习并记录观察。",
+      "report_requirements": "",
+      "questions": [
+        {
+          "task_type": "MULTIPLE_CHOICE",
+          "title": "题1-first",
+          "description": "完整题干1-first",
+          "options": [
+            "完整选项0-first",
+            "完整选项1-first",
+            "完整选项2-first",
+            "完整选项3-first"
+          ],
+          "correct_indices": [
+            0,
+            1
+          ],
+          "explanation": "私有解析1-first"
+        },
+        {
+          "task_type": "MULTIPLE_CHOICE",
+          "title": "题2-first",
+          "description": "完整题干2-first",
+          "options": [
+            "完整选项0-first",
+            "完整选项1-first",
+            "完整选项2-first",
+            "完整选项3-first"
+          ],
+          "correct_indices": [
+            0,
+            1
+          ],
+          "explanation": "私有解析2-first"
+        },
+        {
+          "task_type": "MULTIPLE_CHOICE",
+          "title": "题3-first",
+          "description": "完整题干3-first",
+          "options": [
+            "完整选项0-first",
+            "完整选项1-first",
+            "完整选项2-first",
+            "完整选项3-first"
+          ],
+          "correct_indices": [
+            0,
+            1
+          ],
+          "explanation": "私有解析3-first"
+        },
+        {
+          "task_type": "MULTIPLE_CHOICE",
+          "title": "题4-first",
+          "description": "完整题干4-first",
+          "options": [
+            "完整选项0-first",
+            "完整选项1-first",
+            "完整选项2-first",
+            "完整选项3-first"
+          ],
+          "correct_indices": [
+            0,
+            1
+          ],
+          "explanation": "私有解析4-first"
+        }
+      ],
+      "programming_questions": []
+    }
+  ]
+}
