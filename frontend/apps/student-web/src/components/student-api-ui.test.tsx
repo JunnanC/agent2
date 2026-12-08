@@ -11,6 +11,7 @@ import { EnrollmentExit } from "./enrollment-exit";
 import { LearningHistory } from "./learning-history";
 import { CourseAgent, StudentAgent } from "./course-agent";
 import type { ReactNode } from "react";
+import directResearch from "./__fixtures__/r10-direct-research.json";
 
 vi.mock("@edu/api-client", () => ({
   studentApi: { enrollment: vi.fn(), myEnrollments: vi.fn(), dropCheck: vi.fn(), dropEnrollment: vi.fn(), withdrawEnrollment: vi.fn() },
@@ -88,6 +89,44 @@ describe("学生课程接口入口", () => {
 });
 
 describe("课程与实验助手", () => {
+  it.each(directResearch.cases)("renders persisted direct research response: $case", async (record) => {
+    // Captured from actual research_answer -> persistence -> message_data -> JSONRenderer.
+    // Only the HTTP transport is mocked here; state is not assembled by this UI test.
+    const reply = record.response as AgentMessage;
+    const hints: Record<string, string | null> = {
+      "direct-success": "已读取网页资料并结合问题整理回答。",
+      "direct-failure": "未能读取网页正文；本次回答没有可核验的网页依据。",
+      "direct-unrelated": "未找到与本次问题相关的正文依据；已读取的无关页面不能支持回答。",
+      "direct-unsupported": "已读取网页，但本次回答的引用尚未获得正文核验支持。",
+      "direct-mixed": "已读取网页资料并结合问题整理回答。",
+      "direct-partial": "部分网页读取失败；已核对引用与成功读取的相关正文。",
+      "course-only": null,
+    };
+    expect(reply.web_search).toBeNull();
+    expect(record.search_calls).toBe(0);
+    vi.mocked(agentApi.messages).mockResolvedValue(list([reply]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: record.prompt } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    const hint = hints[record.case];
+    if (hint) expect(await screen.findByText(hint)).toBeVisible();
+    else {
+      expect(await screen.findByText("课程正文：Python是一种编程语言。 [1]")).toBeVisible();
+      expect(screen.queryByText(/已读取网页|联网搜索|未能读取网页|搜索结果/)).not.toBeInTheDocument();
+    }
+    if (record.case === "direct-mixed") {
+      fireEvent.click(screen.getByText("课程资料来源（1）"));
+      fireEvent.click(screen.getByText("网页资料来源（1）"));
+      expect(screen.getByText("[1] 课程讲义")).toBeVisible();
+      expect(screen.getByRole("link", { name: "Python documentation" }).parentElement)
+        .toHaveTextContent("[2] Python documentation");
+    }
+    if (["direct-failure", "direct-unrelated", "direct-unsupported"].includes(record.case)) {
+      expect(screen.queryByText("已读取网页资料并结合问题整理回答。")).not.toBeInTheDocument();
+    }
+  });
+
   it("教师更换配置后可重新建立实验对话", async () => {
     const client = show(<CourseAgent courseId="course-1" taskId="task-1" />);
     client.setQueryData(keys.activeAgentSession("course-1", "task-1"), "old-session");

@@ -72,7 +72,9 @@ class ResearchProtocolTests(SimpleTestCase):
         research.search.assert_not_called()
         research.read.assert_called_once_with(url)
         assert research.sources()[0]["url"] == url
-        assert research.summary() is None  # A direct read must not claim a search happened.
+        assert research.summary()['search_status'] == 'NOT_ATTEMPTED'
+        assert research.summary()['provider'] == 'DIRECT_URL'
+        assert research.summary()['read_status'] == 'SUCCEEDED'
         assert research.calls == [{"name": "read_web_page", "status": "SUCCEEDED",
                                    "source_id": "web:1"}]
         assert received == [reply.body]

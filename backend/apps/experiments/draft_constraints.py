@@ -102,7 +102,7 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
             remainder = remainder[:match.start()] + " " * len(match[0]) + remainder[match.end():]
         suspicious = (
             re.search(r"(?:" + _RELATION + r")\s*" + _NUMBER + r"\s*个?.{0,12}正确", remainder)
-            or re.search(_SUBJECT + r"\s*(?:均|都)?\s*(?:为|是|=|：|:)", remainder)
+            or re.search(r"(?:" + _SUBJECT + r")\s*(?:均|都)?\s*(?:为|是|=|：|:)", remainder)
             or re.search(r"[A-Z](?:[、,，][A-Z])+.{0,6}(?:正确|错误)", remainder)
         )
         if suspicious:

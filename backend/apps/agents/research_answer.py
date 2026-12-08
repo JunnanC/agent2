@@ -64,7 +64,7 @@ def research_answer(
         if len(research.calls) >= research.max_calls or max_tokens - used < 384:
             break
         choice = "read_web_page" if research.needs_read else "search_web" if (
-            not context and not research.last_query and not research.pages
+            not context and not requested_urls and not research.last_query and not research.pages
         ) else "auto"
         planner = model.bind(
             model=model_name, max_tokens=min(256, max_tokens - used - 256), timeout=timeout,
