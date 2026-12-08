@@ -20,6 +20,7 @@ from apps.labtemplates.questions import QUESTION_TYPES
 from .assessment_views import AssessmentResponseSerializer
 from .design import normalized_design
 from .design_privacy import validate_student_text
+from .draft_constraints import constraint_errors
 from .environments import (
     TOOLCHAINS,
     approved_resources,
@@ -454,6 +455,23 @@ class ExperimentDraftSuggestionView(APIView):
                     **data,
                 },
             )
+            violations = constraint_errors(draft, data['purpose'])
+            if violations:
+                draft = structured_lab_response(
+                    LabDraft,
+                    system=(
+                        "重新生成完整实验草稿，严格遵守教师要求。前次题目的正确集合/数量不符合约束。"
+                        "必须重新设计题干、全部选项及解析，确保只有指定集合正确；"
+                        "不得截断答案、删除正确项或只改答案而保留矛盾语义。"
+                        "correct_indices从零编号，完整保留私有答案和explanation。"
+                        "guidance及所有学生可见文字不得泄露答案集合、教师解析或隐藏用例。"
+                        "隐藏数据只写hidden_cases，报告要求留空。"
+                    ),
+                    data={**data, 'validation_errors': violations,
+                          'previous_draft': draft.model_dump(mode='json')},
+                )
+                if constraint_errors(draft, data['purpose']):
+                    raise ValueError('Explicit answer constraint not satisfied')
             questions = []
             for item in draft.questions[: data["choice_count"]]:
                 options = [

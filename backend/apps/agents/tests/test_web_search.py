@@ -260,6 +260,43 @@ class PublicWebPageTests(SimpleTestCase):
 
 
 class CourseResearchToolTests(SimpleTestCase):
+    def test_unrelated_search_results_are_not_relevant_or_supported(self):
+        rows = [
+            RetrievalCandidate("web:bing:1", "Download Python", "Release downloads", 0,
+                               url="https://www.python.org/downloads/"),
+            RetrievalCandidate("web:bing:2", "Python tutorial", "Language tutorial", 0,
+                               url="https://www.runoob.com/python/python-tutorial.html"),
+        ]
+        research = CourseResearch(
+            search=lambda *args, **kwargs: SearchResults(rows, provider="BING"),
+            read=lambda url: WebPage(
+                url, "unrelated", "This page has no sorting stability content."
+            ),
+        )
+        research.prompt = "请查找 Python sorted 排序稳定性官方文档"
+        result = research.execute("search_web", {"query": "Python sorted stable documentation"})
+        assert result["results"] and result["results"][0]["relevance_status"] == "DISCOVERY_ONLY"
+        for item in result["results"]:
+            research.execute("read_web_page", {"source_id": item["source_id"]})
+        assert research.summary()["relevance_status"] == "NO_RELEVANT_RESULTS"
+        assert research.summary()["citation_status"] == "NOT_CITED"
+
+    def test_citation_support_requires_verbatim_relevant_body(self):
+        url = "https://docs.example/sorting"
+        row = RetrievalCandidate("web:bing:1", "Sorting HOWTO", "stable sort", 0, url=url)
+        research = CourseResearch(search=lambda *args, **kwargs: [row], read=lambda _: WebPage(
+            url, "Sorting HOWTO", "Sorts are guaranteed to be stable."
+        ))
+        research.prompt = "Python sorted stability"
+        research.execute("search_web", {"query": research.prompt})
+        research.execute("read_web_page", {"source_id": "web:1"})
+        assert research.validate_answer(
+            "原文：[1] Sorts are guaranteed to be stable."
+        ) == "SUPPORTED"
+        assert research.validate_answer(
+            "原文：[1] Python always sorts in parallel."
+        ) == "UNSUPPORTED"
+
     def test_unrelated_search_results_trigger_bounded_query_rewrites(self):
         relevant = RetrievalCandidate(
             "web:bing:1", "Sorting Techniques", "Python sorting stability documentation", 0,

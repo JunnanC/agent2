@@ -336,6 +336,17 @@ def message_data(item: Any) -> dict[str, Any]:
         ],
         "web_sources": web_sources,
         "web_search": (trace.scope_snapshot or {}).get("web_search") if trace else None,
+        "research_status": (trace.scope_snapshot or {}).get("research_status") if trace else None,
+        "research_diagnostics": {
+            "message_id": item.public_id, "trace_id": item.trace_id,
+            "steps": redact([
+                {key: value for key, value in step.items() if key in {
+                    "operation", "source_id", "query", "provider", "status", "result_urls",
+                    "result_count", "relevance_status", "read_status", "error_code", "url",
+                    "discovered_from",
+                }} for step in (trace.scope_snapshot or {}).get("research_diagnostics", [])
+            ]),
+        } if trace else None,
         "tool_calls": [
             tool_call_data(call)
             for call in item.tool_calls.select_related("session", "state").order_by("created_at")

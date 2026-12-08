@@ -38,7 +38,8 @@ def sync_drafts(runtime: WorkspaceRuntime, container: Any, workspace: StudentWor
         StudentWorkspace,
         pk=workspace.pk,
         expected_version=workspace.row_version,
-        changes={"synced_at": timestamp, "status": StudentWorkspace.Status.RUNNING},
+        changes={"synced_at": timestamp, "status": StudentWorkspace.Status.RUNNING,
+                 "preparation_error": ""},
     )
 
 
@@ -59,16 +60,21 @@ def sync_student_workspace(workspace_id: int) -> None:
                     changes={"status": StudentWorkspace.Status.EXPIRED},
                 )
             return
+        stage = "WORKSPACE_PREPARE_FAILED"
         try:
             with workspace_runtime(workspace) as runtime:
-                sync_drafts(runtime, runtime.ensure(), workspace)
+                container = runtime.ensure()
+                stage = "WORKSPACE_DRAFT_SYNC_FAILED"
+                sync_drafts(runtime, container, workspace)
         except Exception:
-            logger.exception("Student workspace could not be prepared", extra={"id": workspace_id})
+            logger.exception("Student workspace could not be prepared", extra={
+                "id": workspace_id, "trace_id": workspace.preparation_trace_id, "stage": stage,
+            })
             compare_and_swap(
                 StudentWorkspace,
                 pk=workspace.pk,
                 expected_version=workspace.row_version,
-                changes={"status": StudentWorkspace.Status.FAILED},
+                changes={"status": StudentWorkspace.Status.FAILED, "preparation_error": stage},
             )
 
 

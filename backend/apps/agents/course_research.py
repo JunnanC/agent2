@@ -4,9 +4,10 @@ import re
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urljoin, urlsplit
 
 from .ports import RetrievalCandidate
+from .research_evidence import navigation_link, normalized, quote_spans, relevant, terms
 from .web_pages import PageReadError, WebPage, read_web_page
 from .web_search import SearchUnavailable, baidu_search, search_url
 
@@ -30,31 +31,17 @@ def _result_relevance(query: str, row: RetrievalCandidate) -> int:
 
 
 def _is_relevant(query: str, row: RetrievalCandidate) -> bool:
-    if len(_query_terms(query)) <= 1:
-        return True
-    score = _result_relevance(query, row)
-    if score >= 2:
-        return True
-    # A single distinctive hit is useful for short or mixed-language queries,
-    # but generic provider landing pages must not count as related results.
-    parsed = urlsplit(row.url)
-    return score == 1 and parsed.path not in {"", "/"} and row.title.lower() not in {
-        "welcome to python.org", "python.org", "python 3.15.2 documentation",
-    }
+    return relevant(query, row)
 
 
 def _query_variants(query: str) -> list[str]:
     """Return bounded rewrites for a search page that returned unrelated hits."""
     variants = [query.strip()[:200]]
     lowered = query.lower()
-    if "python" in lowered and any(
-        word in lowered for word in ("sorted", "sorting", "stable", "sort")
-    ):
-        variants.extend([
-            "Python sorting stability stable sort documentation",
-            'Python "Sorts are guaranteed to be stable" documentation',
-            "site:docs.python.org Python sorting stable",
-        ])
+    if any(word in lowered for word in ('sorted', 'sorting', 'stable', 'sort', '排序', '稳定')):
+        unquoted = re.sub(r'["“”]', '', query).strip()
+        keywords = ' '.join(dict.fromkeys(re.findall(r'[a-zA-Z][a-zA-Z_]+', unquoted)))
+        variants.extend([unquoted, f'{keywords} documentation'[:200]])
     return list(dict.fromkeys(variants))[:3]
 
 
@@ -79,7 +66,9 @@ RESEARCH_TOOLS = [
 
 
 class CourseResearch:
-    max_calls = 6
+    max_calls = 8
+    max_searches = 3
+    max_reads = 5
 
     def __init__(
         self, *, citation_offset: int = 0,
@@ -97,15 +86,28 @@ class CourseResearch:
         self.last_provider = "BAIDU"
         self.last_error = ""
         self.diagnostics: list[dict[str, Any]] = []
+        self.prompt = ""
+        self.page_relevance: dict[str, bool] = {}
+        self.citation_checks: list[dict[str, Any]] = []
+        self.citation_status = "NOT_CITED"
+        self.search_count = 0
+        self.origin: dict[str, str] = {}
+
+    def next_source_id(self) -> str:
+        return max((key for key in self.results if key not in self.attempted),
+                   key=lambda key: _is_relevant(
+                       self.prompt or self.last_query, self.results[key]))
 
     @property
     def needs_read(self) -> bool:
-        return not self.pages and any(key not in self.attempted for key in self.results)
+        return (not any(self.page_relevance.values()) and len(self.attempted) < self.max_reads
+                and any(key not in self.attempted for key in self.results))
 
     def add_requested_urls(self, prompt: str) -> list[dict[str, str]]:
         """Student-supplied URLs may be read with the same SSRF checks as search hits."""
         from .web_search import _public_link
 
+        self.prompt = prompt
         requested = []
         for match in re.finditer(r'https?://[^\s<>"，。；、（）\]]+', prompt):
             url = match.group().rstrip(".,;:!?)]}")
@@ -143,8 +145,16 @@ class CourseResearch:
             self.last_query = query.strip()
             self.last_error = ""
             rows = []
+            discovery_rows = []
+            start = len(self.diagnostics)
+            if self.search_count >= self.max_searches:
+                call['error_code'] = 'search_limit_reached'
+                return {'results': [], 'error': 'search_limit_reached'}
             search_error: SearchUnavailable | Exception | None = None
             for attempt, query in enumerate(_query_variants(self.last_query), 1):
+                if self.search_count >= self.max_searches:
+                    break
+                self.search_count += 1
                 diagnostic: dict[str, Any] = {
                     "query": query, "provider": self.last_provider, "status": "FAILED",
                     "result_urls": [], "relevance_status": "UNKNOWN",
@@ -157,13 +167,18 @@ class CourseResearch:
                     diagnostic["provider"] = provider
                     diagnostic["status"] = "SUCCEEDED"
                     diagnostic["result_urls"] = [row.url for row in candidate_rows[:3]]
-                    relevant = [row for row in candidate_rows if _is_relevant(query, row)]
-                    if relevant:
+                    discovery_rows.extend(candidate_rows[:3])
+                    relevant_rows = [row for row in candidate_rows
+                                     if _is_relevant(self.prompt or self.last_query, row)]
+                    diagnostic["result_count"] = len(candidate_rows)
+                    if relevant_rows:
                         diagnostic["relevance_status"] = "RELEVANT"
-                        rows = relevant
+                        rows = relevant_rows
                         self.diagnostics.append(diagnostic)
                         break
                     diagnostic["relevance_status"] = "NO_RELEVANT_RESULTS"
+                    if not candidate_rows:
+                        diagnostic["status"] = "NO_RESULTS"
                     self.diagnostics.append(diagnostic)
                 except Exception as exc:
                     search_error = exc
@@ -176,7 +191,7 @@ class CourseResearch:
                         break
             if not rows and search_error is not None and all(
                 item.get("status") == "FAILED"
-                for item in self.diagnostics[-len(_query_variants(self.last_query)):]
+                for item in self.diagnostics[start:]
             ):
                 exc = search_error
                 self.last_error = (
@@ -188,14 +203,10 @@ class CourseResearch:
                 call["provider"] = self.last_provider
                 return {"results": [], "error": "search_unavailable", "code": self.last_error,
                         "message": "搜索服务暂时不可用，本次查询失败，不能据此声称没有相关资料。"}
+            # At most two nonmatching pages can supply actual navigation links.
+            # These remain discovery hints and never count as relevant evidence.
             if not rows:
-                call["status"] = "NO_RELEVANT_RESULTS"
-                call["provider"] = self.last_provider
-                return {
-                    "results": [],
-                    "message": "搜索已完成，但未找到与问题相关的资料；可改写查询后继续。",
-                }
-            self.last_provider = getattr(rows, "provider", "BAIDU")
+                rows = list({row.url: row for row in discovery_rows}.values())[:2]
             found = []
             for row in rows[:3]:
                 self.last_provider = "BING" if row.source_version_id.startswith("web:bing:") \
@@ -206,11 +217,15 @@ class CourseResearch:
                 key = known or f"web:{len(self.results) + 1}"
                 if not known:
                     self.results[key] = replace(row, source_version_id=key)
+                    self.origin[key] = "SEARCH"
                 found.append({"source_id": key, "reference": self.reference(key),
-                              "title": row.title, "snippet": row.snippet, "url": row.url})
+                              "title": row.title, "snippet": row.snippet, "url": row.url,
+                              "relevance_status": "CANDIDATE" if _is_relevant(
+                                  self.prompt or self.last_query, row) else "DISCOVERY_ONLY"})
             call["status"] = "SUCCEEDED" if found else "NO_RESULTS"
             call["provider"] = self.last_provider
-            message = "请读取相关网页正文后总结。" if found else "未找到资料。"
+            message = ("候选尚未核实；读取正文，若不相关仅可沿实际页面链接继续有限发现。"
+                       if found else "未找到相关资料。")
             return {"results": found, "message": message}
         if name == "read_web_page":
             source_id = arguments.get("source_id")
@@ -221,21 +236,26 @@ class CourseResearch:
                 return {"source_id": source_id, "error": "already_attempted",
                         "message": "这个结果已尝试读取，请回答或读取其他结果。"}
             self.attempted.add(source_id)
+            if len(self.attempted) > self.max_reads:
+                return {"error": "page_limit_reached"}
             if source_id not in self.pages:
-                if len(self.pages) >= 3:
-                    return {"error": "page_limit_reached"}
                 try:
                     page = self.read(self.results[source_id].url)
-                except PageReadError as exc:
-                    call["error_code"] = str(exc)
-                    self._record_read_diagnostic(source_id, "FAILED", str(exc))
-                    return {"source_id": source_id, "error": str(exc),
+                except Exception as exc:
+                    code = str(exc) if isinstance(exc, PageReadError) else 'read_failed'
+                    call["error_code"] = code
+                    self._record_read_diagnostic(source_id, "FAILED", code)
+                    return {"source_id": source_id, "error": code,
                             "message": "未取得网页正文，不能声称已阅读全文。可尝试其他结果。"}
                 self.pages[source_id] = replace(
                     self.results[source_id], title=page.title or self.results[source_id].title,
                     snippet=page.text, url=page.url,
                 )
+                self.page_relevance[source_id] = relevant(
+                    self.prompt or self.last_query, self.pages[source_id], body=True,
+                )
                 self._record_read_diagnostic(source_id, "SUCCEEDED", "", page.text)
+                discovered = self._discover(page)
             call["status"] = "SUCCEEDED"
             page_row = self.pages[source_id]
             return {
@@ -245,6 +265,9 @@ class CourseResearch:
                 "url": page_row.url,
                 "content": page_row.snippet,
                 "evidence": self._evidence(page_row),
+                "relevance_status": "RELEVANT" if self.page_relevance[source_id]
+                else "NO_RELEVANT_RESULTS",
+                "discovered_links": discovered,
             }
         return {"error": "unsupported_tool"}
 
@@ -254,44 +277,104 @@ class CourseResearch:
     def sources(self) -> list[dict[str, Any]]:
         return [
             {"title": row.title, "snippet": row.snippet[:6000], "evidence": self._evidence(row),
-             "url": row.url, "reference": self.reference(key)}
+             "url": row.url, "reference": self.reference(key),
+             "relevance_status": "RELEVANT" if self.page_relevance.get(key)
+             else "NO_RELEVANT_RESULTS",
+             "citations": [check for check in self.citation_checks
+                           if check["source_id"] == key]}
             for key, row in self.pages.items()
         ]
 
     def _evidence(self, row: RetrievalCandidate) -> str:
-        terms = _query_terms(self.last_query)
+        query_terms = terms(self.prompt or self.last_query)
         paragraphs = [
             part.strip() for part in re.split(r"\n{2,}|(?<=[.!?。！？])\s+", row.snippet)
             if part.strip()
         ]
-        matches = [part for part in paragraphs if any(term in part.lower() for term in terms)]
-        return "\n\n".join(matches[:8])[:6000] or row.snippet[:1200]
+        matches = sorted(paragraphs, key=lambda part: len(terms(part) & query_terms), reverse=True)
+        quoted = [check["quote"] for check in self.citation_checks
+                  if check.get("supported") and self.results[check["source_id"]].url == row.url]
+        return "\n\n".join(dict.fromkeys([*quoted, *matches[:8]]))[:6000]
+
+    def _discover(self, page: WebPage) -> list[dict[str, Any]]:
+        from .web_search import _public_link
+
+        links = []
+        candidates = sorted(page.links, key=lambda link: _is_relevant(
+            self.prompt or self.last_query, RetrievalCandidate('', link[1], '', 0)), reverse=True)
+        for href, label in candidates:
+            url = urldefrag(urljoin(page.url, href))[0]
+            if (len(self.results) >= 9 or not _public_link(url)
+                    or any(row.url == url for row in self.results.values())
+                    or not navigation_link(self.prompt or self.last_query, label, url)):
+                continue
+            key = f"web:{len(self.results) + 1}"
+            self.results[key] = RetrievalCandidate(key, label, '', 0, url=url)
+            self.origin[key] = page.url
+            links.append({"source_id": key, "title": label, "url": url,
+                          "reference": self.reference(key)})
+            if len(links) >= 3:
+                break
+        return links
+
+    def validate_answer(self, body: str) -> str:
+        """Only a cited, verbatim quote in relevant read text proves web support."""
+        self.citation_checks = []
+        refs = {int(value) for value in re.findall(r'\[(\d+)\]', body)}
+        quotes = quote_spans(body)
+        for quote, ref in quotes:
+            key = next((key for key in self.pages if self.reference(key) == ref), None)
+            supported = bool(key and self.page_relevance.get(key)
+                             and normalized(quote) in normalized(self.pages[key].snippet))
+            self.citation_checks.append({"source_id": key or "", "reference": ref,
+                                         "quote": quote, "supported": supported})
+        known = {self.reference(key) for key in self.pages if self.page_relevance.get(key)}
+        invalid = refs - known - set(range(1, self.offset + 1))
+        if invalid or any(not item["supported"] for item in self.citation_checks):
+            self.citation_status = "UNSUPPORTED"
+        elif self.citation_checks:
+            self.citation_status = "SUPPORTED"
+        else:
+            self.citation_status = "UNVERIFIED" if refs & known else "NOT_CITED"
+        return self.citation_status
 
     def _record_read_diagnostic(self, source_id: str, status: str, error: str,
                                 evidence: str = "") -> None:
-        for item in reversed(self.diagnostics):
-            if source_id in item.get("result_urls", []):
-                item["read_status"] = status
-                if error:
-                    item["read_error"] = error
-                if evidence:
-                    item["evidence"] = evidence[:6000]
-                return
+        row = self.results[source_id]
+        self.diagnostics.append({
+            "operation": "READ", "source_id": source_id, "url": row.url,
+            "provider": "WEB_PAGE", "status": status, "read_status": status,
+            "relevance_status": ("RELEVANT" if self.page_relevance.get(source_id)
+                                 else "NO_RELEVANT_RESULTS") if evidence else "UNKNOWN",
+            "error_code": error, "discovered_from": self.origin.get(source_id, "DIRECT_URL"),
+        })
 
     def summary(self) -> dict[str, str] | None:
         if not self.last_query:
             return None
-        status = "FOUND" if self.pages else "READ_FAILED" if self.results else (
-            "FAILED" if self.last_error else "NO_RESULTS"
-        )
-        summary = {"provider": self.last_provider,
-                   "url": search_url(self.last_query, self.last_provider), "status": status}
-        summary["search_status"] = "FAILED" if self.last_error else "SUCCEEDED"
-        summary["relevance_status"] = "RELEVANT" if self.results else "NO_RELEVANT_RESULTS"
-        summary["read_status"] = (
-            "SUCCEEDED" if self.pages else "FAILED" if self.results else "NOT_ATTEMPTED"
-        )
-        summary["citation_status"] = "SUPPORTED" if self.pages else "UNSUPPORTED"
+        searches = [item for item in self.diagnostics if "query" in item
+                    and item.get("provider") != "DIRECT_URL"]
+        successes = [item for item in searches if item["status"] != "FAILED"]
+        failures = [item for item in searches if item["status"] == "FAILED"]
+        reads = [item for item in self.diagnostics if item.get("operation") == "READ"]
+        search_status = ("PARTIAL" if successes and failures else "SUCCEEDED" if successes
+                         else "FAILED" if failures else "NOT_ATTEMPTED")
+        has_relevant = any(self.page_relevance.values())
+        relevance = ("RELEVANT" if has_relevant else "NO_RELEVANT_RESULTS" if self.pages
+                     or successes or failures else "UNKNOWN")
+        read_status = ("PARTIAL" if self.pages and any(item["status"] == "FAILED" for item in reads)
+                       else "SUCCEEDED" if self.pages else "FAILED" if reads else "NOT_ATTEMPTED")
+        status = ("FOUND" if has_relevant else "READ_FAILED" if read_status == "FAILED"
+                  else "FAILED" if not successes and failures else "NO_RELEVANT_RESULTS"
+                  if any(item.get("result_count") for item in successes) or self.pages
+                  else "NO_RESULTS")
+        summary = {"provider": self.last_provider if self.last_query else "DIRECT_URL",
+                   "url": search_url(self.last_query, self.last_provider)
+                   if self.last_query else "", "status": status}
+        summary["search_status"] = search_status
+        summary["relevance_status"] = relevance
+        summary["read_status"] = read_status
+        summary["citation_status"] = self.citation_status if self.pages else "UNSUPPORTED"
         if self.last_error:
             summary["error_code"] = self.last_error
         return summary

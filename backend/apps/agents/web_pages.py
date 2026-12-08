@@ -87,7 +87,8 @@ class _Document(HTMLParser):
         hidden = tag in self.dropped or "hidden" in attributes or \
             attributes.get("aria-hidden") == "true"
         hidden = hidden or bool(self.stack and self.stack[-1][1])
-        if tag == "a" and not hidden:
+        if tag == "a" and not any(item[0] in {"script", "style", "noscript"}
+                                  for item in self.stack):
             self._anchor_href = attributes.get("href") or ""
             self._anchor_text = []
         if tag not in self.void:
@@ -117,14 +118,14 @@ class _Document(HTMLParser):
             self.main.append("\n")
 
     def handle_data(self, data: str) -> None:
+        if self._anchor_href:
+            self._anchor_text.append(data)
         if self.stack and self.stack[-1][1]:
             return
         if any(tag == "title" for tag, _ in self.stack):
             self.title.append(data)
             return
         self.text.append(data)
-        if self._anchor_href:
-            self._anchor_text.append(data)
         if any(tag in {"main", "article"} for tag, _ in self.stack):
             self.main.append(data)
 
@@ -158,7 +159,7 @@ def read_web_page(url: str) -> WebPage:
                 url = urljoin(url, location)
                 continue
             if response.status != 200:
-                raise PageReadError("page_unavailable")
+                raise PageReadError(f"http_{response.status}")
             content_type = response.getheader("Content-Type", "")
             if content_type.split(";", 1)[0].strip().lower() not in {
                 "text/html", "application/xhtml+xml", "text/plain",
@@ -188,6 +189,8 @@ def read_web_page(url: str) -> WebPage:
             return WebPage(url=url, title="".join(parser.title).strip()[:180],
                            text=text.strip()[:MAX_PAGE_CHARS],
                            links=tuple(parser.links[:200]))
+        except TimeoutError as exc:
+            raise PageReadError("read_timeout") from exc
         except (OSError, LookupError) as exc:
             raise PageReadError("page_unavailable") from exc
         finally:

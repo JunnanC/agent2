@@ -879,6 +879,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     research = CourseResearch(
         citation_offset=len(safe_candidates), search=baidu_search, read=read_web_page,
     )
+    research.prompt = user_message.body
     gateway = ApprovedModelGateway()
     from .streaming import write_snapshot
 
@@ -910,6 +911,9 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     session.student.refresh_from_db(fields=["last_login_at"])
     if not current_messages(session).filter(pk=user_message.pk).exists():
         return user_message
+    support = research.validate_answer(reply.body)
+    cited_course = any(f"[{index}]" in reply.body
+                       for index in range(1, len(safe_candidates) + 1))
     assistant = AgentMessage.objects.create(
         session=session,
         reply_to=user_message,
@@ -918,7 +922,8 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
         body_digest=_digest(reply.body),
         token_count=reply.token_count,
         cost_minor=reply.cost_minor,
-        citation_status=reply.citation_status,
+        citation_status="CITED" if support == "SUPPORTED" or cited_course
+        else "NO_RELIABLE_SOURCE",
         status=AgentMessage.Status.COMPLETE,
         trace_id=trace_id,
     )
@@ -933,7 +938,8 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
             "course_id": session.course.public_id,
             "task_id": session.task.public_id if session.task else None,
             "web_sources": web_sources,
-            "web_search": research.summary(),
+            "web_search": research.summary() if research.last_query else None,
+            "research_status": research.summary(),
             "research_tools": research.calls,
             "research_diagnostics": research.diagnostics,
         },

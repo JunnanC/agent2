@@ -14,6 +14,22 @@ const toolStates: Record<string, string> = {
 };
 const noMessages: AgentMessage[] = [];
 
+function researchHint(message: AgentMessage): string | null {
+  const state = message.research_status ?? message.web_search;
+  if (!state) return null;
+  if (state.citation_status === "SUPPORTED" && state.relevance_status === "RELEVANT"
+      && message.citation_status === "CITED"
+      && message.web_sources?.some((source) => source.citations?.some((citation) => citation.supported))) {
+    return state.read_status === "PARTIAL" ? "部分网页读取失败；已核对引用与成功读取的相关正文。"
+      : "已读取网页资料并结合问题整理回答。";
+  }
+  if (state.search_status === "FAILED" || state.status === "FAILED") return "联网搜索服务暂时不可用，本次查询失败，请稍后重试。";
+  if (state.status === "NO_RESULTS") return "搜索请求已完成，未返回结果。";
+  if (state.relevance_status === "NO_RELEVANT_RESULTS") return "未找到与本次问题相关的正文依据；已读取的无关页面不能支持回答。";
+  if (state.read_status === "SUCCEEDED" || state.read_status === "PARTIAL") return "已读取网页，但本次回答的引用尚未获得正文核验支持。";
+  return "已找到搜索结果，但未能读取可核验正文；本次回答不把搜索摘要当作网页原文。";
+}
+
 // POST acknowledges a USER message; the ASSISTANT reply arrives asynchronously.
 function agentReplyPending(messages: AgentMessage[]): boolean {
   const lastUserIndex = messages.findLastIndex((message) => message.role === "USER");
@@ -185,17 +201,14 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
           {message.status === "FAILED" && <p role="alert">回复生成失败，可重新提问。</p>}
           {message.citations.length > 0 && <details className="agent-citations"><summary>课程资料来源（{message.citations.length}）</summary>{message.citations.map((citation, index) => <div className="item" key={citation.public_id}><div><strong>[{index + 1}] {citation.title}</strong><p>{citation.accessible ? citation.snippet : "引用内容暂不可访问"}</p></div>
             {citation.accessible && citation.asset_id && <Button size="sm" disabled={download.isPending} onClick={() => download.mutate(citation.asset_id!)}>下载引用</Button>}</div>)}</details>}
-          {message.web_search && message.web_search.status !== "NO_RESULTS" && <p className="subtle">{message.web_search.status === "FOUND" && message.web_search.citation_status === "SUPPORTED"
-            ? "已读取网页资料并结合问题整理回答。" : message.web_search.status === "FAILED"
-              ? "联网搜索服务暂时不可用，本次查询失败，请稍后重试。"
-              : "已找到搜索结果，但未能读取可核验正文；本次回答不把搜索摘要当作网页原文。"}
-          </p>}
+          {researchHint(message) && <p className="subtle">{researchHint(message)}</p>}
           {!!message.web_sources?.length && <details className="agent-citations">
             <summary>网页资料来源（{message.web_sources.length}）</summary>
             {message.web_sources.map((source, index) => <div className="item" key={`${message.public_id}-web-${index}`}><div>
               <strong>{source.reference != null && `[${source.reference}] `}{/^https?:\/\//.test(source.url)
                 ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a> : source.title}</strong>
               <p>{source.snippet}</p>
+              {source.citations?.filter((citation) => citation.supported).map((citation, i) => <blockquote key={i}>{citation.quote}</blockquote>)}
             </div></div>)}
           </details>}
           {message.tool_calls.map((tool) => <div className="section" key={tool.public_id}>
