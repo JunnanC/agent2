@@ -24,7 +24,6 @@
 | `.venv Python -m pytest -q` R9新增两文件（最初输入） | 1 | 5 failed；其中3个接口缺幂等键，是测试输入问题，不把这3项当产品复现证据。`before.txt` |
 | R8提交 `d438bed` 上运行正式新增测试（加入幂等键后） | 1 | 7 failed、2 passed：R8措辞/至少数/否定示例各失败，来源列表与课程引句失败。`r8-baseline-repro.txt` |
 | 后端 pytest：web_search/research_protocol/streaming/lab_agent/r9_evidence/direct_experiment/workspace_assessment/r9_constraints | 0 | 102 passed，`backend-final5.txt`；R8引句格式兼容回归先失败再修复，前次 `backend-final.txt` 保留 |
-| 后端 pytest R9两文件 | 0 | 26 passed，`r9-final.txt` |
 | 后端 pytest r9_constraints（补题号、矛盾数量） | 0 | 20 passed，`constraints-final2.txt` |
 | `npm.cmd test -- apps/student-web/src/components/student-api-ui.test.tsx apps/student-web/src/pages/assessment.test.tsx` | 0 | 26 passed，`frontend-final2.txt`；含课程引用/来源展示无网页误提示；jsdom有现存scrollTo提示 |
 | `npm.cmd run typecheck` | 0 | 共享包和三端通过，`typecheck-final2.txt` |
