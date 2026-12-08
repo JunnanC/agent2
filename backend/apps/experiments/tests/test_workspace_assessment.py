@@ -23,9 +23,11 @@ class WorkspaceAssessmentTests(TestCase):
         self._program(2)
         self._post('/workspace', {}, 'enter-r8')
         StudentWorkspace.objects.filter(task=self.task).update(status='FAILED')
-        with patch('apps.workspaces.tasks.sync_student_workspace.delay') as dispatch:
-            with self.captureOnCommitCallbacks(execute=True):
-                response = self._post('/workspace', {}, 'retry-r8')
+        with (
+            patch('apps.workspaces.tasks.sync_student_workspace.delay') as dispatch,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self._post('/workspace', {}, 'retry-r8')
         assert response['status'] == 'PENDING'
         dispatch.assert_called_once()
 
