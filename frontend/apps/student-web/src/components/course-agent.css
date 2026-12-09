@@ -1,3 +1,6 @@
+/* From Uiverse.io by mobinkakei - https://uiverse.io/mobinkakei/grumpy-turtle-41
+ * MIT License, Copyright (c) mobinkakei (Mobeen)
+ */
 .course-agent-floating > div { width: min(560px, calc(100vw - 32px)); overflow: visible; }
 .course-agent-floating > div > .panel { display: flex; flex-direction: column; max-height: calc(100dvh - 150px); overflow: hidden; }
 .course-agent-floating.course-agent-header { position: relative; inset: auto; flex: none; }
@@ -14,6 +17,32 @@
 .agent-message-user { align-self: flex-end; max-width: 85%; padding: 10px 14px; background: var(--surface-soft, #f1eeea); border-radius: 14px 14px 3px 14px; }
 .agent-message-assistant { align-self: flex-start; width: 100%; }
 .agent-message-role { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.agent-thinking-status { display: inline-flex; align-items: center; gap: 4px; line-height: 1.45; }
+.agent-thinking-loader { position: relative; z-index: 1; flex: none; width: 34px; height: 14px; }
+.agent-thinking-loader-dot {
+  position: absolute; top: 14px; left: 15%; width: 5px; height: 5px;
+  border-radius: 50%; background-color: currentColor; transform-origin: 50%;
+  animation: agent-thinking-bounce .5s alternate infinite ease;
+}
+.agent-thinking-loader-dot--middle { left: 45%; animation-delay: .2s; }
+.agent-thinking-loader-dot--end { right: 15%; left: auto; animation-delay: .3s; }
+.agent-thinking-loader-shadow {
+  position: absolute; top: 15.5px; left: 15%; z-index: -1; width: 5px; height: 1px;
+  border-radius: 50%; background-color: rgba(0, 0, 0, .9); filter: blur(1px);
+  transform-origin: 50%; animation: agent-thinking-shadow .5s alternate infinite ease;
+}
+.agent-thinking-loader-shadow--middle { left: 45%; animation-delay: .2s; }
+.agent-thinking-loader-shadow--end { right: 15%; left: auto; animation-delay: .3s; }
+@keyframes agent-thinking-bounce {
+  0% { top: 14px; height: 1.25px; border-radius: 50px 50px 25px 25px; transform: scaleX(1.7); }
+  40% { height: 5px; border-radius: 50%; transform: scaleX(1); }
+  100% { top: 0; }
+}
+@keyframes agent-thinking-shadow {
+  0% { transform: scaleX(1.5); }
+  40% { transform: scaleX(1); opacity: .7; }
+  100% { transform: scaleX(.2); opacity: .4; }
+}
 .agent-user-text { white-space: pre-wrap; margin: 0; }
 .agent-message .markdown-body { font-size: 14px; line-height: 1.7; }
 .agent-message .markdown-body > :first-child { margin-top: 0; }

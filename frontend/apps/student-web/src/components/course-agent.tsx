@@ -1,3 +1,6 @@
+/* From Uiverse.io by mobinkakei - https://uiverse.io/mobinkakei/grumpy-turtle-41
+ * MIT License, Copyright (c) mobinkakei (Mobeen)
+ */
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -226,7 +229,14 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
           </div>}
         </article>)}{waiting && <article className="agent-message agent-message-assistant agent-streaming" aria-label="助手正在回复">
           <span className="agent-message-role">助手</span><Markdown source={assistantText(liveBody)} />
-          {!liveBody && <span className="subtle">正在思考…</span>}
+          {!liveBody && <span className="subtle agent-thinking-status" role="status">正在思考<span className="agent-thinking-loader" aria-hidden="true">
+            <span className="agent-thinking-loader-dot" />
+            <span className="agent-thinking-loader-dot agent-thinking-loader-dot--middle" />
+            <span className="agent-thinking-loader-dot agent-thinking-loader-dot--end" />
+            <span className="agent-thinking-loader-shadow" />
+            <span className="agent-thinking-loader-shadow agent-thinking-loader-shadow--middle" />
+            <span className="agent-thinking-loader-shadow agent-thinking-loader-shadow--end" />
+          </span></span>}
         </article>}</div>
       </RequestStateView>
     </>}
