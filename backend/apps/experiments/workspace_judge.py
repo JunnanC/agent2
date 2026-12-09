@@ -51,7 +51,6 @@ def execute_workspace_attempt(run: AssessmentRun) -> None:
         final = run.mode == AssessmentRun.Mode.FINAL
         cases = _cases(run) if final else []
         inputs = [case["input"] for case in cases] if final else [run.stdin]
-        files = _read_source(run.snapshot)
         with transaction.atomic():
             workspace = StudentWorkspace.objects.select_for_update().get(task_id=run.task_id)
             deadline = attempt_deadline(run, workspace.task)
@@ -61,6 +60,10 @@ def execute_workspace_attempt(run: AssessmentRun) -> None:
             if workspace.status != StudentWorkspace.Status.RUNNING:
                 _finish(run, status="COMPLETED", result_status="WORKSPACE_NOT_READY")
                 return
+            # Read the snapshot only after the locked state gate. A failed or
+            # pending workspace must not touch object storage or start runtime
+            # work, even for an attempt admitted before the state changed.
+            files = _read_source(run.snapshot)
             if ProgrammingSubmission.objects.filter(
                 task_id=run.task_id,
                 question_id=run.question_id,

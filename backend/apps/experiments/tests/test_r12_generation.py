@@ -141,6 +141,17 @@ class R12GenerationTests(TestCase):
         assert response.status_code == 200, response.content
         assert response.json()['data']['application_mode'] == 'replace'
 
+    def test_explicit_append_returns_append_and_keeps_requested_count(self):
+        truths = [[0, 1], [0, 3], [1, 3], [0, 1, 2]]
+        good = arithmetic_draft(truths)
+        response, _ = self.post(
+            '明确追加4道完整多选题，每题4个选项；保留完整答案和解析。',
+            [good], history=[], reviews=[review_for(good, truths)],
+        )
+        assert response.status_code == 200, response.content
+        assert response.json()['data']['application_mode'] == 'append'
+        assert len(response.json()['data']['questions']) == 4
+
     def test_real_conflict_does_not_call_either_model(self):
         response, model = self.post('第1题恰好2个正确答案，同时第1题至少3个正确答案。', [])
         assert response.status_code == 409
