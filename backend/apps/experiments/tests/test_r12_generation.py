@@ -140,6 +140,7 @@ class R12GenerationTests(TestCase):
         ])
         assert response.status_code == 200, response.content
         assert response.json()['data']['application_mode'] == 'replace'
+        assert 'target_index' not in response.json()['data']
 
     def test_explicit_append_returns_append_and_keeps_requested_count(self):
         truths = [[0, 1], [0, 3], [1, 3], [0, 1, 2]]
@@ -150,6 +151,7 @@ class R12GenerationTests(TestCase):
         )
         assert response.status_code == 200, response.content
         assert response.json()['data']['application_mode'] == 'append'
+        assert 'target_index' not in response.json()['data']
         assert len(response.json()['data']['questions']) == 4
 
     def test_real_conflict_does_not_call_either_model(self):

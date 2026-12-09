@@ -595,13 +595,12 @@ class ExperimentDraftSuggestionView(APIView):
                 }
             ) from exc
         validate_student_text({"guidance": draft.guidance, "questions": questions})
-        return _response(
-            request,
-            {
-                "guidance": draft.guidance,
-                "report_requirements": "",
-                "questions": questions,
-                "application_mode": application_mode,
-                "target_index": target_index,
-            },
-        )
+        response_data = {
+            "guidance": draft.guidance,
+            "report_requirements": "",
+            "questions": questions,
+            "application_mode": application_mode,
+        }
+        if application_mode == "update":
+            response_data["target_index"] = target_index
+        return _response(request, response_data)
