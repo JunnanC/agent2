@@ -78,6 +78,28 @@ it("preserves teacher edits made while a replacement request is in flight", asyn
   client.clear();
 });
 
+it("updates one requested question without replacing the other questions", async () => {
+  vi.mocked(labAssessmentApi.suggest).mockResolvedValueOnce(r12Draft("old"))
+    .mockResolvedValueOnce({
+      ...r12Draft("new"), application_mode: "update", target_index: 1,
+      questions: [{ ...r12Draft("new").questions[1]!, title: "仅更新第2题" }],
+    });
+  const client = show();
+  const input = await screen.findByLabelText("与 AI 对话");
+  fireEvent.change(input, { target: { value: "生成4题" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "4. 题4-old" });
+  fireEvent.change(input, { target: { value: "将第2题改为AD，其余保持不变" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "2. 仅更新第2题" });
+  const nav = within(screen.getByRole("navigation", { name: "题目列表" }));
+  expect(nav.getAllByRole("button")).toHaveLength(4);
+  expect(nav.getByRole("button", { name: "1. 题1-old" })).toBeInTheDocument();
+  expect(nav.getByRole("button", { name: "3. 题3-old" })).toBeInTheDocument();
+  expect(nav.getByRole("button", { name: "4. 题4-old" })).toBeInTheDocument();
+  client.clear();
+});
+
 it("rejects an append exceeding capacity without partially applying questions", async () => {
   const full = r12Draft("old");
   full.questions = Array.from({ length: 48 }, (_, i) => ({ ...full.questions[0]!, title: `旧题${i}` }));

@@ -1,5 +1,6 @@
 """Teacher entry points for course environments and template-free experiment design."""
 
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -26,6 +27,7 @@ from .draft_constraints import (
     draft_application_mode,
     requirement_errors,
     resolve_answer_constraints,
+    scoped_rules_for_question,
 )
 from .draft_semantics import regeneration_errors, semantic_errors
 from .environments import (
@@ -404,6 +406,9 @@ class DraftPurposeSerializer(serializers.Serializer):
     existing_titles = serializers.ListField(
         child=serializers.CharField(max_length=160), max_length=50, required=False
     )
+    existing_questions = serializers.ListField(
+        child=serializers.DictField(), max_length=50, required=False
+    )
     context = serializers.CharField(max_length=50000, required=False)
     purpose = serializers.CharField(max_length=4000)
     language = serializers.ChoiceField(choices=TOOLCHAINS, allow_blank=True, default="")
@@ -422,6 +427,12 @@ class ExperimentDraftSuggestionView(APIView):
         language = serializer.validated_data["language"]
         data = dict(serializer.validated_data)
         data.pop("file", None)
+        existing_questions = data.get("existing_questions", [])
+        if len(existing_questions) > 50:
+            raise StateConflict(detail={
+                "ai": "question_limit_exceeded",
+                "hint": "题目总数最多为50题，本次请求未应用。",
+            })
         if data["programming_count"] and not language:
             raise serializers.ValidationError({"language": "请选择编程环境"})
         if not 1 <= data["choice_count"] + data["programming_count"] <= 50:
@@ -434,16 +445,53 @@ class ExperimentDraftSuggestionView(APIView):
         try:
             history = data.get('history', [])
             application_mode = draft_application_mode(data['purpose'])
+            target_match = re.search(r"第([一二三四五六七八九十\d]+)题", data['purpose'])
+            number_map = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+                          "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+            target_number = None
+            if target_match:
+                raw_target = target_match.group(1)
+                target_number = number_map.get(
+                    raw_target, int(raw_target) if raw_target.isdigit() else None
+                )
+            local_update = bool(
+                existing_questions and target_number and target_number <= len(existing_questions)
+                and re.search(r"(?:改为|改成|调整为|更正为)", data['purpose'])
+                and re.search(r"其余.{0,8}(?:保持不变|不变|保留)", data['purpose'])
+            )
+            target_index = target_number - 1 if local_update else None
+            if local_update:
+                application_mode = "update"
+                data['choice_count'] = 1
+                data['programming_count'] = 0
+            elif application_mode == "append" and (
+                len(existing_questions) + data['choice_count'] + data['programming_count'] > 50
+            ):
+                raise ConstraintRequirementError("追加后超过50题，本次请求未应用。")
             rules, parse_errors = resolve_answer_constraints(history, data['purpose'])
-            parse_errors = parse_errors or requirement_errors(rules, data['choice_count'])
+            effective_rules = (
+                scoped_rules_for_question(rules, target_number)
+                if local_update and target_number is not None else rules
+            )
+            parse_errors = parse_errors or requirement_errors(effective_rules, data['choice_count'])
             if parse_errors:
                 raise ConstraintRequirementError(parse_errors[0])
             data['resolved_answer_rules'] = [
                 {'relation': rule.relation,
                  'value': sorted(rule.value) if isinstance(rule.value, frozenset) else rule.value,
                  'questions': sorted(rule.questions) if rule.questions else 'all'}
-                for rule in rules
+                for rule in effective_rules
             ]
+            data['existing_questions'] = existing_questions
+            data['application_mode'] = application_mode
+            option_match = re.search(r"每题\s*(\d+)\s*个选项", data['purpose'])
+            expected_option_count = int(option_match.group(1)) if option_match else None
+            asks_multi = "多选" in data['purpose'] or "MULTIPLE_CHOICE" in data['purpose'].upper()
+            asks_single = "单选" in data['purpose'] or "SINGLE_CHOICE" in data['purpose'].upper()
+            expected_type = (
+                ("MULTIPLE_CHOICE" if asks_multi else "SINGLE_CHOICE")
+                if asks_multi != asks_single else None
+            )
             draft = structured_lab_response(
                 LabDraft,
                 system=(
@@ -476,7 +524,13 @@ class ExperimentDraftSuggestionView(APIView):
                     **data,
                 },
             )
-            violations = constraint_errors(draft, data['purpose'], rules=rules)
+            violations = constraint_errors(draft, data['purpose'], rules=effective_rules)
+            if expected_type and any(q.task_type != expected_type for q in draft.questions):
+                violations.append('选择题类型与教师明确要求不一致。')
+            if expected_option_count and any(
+                len(q.options) != expected_option_count for q in draft.questions
+            ):
+                violations.append('每题选项数与教师明确要求不一致。')
             if len(draft.questions) != data['choice_count']:
                 violations.append('选择题数量与教师请求不一致，必须完整重新生成。')
             if len(draft.programming_questions) != data['programming_count']:
@@ -498,7 +552,13 @@ class ExperimentDraftSuggestionView(APIView):
                     data={**data, 'validation_errors': violations,
                           'previous_draft': draft.model_dump(mode='json')},
                 )
-                remaining = constraint_errors(draft, data['purpose'], rules=rules)
+                remaining = constraint_errors(draft, data['purpose'], rules=effective_rules)
+                if expected_type and any(q.task_type != expected_type for q in draft.questions):
+                    remaining.append('选择题类型与教师明确要求不一致。')
+                if expected_option_count and any(
+                    len(q.options) != expected_option_count for q in draft.questions
+                ):
+                    remaining.append('每题选项数与教师明确要求不一致。')
                 remaining.extend(regeneration_errors(previous, draft))
                 if len(draft.questions) != data['choice_count']:
                     remaining.append('选择题数量与教师请求不一致。')
@@ -535,12 +595,12 @@ class ExperimentDraftSuggestionView(APIView):
                 }
             ) from exc
         validate_student_text({"guidance": draft.guidance, "questions": questions})
-        return _response(
-            request,
-            {
-                "guidance": draft.guidance,
-                "report_requirements": "",
-                "questions": questions,
-                "application_mode": application_mode,
-            },
-        )
+        response_data = {
+            "guidance": draft.guidance,
+            "report_requirements": "",
+            "questions": questions,
+            "application_mode": application_mode,
+        }
+        if application_mode == "update":
+            response_data["target_index"] = target_index
+        return _response(request, response_data)
