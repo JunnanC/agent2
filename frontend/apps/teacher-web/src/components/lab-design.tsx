@@ -130,7 +130,7 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
 
   const suggest = useMutation({
     mutationFn: async (submission: { purpose: string; snapshot: LabDesignInput }) => ({
-      draft: await labAssessmentApi.suggest(courseId, submission.purpose, environment?.language, { choice_count: Number(choiceCount), programming_count: Number(programCount), history: conversation.slice(-10), existing_titles: submission.snapshot.questions.map(item => item.title), file: sourceFile ?? undefined }),
+      draft: await labAssessmentApi.suggest(courseId, submission.purpose, environment?.language, { choice_count: Number(choiceCount), programming_count: Number(programCount), history: conversation.slice(-10), existing_titles: submission.snapshot.questions.map(item => item.title), existing_questions: submission.snapshot.questions, file: sourceFile ?? undefined }),
       submission,
     }),
     onMutate: () => onBusyChange(true),
@@ -141,18 +141,23 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
         return;
       }
       const replace = draft.application_mode === "replace";
+      const update = draft.application_mode === "update" && draft.target_index != null;
       if (!replace && submission.snapshot.questions.length + draft.questions.length > 50) {
         toast.notify("追加后超过50题，已保留当前内容，请减少生成数量", "error");
         return;
       }
       setConversation(current => [...current, submission.purpose, `已生成 ${draft.questions.length} 题：${draft.questions.map(item => item.title).join("、")}`]);
-      setActive(replace ? 0 : submission.snapshot.questions.length);
+      setActive(replace ? 0 : update ? draft.target_index! : submission.snapshot.questions.length);
       setForm((current) => ({
         ...current,
         guidance: current.guidance || draft.guidance,
-        questions: replace ? draft.questions : [...current.questions, ...draft.questions],
+        questions: replace ? draft.questions : update
+          ? current.questions.map((item, index) => index === draft.target_index ? draft.questions[0]! : item)
+          : [...current.questions, ...draft.questions],
       }));
-      toast.notify(replace ? "题目已完整替换，请核对题意和答案" : "题目草稿已加入，请核对题意和答案，可继续提出修改要求");
+      toast.notify(replace ? "题目已完整替换，请核对题意和答案" : update
+        ? "指定题目已更新，请核对题干、选项、答案和解析"
+        : "题目草稿已加入，请核对题意和答案，可继续提出修改要求");
     },
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });

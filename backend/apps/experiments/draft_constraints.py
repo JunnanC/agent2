@@ -313,3 +313,12 @@ def constraint_errors(draft: Any, purpose: str, *,
             if not valid:
                 return [f"第{index}题未满足教师明确的完整答案集合或数量约束。"]
     return []
+
+
+def scoped_rules_for_question(rules: list[AnswerRule], question_number: int) -> list[AnswerRule]:
+    """Project historical answer rules onto a one-question local update draft."""
+    return [
+        AnswerRule(rule.relation, rule.value, frozenset({1}), rule.explicit_all)
+        for rule in rules
+        if rule.questions is None or question_number in rule.questions
+    ]

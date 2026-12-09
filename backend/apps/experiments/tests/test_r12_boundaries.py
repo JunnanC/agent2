@@ -9,6 +9,7 @@ from apps.experiments.draft_constraints import (
     draft_application_mode,
     requirement_errors,
     resolve_answer_constraints,
+    scoped_rules_for_question,
 )
 from apps.experiments.draft_semantics import semantic_errors
 from apps.experiments.tests.test_r12_generation import arithmetic_draft, review_for
@@ -47,6 +48,30 @@ def test_two_incompatible_current_constraints_are_not_erased_by_full_correction(
 ])
 def test_latest_generation_intent(prompt, mode):
     assert draft_application_mode(prompt) == mode
+
+
+def test_local_update_mode_and_answer_override_keep_unrelated_question_rules():
+    rules, errors = resolve_answer_constraints(
+        ["生成4道多选题，每题4个选项；四题答案分别AB、AC、BD、ABC"],
+        "将第2题改为AD，其余保持不变",
+    )
+    assert not errors
+    assert constraint_errors(arithmetic_draft([[0, 1]] * 4), "", rules=rules)
+    corrected = arithmetic_draft([[0, 1], [0, 3], [1, 3], [0, 1, 2]])
+    assert not constraint_errors(corrected, "", rules=rules)
+    assert draft_application_mode("将第2题改为AD，其余保持不变") == "replace"
+
+
+def test_local_update_maps_answer_constraints_to_single_candidate_position():
+    rules, errors = resolve_answer_constraints(
+        ["每题至少2个正确答案。第1题正确答案为AB。第2题正确答案为AC。"],
+        "将第2题改为AD，其余保持不变",
+    )
+    assert not errors
+    projected = scoped_rules_for_question(rules, 2)
+    assert not requirement_errors(projected, 1)
+    candidate = arithmetic_draft([[0, 3]])
+    assert not constraint_errors(candidate, "", rules=projected)
 
 
 @pytest.mark.parametrize('change', ['duplicate_question', 'missing_option', 'duplicate_option',
