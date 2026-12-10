@@ -58,19 +58,22 @@ def normalized(text: str) -> str:
 
 def source_entries(body: str) -> list[tuple[int, str]]:
     """Recognize reference definitions, retaining their text for metadata validation."""
-    return [(int(match[1]), match[2].strip()) for match in re.finditer(
+    return [(int(match[1] or match[2]), match[3].strip()) for match in re.finditer(
         r'(?im)^\s*(?:(?:来源|参考来源|sources?)\s*[:：]\s*)?'
-        r'(?:[-*]\s+)?\[(\d+)\]\s*:?\s*([^\n]*https?://[^\n]+)', body,
+        r'(?:[-*]\s+)?(?:\[(\d+)\]|(\d+)[.)])\s*:?\s*([^\n]*https?://[^\n]+)', body,
     )]
 
 
 def quote_spans(body: str) -> list[tuple[str, int | None]]:
-    quotes = []
+    quotes: list[tuple[str, int | None]] = []
     metadata = {f'[{ref}]': text for ref, text in source_entries(body)}
     for line in body.splitlines():
         if any(marker in line and text in line for marker, text in metadata.items()):
             continue
-        inline = re.search(r'\[(\d+)\]\s+([^\n]+)', line)
+        inline = re.match(
+            r'^\s*(?:(?:原文|原句|引文|quote)\s*[:：]\s*)?'
+            r'(?:[-*]\s+)?\[(\d+)\]\s+([^\n]+)', line,
+        )
         if (inline and not re.search(r'[“”"]', inline[2])
                 and 'http://' not in inline[2] and 'https://' not in inline[2]):
             quote = inline[2].strip().strip('"“”>')

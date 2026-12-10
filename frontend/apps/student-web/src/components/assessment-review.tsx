@@ -76,7 +76,8 @@ export function AssessmentReview({ taskId, data }: { taskId: string; data: Asses
               {history.isSuccess && !answer?.selected_option_ids.length && <p className="subtle">{answer ? "本题未作答" : "暂无正式提交"}</p>}
               {score?.score != null && <p>本题得分 {score.score} / {score.max_score}</p>}
             </>}
-            <AnswerExplanation taskId={taskId} questionId={question.id} />
+            <AnswerExplanation taskId={taskId} questionId={question.id}
+                  unavailable={question.ai_explanation_available ? undefined : "答案公开后可查看 AI 解析。"} />
           </article>;
         })}
       </div>

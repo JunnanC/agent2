@@ -228,7 +228,10 @@ class WorkspaceAssessmentTests(TestCase):
         ):
             # Establish RUNNING via the controlled preparation worker before
             # requesting execution; this is not a real runtime recovery.
-            sync_student_workspace(StudentWorkspace.objects.get(task=self.task).pk)
+            sync_student_workspace(
+                StudentWorkspace.objects.get(task=self.task).pk,
+                StudentWorkspace.objects.get(task=self.task).preparation_trace_id,
+            )
             self_test = self._attempt(first, "self-test", "input", "self-test")
             assert self_test["stdout"] == "self test"
             assert self_test["duration_ms"] is not None
@@ -299,7 +302,9 @@ class WorkspaceAssessmentTests(TestCase):
         StudentWorkspace.objects.filter(task=self.task).update(expires_at=at)
         with patch("apps.workspaces.tasks.workspace_runtime", return_value=nullcontext(runtime)):
             workspace = StudentWorkspace.objects.get(task=self.task)
-            sync_student_workspace(workspace.pk)
+            sync_student_workspace(
+                workspace.pk, StudentWorkspace.objects.get(pk=workspace.pk).preparation_trace_id,
+            )
             workspace.refresh_from_db()
             assert workspace.status == "EXPIRED"
             runtime.remove.assert_called_once()

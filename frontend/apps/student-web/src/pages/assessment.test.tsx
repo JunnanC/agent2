@@ -169,12 +169,12 @@ it("shows the submitted answer sheet and per-question score after the deadline",
   client.clear();
 });
 
-it("explains an unsubmitted answer before grades are released and allows retry after failure", async () => {
+it("explains an answer after grades are released and allows retry after failure", async () => {
   const paper = await assessmentApi.get("task");
   vi.mocked(assessmentApi.get).mockResolvedValueOnce({ ...paper,
     direct_assessment: true, workspace_available: true, review_only: true,
-    grades_published_at: null,
-    questions: paper.questions.map(question => ({ ...question, explanation: "旧教师题解" })),
+    grades_published_at: "2026-12-10T12:00:00Z",
+    questions: paper.questions.map(question => ({ ...question, explanation: "旧教师题解", ai_explanation_available: true })),
     sections: paper.sections.map(section => ({ ...section, editable: false })),
   });
   let rejectRequest: (error: Error) => void = () => {};

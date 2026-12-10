@@ -1,5 +1,6 @@
 """Teacher entry points for course environments and template-free experiment design."""
 
+import json
 import re
 from decimal import Decimal
 from typing import Any
@@ -24,7 +25,6 @@ from .design_privacy import validate_student_text
 from .draft_constraints import (
     ConstraintRequirementError,
     constraint_errors,
-    draft_application_mode,
     requirement_errors,
     resolve_answer_constraints,
     scoped_rules_for_question,
@@ -396,6 +396,16 @@ class ExperimentDesignDetailView(ExperimentDesignWriteView):
         return self._save(request, course_id, publication_id)
 
 
+class JSONListField(serializers.ListField):
+    def to_internal_value(self, data: Any) -> list[Any]:
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except ValueError as exc:
+                raise serializers.ValidationError("Expected a JSON list") from exc
+        return super().to_internal_value(data)
+
+
 class DraftPurposeSerializer(serializers.Serializer):
     file = serializers.FileField(required=False, write_only=True)
     choice_count = serializers.IntegerField(min_value=0, max_value=50, default=5)
@@ -406,12 +416,100 @@ class DraftPurposeSerializer(serializers.Serializer):
     existing_titles = serializers.ListField(
         child=serializers.CharField(max_length=160), max_length=50, required=False
     )
-    existing_questions = serializers.ListField(
-        child=serializers.DictField(), max_length=50, required=False
+    existing_questions = JSONListField(
+        child=serializers.DictField(), max_length=100, required=False
     )
     context = serializers.CharField(max_length=50000, required=False)
     purpose = serializers.CharField(max_length=4000)
     language = serializers.ChoiceField(choices=TOOLCHAINS, allow_blank=True, default="")
+
+
+def _draft_intent(purpose: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Turn explicit teacher wording into constraints the candidate must satisfy."""
+    from .draft_constraints import _clauses
+
+    clauses, _ = _clauses(purpose)
+    purpose = "；".join(clauses)
+    purpose = re.sub(r"(?:不要|不得|不能|禁止|无需).{0,4}(?:追加|覆盖|替换)", "", purpose)
+    text = purpose.upper().replace(" ", "")
+    target = re.search(r"第\s*([一二三四五六七八九十\d]+)\s*题", purpose)
+    number_words = {
+        "一": 1,
+        "二": 2,
+        "三": 3,
+        "四": 4,
+        "五": 5,
+        "六": 6,
+        "七": 7,
+        "八": 8,
+        "九": 9,
+        "十": 10,
+    }
+    target_index = None
+    if target:
+        raw_number = target.group(1)
+        parsed_number = (
+            number_words[raw_number]
+            if raw_number in number_words
+            else (int(raw_number) if raw_number.isdigit() else None)
+        )
+        target_index = parsed_number - 1 if parsed_number else None
+    is_change = any(word in purpose for word in ("改为", "改成", "调整", "更正", "修改", "替换"))
+    if (target_index is not None and is_change
+            and not re.search(r"覆盖|替换.*(?:全部|所有)", purpose)):
+        mode = "update"
+    elif any(word in purpose for word in (
+        "覆盖", "替换", "全部重做", "重做全部",
+    )):
+        mode = "replace"
+    elif re.search(r"追加|新增|补充", purpose):
+        mode = "append"
+    elif re.search(r"重新生成|重生成", purpose):
+        mode = "replace"
+    else:
+        mode = "append"
+
+    required_type = None
+    asks_multi = "MULTIPLE_CHOICE" in text or "多选" in purpose
+    asks_single = "SINGLE_CHOICE" in text or "单选" in purpose
+    if asks_multi != asks_single:
+        required_type = "MULTIPLE_CHOICE" if asks_multi else "SINGLE_CHOICE"
+    option_match = re.search(r"每题\s*(\d+)\s*个选项", purpose)
+    quantity_matches = re.findall(
+        r"(?:追加|新增|补充|(?:替换|覆盖)[^。；;\n]{0,20}?为|重做(?:全部)?(?:为)?)\s*"
+        r"([一二三四五六七八九十\d]+)\s*(?:道|题)",
+        purpose,
+    )
+    quantity_words = {
+        "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+        "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+    }
+    requested_count = None
+    if quantity_matches:
+        if len(set(quantity_matches)) != 1:
+            raise StateConflict(detail={"ai": "contradictory_question_counts"})
+        raw_count = quantity_matches[0]
+        requested_count = (
+            quantity_words.get(raw_count)
+            if raw_count in quantity_words
+            else int(raw_count)
+        )
+    option_count = None
+    if mode == "update":
+        existing = data.get("existing_questions", [])
+        if target_index is not None and target_index < len(existing):
+            current = existing[target_index]
+            required_type = required_type or current.get("task_type")
+            option_count = len(current.get("options", [])) if current.get("options") else None
+    return {
+        "mode": mode,
+        "target_index": target_index,
+        "required_type": required_type,
+        "option_count": int(option_match.group(1))
+        if option_match
+        else (option_count if mode == "update" else None),
+        "requested_count": requested_count,
+    }
 
 
 class ExperimentDraftSuggestionView(APIView):
@@ -419,7 +517,10 @@ class ExperimentDraftSuggestionView(APIView):
 
     @extend_schema(request=DraftPurposeSerializer, responses=AssessmentResponseSerializer)
     def post(self, request: HttpRequest, course_id: str) -> Response:
-        from apps.agents.lab_agent import LabDraft, structured_lab_response
+        from apps.agents.lab_agent import (
+            LabDraft,
+            structured_lab_response,
+        )
 
         course = _course(request, course_id)
         serializer = DraftPurposeSerializer(data=request.data)
@@ -427,6 +528,7 @@ class ExperimentDraftSuggestionView(APIView):
         language = serializer.validated_data["language"]
         data = dict(serializer.validated_data)
         data.pop("file", None)
+        intent = _draft_intent(data["purpose"], data)
         existing_questions = data.get("existing_questions", [])
         if len(existing_questions) > 50:
             raise StateConflict(detail={
@@ -444,30 +546,34 @@ class ExperimentDraftSuggestionView(APIView):
             data["source_text"] = question_source(uploaded)
         try:
             history = data.get('history', [])
-            application_mode = draft_application_mode(data['purpose'])
-            target_match = re.search(r"第([一二三四五六七八九十\d]+)题", data['purpose'])
-            number_map = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
-                          "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
-            target_number = None
-            if target_match:
-                raw_target = target_match.group(1)
-                target_number = number_map.get(
-                    raw_target, int(raw_target) if raw_target.isdigit() else None
-                )
-            local_update = bool(
-                existing_questions and target_number and target_number <= len(existing_questions)
-                and re.search(r"(?:改为|改成|调整为|更正为)", data['purpose'])
-                and re.search(r"其余.{0,8}(?:保持不变|不变|保留)", data['purpose'])
-            )
-            target_index = target_number - 1 if local_update else None
+            application_mode = intent['mode']
+            if application_mode == 'update' and not existing_questions:
+                application_mode = 'replace'
+            target_index = intent['target_index'] if application_mode == 'update' else None
+            local_update = application_mode == 'update'
+            target_number = target_index + 1 if target_index is not None else None
             if local_update:
-                application_mode = "update"
-                data['choice_count'] = 1
-                data['programming_count'] = 0
-            elif application_mode == "append" and (
-                len(existing_questions) + data['choice_count'] + data['programming_count'] > 50
-            ):
-                raise ConstraintRequirementError("追加后超过50题，本次请求未应用。")
+                if target_index is None or target_index >= len(existing_questions):
+                    raise ConstraintRequirementError("找不到要修改的题目。")
+                data['choice_count'] = int(
+                    existing_questions[target_index]['task_type'] != 'PROGRAMMING')
+                data['programming_count'] = 1 - data['choice_count']
+            elif intent['requested_count'] is not None:
+                # Explicit natural-language quantity wins over both omitted defaults and UI fields.
+                if data['programming_count'] == 0:
+                    data['choice_count'] = intent['requested_count']
+                elif data['choice_count'] == 0:
+                    data['programming_count'] = intent['requested_count']
+                elif data['choice_count'] + data['programming_count'] != intent['requested_count']:
+                    raise ConstraintRequirementError("明确总数量与混合题型数量不一致。")
+            total = data['choice_count'] + data['programming_count']
+            if total > 50 or application_mode == 'append' and len(existing_questions) + total > 50:
+                raise ConstraintRequirementError("题目总数最多为50题，本次请求未应用。")
+            if total < 1:
+                raise ConstraintRequirementError("每次生成至少1题。")
+            # Replacement establishes a complete set without obsolete per-question history.
+            if application_mode == 'replace' and intent['mode'] != 'update':
+                history = []
             rules, parse_errors = resolve_answer_constraints(history, data['purpose'])
             effective_rules = (
                 scoped_rules_for_question(rules, target_number)
@@ -484,14 +590,15 @@ class ExperimentDraftSuggestionView(APIView):
             ]
             data['existing_questions'] = existing_questions
             data['application_mode'] = application_mode
-            option_match = re.search(r"每题\s*(\d+)\s*个选项", data['purpose'])
-            expected_option_count = int(option_match.group(1)) if option_match else None
-            asks_multi = "多选" in data['purpose'] or "MULTIPLE_CHOICE" in data['purpose'].upper()
-            asks_single = "单选" in data['purpose'] or "SINGLE_CHOICE" in data['purpose'].upper()
-            expected_type = (
-                ("MULTIPLE_CHOICE" if asks_multi else "SINGLE_CHOICE")
-                if asks_multi != asks_single else None
-            )
+            expected_option_count = intent['option_count']
+            expected_type = intent['required_type']
+            data['generation_contract'] = {
+                'mode': application_mode, 'target_index': target_index,
+                'choice_count': data['choice_count'],
+                'programming_count': data['programming_count'],
+                'task_type': expected_type, 'option_count': expected_option_count,
+                'answer_rules': data['resolved_answer_rules'],
+            }
             draft = structured_lab_response(
                 LabDraft,
                 system=(
@@ -504,7 +611,8 @@ class ExperimentDraftSuggestionView(APIView):
                     "resolved_answer_rules是按作用域解析的有效规则，不得套用被覆盖的旧答案。"
                     "每道选择题必须明确 task_type：单选为 SINGLE_CHOICE，多选为 MULTIPLE_CHOICE。"
                     "题干、题型、正确答案和解析必须一致，不得将教师要求的多选题生成为单选题。"
-                    "参考对话上下文，避免重复已有题目。"
+                    "generation_contract是唯一有效生成契约。update只输出目标题完整版本；replace输出完整替换集；"
+                    "append只输出新增题，数量按契约。历史和否定示例不得覆盖契约。"
                     "correct_indices 为从零开始的正确选项下标数组，必须完整列出全部正确选项，"
                     "不得重复或越界；单选恰好一个，多选至少两个。"
                     "需要编程题时提供该语言的草稿、公开样例、隐藏用例和解题思路。"
@@ -584,8 +692,10 @@ class ExperimentDraftSuggestionView(APIView):
             if language:
                 questions.extend(
                     {"task_type": "PROGRAMMING", **item.model_dump(mode="json")}
-                    for item in draft.programming_questions[: data["programming_count"]]
+                    for item in draft.programming_questions
                 )
+        except StateConflict:
+            raise
         except Exception as exc:
             raise StateConflict(
                 detail={

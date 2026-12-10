@@ -16,14 +16,14 @@ from apps.experiments.assessment_workers import _executor
 from apps.experiments.models import CodeDraft
 
 from .models import StudentWorkspace
-from .runtime import WorkspaceRuntime
+from .runtime import WorkspacePreparationError, WorkspaceRuntime
 
 logger = logging.getLogger(__name__)
 
 
 def dispatch_workspace_preparation(workspace_id: int, trace_id: str) -> None:
     try:
-        sync_student_workspace.delay(workspace_id)
+        sync_student_workspace.delay(workspace_id, trace_id)
     except Exception:
         logger.exception('Student workspace preparation dispatch failed', extra={
             'id': workspace_id, 'trace_id': trace_id, 'stage': 'WORKSPACE_DISPATCH_FAILED',
@@ -63,10 +63,10 @@ def sync_drafts(runtime: WorkspaceRuntime, container: Any, workspace: StudentWor
 
 
 @shared_task(name="apps.workspaces.sync_student_workspace")
-def sync_student_workspace(workspace_id: int) -> None:
+def sync_student_workspace(workspace_id: int, trace_id: str = "") -> None:
     with transaction.atomic():
         workspace = StudentWorkspace.objects.select_for_update().filter(pk=workspace_id).first()
-        if workspace is None:
+        if workspace is None or workspace.preparation_trace_id != trace_id:
             return
         if not part_open(workspace.task, workspace.expires_at):
             if workspace.status != StudentWorkspace.Status.EXPIRED:
@@ -87,13 +87,16 @@ def sync_student_workspace(workspace_id: int) -> None:
                 and not CodeDraft.objects.filter(task=workspace.task,
                     updated_at__gt=workspace.synced_at).exists()):
             return
-        stage = "WORKSPACE_PREPARE_FAILED"
+        stage = "WORKSPACE_EXECUTOR_FAILED"
         try:
             with workspace_runtime(workspace) as runtime:
+                stage = "WORKSPACE_CONTAINER_PREPARE_FAILED"
                 container = runtime.ensure()
                 stage = "WORKSPACE_DRAFT_SYNC_FAILED"
                 sync_drafts(runtime, container, workspace)
-        except Exception:
+        except Exception as exc:
+            if isinstance(exc, WorkspacePreparationError):
+                stage = exc.code
             logger.exception("Student workspace could not be prepared", extra={
                 "id": workspace_id, "trace_id": workspace.preparation_trace_id, "stage": stage,
             })
@@ -129,5 +132,5 @@ def dispatch_student_workspaces() -> None:
         .exclude(status="EXPIRED")
         .order_by("updated_at")
     )
-    for workspace_id in rows.values_list("pk", flat=True)[:100]:
-        sync_student_workspace.delay(workspace_id)
+    for workspace_id, trace_id in rows.values_list("pk", "preparation_trace_id")[:100]:
+        sync_student_workspace.delay(workspace_id, trace_id)

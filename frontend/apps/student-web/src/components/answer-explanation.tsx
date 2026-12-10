@@ -26,7 +26,7 @@ export function AnswerExplanation({ taskId, questionId, heading, unavailable, ch
     {unavailable && <p className="subtle">{unavailable}</p>}
     {explanation.isPending && <p role="status">正在生成题目解析…</p>}
     {explanation.isError && <p role="alert">{status === 429 ? "请求过于频繁，请稍后再试。" : "AI 解析暂时无法生成，请重试。"}</p>}
-    {explanation.data && <div id={resultId} hidden={collapsed} role="status"
+    {!unavailable && explanation.data && <div id={resultId} hidden={collapsed} role="status"
       className={heading ? "assessment-ai-explanation assessment-guidance-text" : "assessment-guidance-text"}>
       <h3>AI 解析</h3>
       <p>{explanation.data.reason}</p>

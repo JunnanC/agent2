@@ -68,6 +68,7 @@ export function ExperimentReviewDialog({ tasks, loading, error, onRetry, onClose
             <ol className="experiment-dialog-list" aria-label={`${group.label}列表`}>
               {group.questions.map((question, index) => <li key={question.id}>
                 <AnswerExplanation taskId={taskId} questionId={question.id}
+                  unavailable={question.ai_explanation_available ? undefined : "答案公开后可查看 AI 解析。"}
                   heading={<div className="experiment-question-heading">
                     <h3>{index + 1}. {question.title}</h3>
                     <small>{question.task_type === "PROGRAMMING" ? "编程题" : question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题"}</small>

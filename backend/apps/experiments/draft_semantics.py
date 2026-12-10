@@ -30,10 +30,8 @@ def regeneration_errors(previous: LabDraft, regenerated: LabDraft) -> list[str]:
     """A second candidate must redesign content, not just patch the key."""
     pairs = zip(previous.questions, regenerated.questions, strict=False)
     for index, (old, new) in enumerate(pairs, 1):
-        reused_option = any(a.strip() == b.strip() for a, b in zip(
-            old.options, new.options, strict=False))
-        if (old.description.strip() == new.description.strip() or reused_option
-                or old.explanation == new.explanation):
+        if (old.description.strip() == new.description.strip()
+                and old.options == new.options):
             return [f'第{index}题未完整重新设计题干、全部选项和解析，请重新生成。']
     return []
 

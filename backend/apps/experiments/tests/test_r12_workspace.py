@@ -37,8 +37,12 @@ class R12WorkspaceTests(TestCase):
         workspace = StudentWorkspace.objects.get(task=self.task)
         runtime = Mock()
         with patch('apps.workspaces.tasks.workspace_runtime', return_value=nullcontext(runtime)):
-            sync_student_workspace(workspace.pk)
-            sync_student_workspace(workspace.pk)
+            sync_student_workspace(
+                workspace.pk, StudentWorkspace.objects.get(pk=workspace.pk).preparation_trace_id,
+            )
+            sync_student_workspace(
+                workspace.pk, StudentWorkspace.objects.get(pk=workspace.pk).preparation_trace_id,
+            )
         record('workspace-worker-dedup', {'ensure_calls': runtime.ensure.call_count,
             'sync_calls': runtime.sync.call_count})
         assert runtime.ensure.call_count == runtime.sync.call_count == 1
@@ -50,7 +54,9 @@ class R12WorkspaceTests(TestCase):
         runtime = Mock()
         runtime.ensure.side_effect = RuntimeError('controlled prepare failure')
         with patch('apps.workspaces.tasks.workspace_runtime', return_value=nullcontext(runtime)):
-            sync_student_workspace(workspace.pk)
+            sync_student_workspace(
+                workspace.pk, StudentWorkspace.objects.get(pk=workspace.pk).preparation_trace_id,
+            )
         failed = self.student_client.get(self.path + '/workspace', **self.student_headers).json()
         with (patch('apps.workspaces.tasks.sync_student_workspace.delay') as dispatch,
               self.captureOnCommitCallbacks(execute=True)):
@@ -59,13 +65,15 @@ class R12WorkspaceTests(TestCase):
         runtime.ensure.side_effect = None
         runtime.sync.side_effect = RuntimeError('controlled sync failure')
         with patch('apps.workspaces.tasks.workspace_runtime', return_value=nullcontext(runtime)):
-            sync_student_workspace(workspace.pk)
+            sync_student_workspace(
+                workspace.pk, StudentWorkspace.objects.get(pk=workspace.pk).preparation_trace_id,
+            )
         settled = self.student_client.get(self.path + '/workspace', **self.student_headers).json()
         record('workspace-retry-stages', {'initial': initial, 'failed': failed, 'retry': retry,
             'repeated': repeated, 'settled': settled, 'dispatches': dispatch.call_count,
             'real_runtime': False})
         assert failed['data']['status'] == 'FAILED'
-        assert failed['data']['error_code'] == 'WORKSPACE_PREPARE_FAILED'
+        assert failed['data']['error_code'] == 'WORKSPACE_CONTAINER_PREPARE_FAILED'
         assert retry['status'] == repeated['status'] == 'PENDING'
         assert retry['preparation_trace_id'] != initial['preparation_trace_id']
         assert retry['preparation_trace_id'] == repeated['preparation_trace_id']
