@@ -17,7 +17,7 @@ _NEGATION = r"不要|禁止|勿|避免|不能|不应|不得"
 _WORDING = (r"(?:" + _NEGATION + r")[^。；;\n，,]{0,32}?"
             r"(?:写|出现|包含|透露|泄露|展示|公开|显示|提及|标注)")
 _RESUME = r"实际(?:上)?|本次|现在|但是|但|而是|不过"
-_CLAUSE_START = (r"第|每题|各题|全部|所有|正确答案|正确选项|答案集合|答案|"
+_CLAUSE_START = (r"其余|其他|第|每题|各题|全部|所有|正确答案|正确选项|答案集合|答案|"
                  + _RELATION + r"|改为|改成|调整为|更正为|要求|必须|应当|需要|生成|" + _RESUME)
 _SCOPE_TOKENS = re.compile(
     r'(?P<group>“[^”]*”|「[^」]*」|"[^"\n]*"|‘[^’]*’|（[^（）]*）|\([^()]*\))'
@@ -125,6 +125,19 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
         if re.search(r'(?:' + _SUBJECT + r').{0,6}(?:' + _NEGATION + r')', clause):
             errors.append(_SAFE_HINT)
             continue
+        # In "答案均A、B，C、D错误", the comma introduces an incorrect set;
+        # it is not another separator inside the positive answer set.
+        clause = re.sub(r'[,，](?=\s*' + _LETTERS + r'\s*(?:均|都)?错误)',
+                        '且', clause, flags=re.I)
+        ordered = re.search(
+            r'(?:正确)?答案(?:分别|依次)(?:为|是)?\s*[:：]?\s*'
+            r'([A-F]{2,6}(?:\s*[,，、/]\s*[A-F]{2,6})+)', clause, re.I,
+        )
+        if ordered:
+            rules.extend(AnswerRule('set', _indices(value), frozenset({index}))
+                         for index, value in enumerate(
+                             re.findall(r'[A-F]{2,6}', ordered[1], re.I), 1))
+            clause = clause[:ordered.start()] + clause[ordered.end():]
         scope_matches = list(re.finditer(r"第(" + _NUMBER + r")题", clause))
         scope = frozenset(_number(match[1]) for match in scope_matches) or None
         if scope and len(scope) != 1 or re.search(r"第[^，。；]*[至到—–-][^，。；]*题", clause):
@@ -135,7 +148,7 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
 
         set_pattern = (
             r"(?:" + _SUBJECT + r")\s*(?:均|都)?\s*(?:只能|仅|只)?\s*"
-            r"(?:(?:调整|更正|修改)?为|是|选|=|：|:)\s*(" + _LETTERS + r")"
+            r"(?:(?:调整|更正|修改)?为|是|选|=|：|:)?\s*(" + _LETTERS + r")"
         )
         for match in re.finditer(set_pattern, clause, re.I):
             if re.match(r'\s*[、,，]\s*[G-Z](?=$|[、,，。\s；;])',
@@ -191,7 +204,7 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
             )
             if replacement:
                 new_rules.append(AnswerRule("set", _indices(replacement[1]), scope, all_questions))
-            elif rules:
+            elif rules and re.search(_SUBJECT + r'|正确', clause):
                 errors.append(_SAFE_HINT)
         if re.search(_ADJUST, clause) and new_rules:
             if scope:
@@ -225,29 +238,51 @@ def resolve_answer_constraints(
     Explicitly correcting all listed questions applies to each listed rule, not
     to unrelated historical questions or quantity limits.
     """
-    previous, previous_errors = answer_constraints('\n'.join(history))
+    previous: list[AnswerRule] = []
+    previous_errors: list[str] = []
+    for turn in history:
+        previous, previous_errors = resolve_answer_constraints([], turn) if not previous else (
+            resolve_answer_constraints_from_rules(previous, turn))
+        if previous_errors:
+            break
     current, errors = answer_constraints(purpose)
     if previous_errors or errors:
         return [], previous_errors or errors
-    whole_turn_correction = bool(re.search(
-        r'明确更正\s*[:：]|以本次.{0,12}覆盖之前要求', purpose))
     merged = list(previous)
     for rule in current:
-        correction = rule.relation.startswith('override_') or whole_turn_correction
-        if correction:
-            merged = [old for old in merged if _relation(old) != _relation(rule)
-                      or old.questions != rule.questions
-                      and not (whole_turn_correction and rule.questions is None
-                               and rule.explicit_all)]
-            if rule.questions:
-                rule = AnswerRule('override_' + _relation(rule), rule.value,
-                                  rule.questions, rule.explicit_all)
+        # A new explicit requirement supersedes historical requirements in its scope.
+        # Conflicts *within* this turn are still checked against all current rules below.
+        merged = [old for old in merged if _relation(old) != _relation(rule)
+                  or old.questions != rule.questions
+                  and not (rule.questions is None and rule.explicit_all)]
+        if rule.questions:
+            rule = AnswerRule('override_' + _relation(rule), rule.value,
+                              rule.questions, rule.explicit_all)
         if rule not in merged:
             merged.append(rule)
     # Don't resolve contradictions within this new turn by order of iteration.
     current_errors = requirement_errors(current, max(
         [max(rule.questions) for rule in current if rule.questions] + [1]))
     return merged, current_errors
+
+
+def resolve_answer_constraints_from_rules(
+    previous: list[AnswerRule], purpose: str,
+) -> tuple[list[AnswerRule], list[str]]:
+    """Apply one historical turn in order, without concatenating incompatible old turns."""
+    current, errors = resolve_answer_constraints([], purpose)
+    if errors:
+        return [], errors
+    merged = list(previous)
+    for rule in current:
+        merged = [old for old in merged if _relation(old) != _relation(rule)
+                  or old.questions != rule.questions
+                  and not (rule.questions is None and rule.explicit_all)]
+        if rule.questions:
+            rule = AnswerRule('override_' + _relation(rule), rule.value,
+                              rule.questions, rule.explicit_all)
+        merged.append(rule)
+    return merged, []
 
 
 def draft_application_mode(purpose: str) -> str:
@@ -264,6 +299,8 @@ def draft_application_mode(purpose: str) -> str:
 
 
 def requirement_errors(rules: list[AnswerRule], question_count: int) -> list[str]:
+    if any((_relation(rule) == 'set') != isinstance(rule.value, frozenset) for rule in rules):
+        return [_SAFE_HINT]
     if any(rule.questions and (min(rule.questions) < 1 or max(rule.questions) > question_count)
            for rule in rules):
         return ["教师约束引用了不存在的题号，请核对题目数量。"]
@@ -272,10 +309,14 @@ def requirement_errors(rules: list[AnswerRule], question_count: int) -> list[str
         return ["无法确定答案约束适用哪些题目，请标明题号或明确“每题/均”。"]
     for index in range(1, question_count + 1):
         applicable = _applies(rules, index)
-        sets = [rule.value for rule in applicable if _relation(rule) == "set"]
-        minimum = max([rule.value for rule in applicable if _relation(rule) == "minimum"] + [1])
-        maximum = min([rule.value for rule in applicable if _relation(rule) == "maximum"] + [6])
-        exact = {rule.value for rule in applicable if _relation(rule) == "exact"}
+        sets = [rule.value for rule in applicable if _relation(rule) == "set"
+                and isinstance(rule.value, frozenset)]
+        minimum = max([rule.value for rule in applicable if _relation(rule) == "minimum"
+                       and isinstance(rule.value, int)] + [1])
+        maximum = min([rule.value for rule in applicable if _relation(rule) == "maximum"
+                       and isinstance(rule.value, int)] + [6])
+        exact = {rule.value for rule in applicable if _relation(rule) == "exact"
+                 and isinstance(rule.value, int)}
         if len(exact) > 1 or any(target != sets[0] for target in sets):
             return ["教师答案约束相互矛盾，请明确保留的要求。"]
         if exact:
@@ -291,9 +332,9 @@ def answer_constraint(purpose: str) -> tuple[set[int] | None, int | None]:
     if errors or len(rules) != 1:
         return None, None
     rule = rules[0]
-    if _relation(rule) == "set":
+    if _relation(rule) == "set" and isinstance(rule.value, frozenset):
         return set(rule.value), None
-    return None, rule.value if _relation(rule) == "exact" else None
+    return None, rule.value if _relation(rule) == "exact" and isinstance(rule.value, int) else None
 
 
 def constraint_errors(draft: Any, purpose: str, *,
@@ -306,10 +347,12 @@ def constraint_errors(draft: Any, purpose: str, *,
         actual = set(question.correct_indices)
         for rule in _applies(rules, index):
             relation = _relation(rule)
-            valid = (actual == rule.value if relation == "set" else
-                     len(actual) >= rule.value if relation == "minimum" else
-                     len(actual) <= rule.value if relation == "maximum" else
-                     len(actual) == rule.value)
+            if isinstance(rule.value, frozenset):
+                valid = relation == 'set' and actual == rule.value
+            else:
+                valid = (len(actual) >= rule.value if relation == "minimum" else
+                         len(actual) <= rule.value if relation == "maximum" else
+                         len(actual) == rule.value)
             if not valid:
                 return [f"第{index}题未满足教师明确的完整答案集合或数量约束。"]
     return []
@@ -319,6 +362,5 @@ def scoped_rules_for_question(rules: list[AnswerRule], question_number: int) -> 
     """Project historical answer rules onto a one-question local update draft."""
     return [
         AnswerRule(rule.relation, rule.value, frozenset({1}), rule.explicit_all)
-        for rule in rules
-        if rule.questions is None or question_number in rule.questions
+        for rule in _applies(rules, question_number)
     ]

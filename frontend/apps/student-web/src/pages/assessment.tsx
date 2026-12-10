@@ -172,7 +172,8 @@ function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected,
     {question.correct_option_ids && <div className="section">
       <p>正确选项：{question.options.filter((o) => question.correct_option_ids!.includes(o.id)).map((o) => o.text).join("；")}</p>
     </div>}
-    <AnswerExplanation taskId={taskId} questionId={question.id} />
+    <AnswerExplanation taskId={taskId} questionId={question.id}
+      unavailable={question.ai_explanation_available ? undefined : "答案公开后可查看 AI 解析。"} />
   </article>;
 }
 
@@ -310,7 +311,8 @@ function CodeAnswer({ taskId, question, language, onLanguageChange, register, di
         </details>)}
       </div>}
       {guidance}
-      <AnswerExplanation taskId={taskId} questionId={question.id} />
+      <AnswerExplanation taskId={taskId} questionId={question.id}
+      unavailable={question.ai_explanation_available ? undefined : "答案公开后可查看 AI 解析。"} />
       </div>
     </section>
 

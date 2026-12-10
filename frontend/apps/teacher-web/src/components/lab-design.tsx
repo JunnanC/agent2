@@ -142,7 +142,7 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
       }
       const replace = draft.application_mode === "replace";
       const update = draft.application_mode === "update" && draft.target_index != null;
-      if (!replace && submission.snapshot.questions.length + draft.questions.length > 50) {
+      if (!replace && !update && submission.snapshot.questions.length + draft.questions.length > 50) {
         toast.notify("追加后超过50题，已保留当前内容，请减少生成数量", "error");
         return;
       }
@@ -150,7 +150,7 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
       setActive(replace ? 0 : update ? draft.target_index! : submission.snapshot.questions.length);
       setForm((current) => ({
         ...current,
-        guidance: current.guidance || draft.guidance,
+        guidance: replace ? draft.guidance : current.guidance || draft.guidance,
         questions: replace ? draft.questions : update
           ? current.questions.map((item, index) => index === draft.target_index ? draft.questions[0]! : item)
           : [...current.questions, ...draft.questions],

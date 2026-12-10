@@ -312,7 +312,7 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
     values = []
     for question in questions:
         value = public_question(question)
-        value["ai_explanation_available"] = True
+        value["ai_explanation_available"] = _kind(question) in visible
         if question.task_type == "PROGRAMMING":
             value["review_code_available"] = question.pk in reviewable
             value["selected_language"] = (

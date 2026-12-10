@@ -16,6 +16,12 @@ SOURCE_PATH = EXECUTION_PATH + "/source"
 ARTIFACT_PATH = EXECUTION_PATH + "/artifacts"
 
 
+class WorkspacePreparationError(RuntimeError):
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
 class WorkspaceRuntime:
     def __init__(self, executor: StdioExecutor, workspace: Any) -> None:
         self.executor = executor
@@ -36,9 +42,20 @@ class WorkspaceRuntime:
 
     def ensure(self) -> Any:
         try:
+            return self._ensure()
+        except WorkspacePreparationError:
+            raise
+        except Exception as exc:
+            raise WorkspacePreparationError(self.preparation_stage) from exc
+
+    def _ensure(self) -> Any:
+        self.preparation_stage = 'WORKSPACE_CONTAINER_LOOKUP_FAILED'
+        try:
             container = self.client.containers.get(self.workspace.container_name)
         except NotFound:
+            self.preparation_stage = 'WORKSPACE_VOLUME_CREATE_FAILED'
             volume = self.client.volumes.create(name=self.workspace.volume_name, labels=self.labels)
+            self.preparation_stage = 'WORKSPACE_CONTAINER_CREATE_FAILED'
             container = self.client.containers.create(
                 self.executor.image,
                 name=self.workspace.container_name,
@@ -72,6 +89,7 @@ class WorkspaceRuntime:
                 labels=self.labels,
             )
         if container.status != "running":
+            self.preparation_stage = 'WORKSPACE_CONTAINER_START_FAILED'
             container.start()
         return container
 

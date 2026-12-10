@@ -85,6 +85,11 @@ def research_answer(
                 calls = [{"name": "read_web_page", "args": {"source_id": source_id}}]
             else:
                 break
+        if choice == "read_web_page":
+            # Forced discovery follows the highest-priority unread actual link.
+            # Providers sometimes ignore tool_choice or repeat an already-read homepage.
+            calls = [{"id": calls[0].get("id") if calls else None,
+                      "name": "read_web_page", "args": {"source_id": research.next_source_id()}}]
         normalized = [{"id": call.get("id") or f"research-{_round}-{index}",
                        "type": "function", "function": {
                            "name": call["name"], "arguments": json.dumps(call["args"]),

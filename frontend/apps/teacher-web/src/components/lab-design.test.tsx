@@ -41,6 +41,7 @@ it("replaces four questions on explicit R12 regeneration and preserves edits on 
   fireEvent.change(input, { target: { value: r12Correction } });
   fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
   await screen.findByRole("button", { name: "2. 题2-new" });
+  expect(screen.getByLabelText("实验指导")).toHaveValue("指导-new");
   expect(within(screen.getByRole("navigation", { name: "题目列表" })).getAllByRole("button")).toHaveLength(4);
   expect(screen.queryByRole("button", { name: "1. 题1-old" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "2. 题2-new" }));
@@ -254,5 +255,30 @@ it("does not silently discard an attachment when report points are zero", async 
   fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
   expect(await screen.findByText("已选择报告模板，请先设置报告满分")).toBeInTheDocument();
   expect(labAssessmentApi.saveDesign).not.toHaveBeenCalled();
+  client.clear();
+});
+
+
+it.each(["update", "replace"] as const)("allows %s at the 50-question limit without treating it as append", async mode => {
+  const full = { ...r12Draft("old"), questions: Array.from({ length: 50 }, (_, i) => ({
+    ...r12Draft("old").questions[0]!, title: `满额题${i + 1}`,
+  })) };
+  const replacement = { ...r12Draft("new", "replace"), application_mode: mode,
+    target_index: mode === "update" ? 1 : undefined,
+    questions: mode === "update" ? [r12Draft("new").questions[1]!] : r12Draft("new").questions,
+  };
+  vi.mocked(labAssessmentApi.suggest).mockResolvedValueOnce(full).mockResolvedValueOnce(replacement);
+  const client = show();
+  const input = await screen.findByLabelText("与 AI 对话");
+  fireEvent.change(input, { target: { value: "生成50题" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "50. 满额题50" });
+  fireEvent.change(input, { target: { value: mode === "update" ? "只修改第2题" : "覆盖为4题" } });
+  expect(screen.getByRole("button", { name: "生成 AI 草稿" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "2. 题2-new" });
+  const nav = within(screen.getByRole("navigation", { name: "题目列表" }));
+  expect(nav.getAllByRole("button")).toHaveLength(mode === "update" ? 50 : 4);
+  if (mode === "update") expect(nav.getByRole("button", { name: "50. 满额题50" })).toBeVisible();
   client.clear();
 });

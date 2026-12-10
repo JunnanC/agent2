@@ -157,7 +157,7 @@ it("全部实验弹窗内逐题解析已截止实验，仍可进入未截止实�
       description: "栈按什么顺序出栈？", options: [{ id: "a", text: "后进先出" }] },
     { id: "code", title: "编程题乙", task_type: "PROGRAMMING", ai_explanation_available: true,
       description: "输出数组的最大值。", instructions: "使用标准输入输出。", samples: [{ input: "2 4 8", output: "8" }] },
-    { id: "waiting", title: "选择题丙", task_type: "MULTIPLE_CHOICE", options: [] },
+    { id: "waiting", ai_explanation_available: true, title: "选择题丙", task_type: "MULTIPLE_CHOICE", options: [] },
   ] } as Assessment);
   vi.mocked(assessmentApi.explainAnswer).mockImplementation(async (_taskId, questionId) => ({
     reason: questionId === "code" ? "边界条件分析" : "选项分析", next_step: "再检查一个样例。",

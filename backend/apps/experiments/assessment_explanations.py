@@ -6,6 +6,7 @@ from typing import Any
 
 from django.core.cache import cache
 from django.db.models import QuerySet
+from django.utils import timezone
 
 from apps.agents.lab_agent import (
     AnswerExplanation,
@@ -16,7 +17,7 @@ from apps.core.errors import StateConflict
 from apps.labtemplates.questions import ENTRYPOINTS, project_files
 from apps.workspaces.models import WorkspaceSnapshot
 
-from .assessment_parts import part_deadline
+from .assessment_parts import part_deadline, session_for
 from .assessment_workers import _read_source
 from .models import (
     AnswerDraft,
@@ -44,14 +45,12 @@ def visible_sections(task: ExperimentTask, *, workspace: bool, now: datetime) ->
         return {"CHOICE", "PROGRAMMING"} if publication.grades_published_at else set()
     sections = set()
     release_at = max(publication.window_end, publication.score_release_at or publication.window_end)
-    choice_release_at = (
-        max(release_at, part_deadline(task, "CHOICE")) if workspace else publication.window_end
+    choice_release_at = max(
+        release_at if workspace else publication.window_end, part_deadline(task, "CHOICE"),
     )
     if now >= choice_release_at:
         sections.add("CHOICE")
-    programming_release_at = (
-        max(release_at, part_deadline(task, "PROGRAMMING")) if workspace else release_at
-    )
+    programming_release_at = max(release_at, part_deadline(task, "PROGRAMMING"))
     if now >= programming_release_at:
         sections.add("PROGRAMMING")
     return sections
@@ -111,6 +110,9 @@ def programming_review(task: ExperimentTask, question: PublicationTask) -> dict[
 def explain_question(
     task: ExperimentTask, question: PublicationTask, *, kind: str,
 ) -> dict[str, Any]:
+    # Gate private input and cached output with the same policy as the assessment page.
+    if kind not in visible_sections(task, workspace=bool(session_for(task)), now=timezone.now()):
+        raise StateConflict(detail={"hint": "答案公开后才可查看 AI 解析。"})
     data: dict[str, Any] = {
         "question_type": question.task_type,
         "title": question.title,
@@ -240,7 +242,7 @@ def explain_question(
                     raise ValueError("duplicate_solution_paths")
             solution_files = project_files(solution_files, allow_empty=False)
             entrypoint = ENTRYPOINTS.get(language)
-            if not solution_files.get(entrypoint, "").strip():
+            if not entrypoint or not solution_files.get(entrypoint, "").strip():
                 raise ValueError("complete_reference_code_required")
             explanation["solution_language"] = language
             explanation["solution_verified"] = bool(reference_solution_files)

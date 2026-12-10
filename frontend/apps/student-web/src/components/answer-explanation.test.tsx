@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { assessmentApi } from "@edu/api-client";
@@ -10,6 +10,27 @@ const assessmentStyles = readFileSync("apps/student-web/src/pages/assessment.css
 vi.mock("@edu/api-client", () => ({ assessmentApi: { explainAnswer: vi.fn() } }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it("blocks requests and hides a late private response when release permission is revoked", async () => {
+  let resolve: (value: Awaited<ReturnType<typeof assessmentApi.explainAnswer>>) => void = () => {};
+  vi.mocked(assessmentApi.explainAnswer).mockImplementation(() => new Promise(done => { resolve = done; }));
+  const client = new QueryClient();
+  const show = (available: boolean) => <QueryClientProvider client={client}>
+    <AnswerExplanation taskId="task" questionId="question"
+      unavailable={available ? undefined : "答案公开后可查看 AI 解析。"} />
+  </QueryClientProvider>;
+  const view = render(show(false));
+  expect(screen.getByRole("button", { name: "AI 解析" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "AI 解析" }));
+  expect(assessmentApi.explainAnswer).not.toHaveBeenCalled();
+  view.rerender(show(true));
+  fireEvent.click(screen.getByRole("button", { name: "AI 解析" }));
+  view.rerender(show(false));
+  await act(async () => resolve({ reason: "private late explanation", next_step: "private",
+    solution_language: "", solution_verified: false, solution_files: [] }));
+  expect(screen.queryByText("private late explanation")).not.toBeInTheDocument();
+  client.clear();
+});
 
 it("keeps the reference source readable inside a review question alongside sample and submitted code", async () => {
   const source = "n = int(input())\nnums = list(map(int, input().split()))\nprint(max(nums), min(nums), f'{sum(nums) / n:.2f}')\n";

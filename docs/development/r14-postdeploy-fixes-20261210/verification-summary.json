@@ -1,0 +1,40 @@
+{
+  "original_workspace_validation": {
+    "boundary": "LOCAL_CONTROLLED_ONLY_NO_DEPLOYMENT",
+    "backend": {
+      "passed": 468,
+      "skipped_mysql": 3
+    },
+    "frontend": {
+      "files": 70,
+      "passed": 358
+    },
+    "historical_request_replay": {
+      "cases": 6,
+      "local_http_200": 6,
+      "real_model": false
+    },
+    "historical_evidence_files_unchanged": 300,
+    "historical_scenarios_retained": 103,
+    "remaining": [
+      "production workspace cause requires trace-correlated worker/engine errors",
+      "real AI and browser postdeploy validation not executed",
+      "course KB/profile mixed-citation precondition blocked",
+      "repository-wide mypy/frontend lint not passing"
+    ]
+  },
+  "pr_branch_validation": {
+    "base": "4e76ec169cc7e1a538f203edab80b71b4ded1851",
+    "backend_passed": 466,
+    "backend_skipped_mysql": 3,
+    "frontend_passed": 361,
+    "frontend_files": 70,
+    "exact_private_request_cases": 6,
+    "exact_private_request_test_passed": 1,
+    "related_backend_mypy_files": 14,
+    "no_deployment": true,
+    "whole_frontend_lint": "FAIL_EXISTING_FAST_REFRESH_EXPORT",
+    "whole_backend_mypy": "NOT_RERUN_ON_PR_BRANCH",
+    "private_artifacts_committed": false
+  }
+}

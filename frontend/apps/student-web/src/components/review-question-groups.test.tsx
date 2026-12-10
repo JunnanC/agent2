@@ -12,12 +12,12 @@ vi.mock("@edu/api-client", () => ({
 }));
 
 const choice = (number: number): Assessment["questions"][number] => ({
-  id: `q-${number}`, title: `原题 ${number}`, sort_order: number, description: "选择正确选项", instructions: "", max_score: "5",
+  id: `q-${number}`, title: `原题 ${number}`, sort_order: number, description: "选择正确选项", instructions: "", max_score: "5", ai_explanation_available: true,
   task_type: number === 9 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE",
   options: [{ id: `option-${number}`, text: `正确选项 ${number}` }], correct_option_ids: [`option-${number}`],
 });
 const program = (number: number): Assessment["questions"][number] => ({
-  id: `q-${number}`, title: `原题 ${number}`, sort_order: number, description: "输出读取的整数", instructions: "", max_score: "10",
+  id: `q-${number}`, title: `原题 ${number}`, sort_order: number, description: "输出读取的整数", instructions: "", max_score: "10", ai_explanation_available: true,
   task_type: "PROGRAMMING", allowed_languages: ["python"], selected_language: "python",
   samples: [{ input: "2", output: "2" }], starter_files: {}, limits: {}, review_code_available: true,
 });

@@ -48,7 +48,11 @@ def _query_variants(query: str) -> list[str]:
     if any(word in lowered for word in ('sorted', 'sorting', 'stable', 'sort', '排序', '稳定')):
         unquoted = re.sub(r'["“”]', '', query).strip()
         keywords = ' '.join(dict.fromkeys(re.findall(r'[a-zA-Z][a-zA-Z_]+', unquoted)))
-        variants.extend([unquoted, f'{keywords} documentation'[:200]])
+        # Chinese topic words must survive English query rewriting.
+        topic = ' '.join(sorted(terms(query) - {'python'}))
+        targeted = (f"Python {topic} site:docs.python.org"
+                    if 'python' in lowered else f'{topic} documentation')
+        variants.extend([targeted[:200], unquoted, f'{keywords} documentation'[:200]])
     return list(dict.fromkeys(variants))[:3]
 
 
@@ -113,12 +117,15 @@ class CourseResearch:
         return max((key for key in self.results if key not in self.attempted),
                    key=lambda key: self._discovery_score(self.results[key]))
 
-    def _discovery_score(self, row: RetrievalCandidate) -> tuple[bool, int, int]:
+    def _discovery_score(self, row: RetrievalCandidate) -> tuple[bool, int, bool, int]:
         query = self.prompt or self.last_query
         # Match actual labels/snippets before generic documentation navigation.
         # A target discovered late must outrank unattempted home/download pages.
-        return (_is_relevant(query, row), len(terms(query) & terms(row.title + ' ' + row.snippet)),
-                len(terms(query) & terms(urlsplit(row.url).path)))
+        wanted = terms(query) - {'python', 'javascript', 'java'}
+        navigation = bool(re.search(r'\b(?:docs|documentation|howtos?|tutorials?)\b|文档|教程',
+                                    row.title + ' ' + row.url, re.I))
+        return (_is_relevant(query, row), len(wanted & terms(row.title + ' ' + row.snippet)),
+                navigation, len(wanted & terms(urlsplit(row.url).path)))
 
     @property
     def needs_read(self) -> bool:
@@ -215,12 +222,12 @@ class CourseResearch:
                 item.get("status") == "FAILED"
                 for item in self.diagnostics[start:]
             ):
-                exc = search_error
+                failure = search_error
                 self.last_error = (
-                    exc.code if isinstance(exc, SearchUnavailable) else "SEARCH_FAILED"
+                    failure.code if isinstance(failure, SearchUnavailable) else "SEARCH_FAILED"
                 )
-                if isinstance(exc, SearchUnavailable):
-                    self.last_provider = exc.provider
+                if isinstance(failure, SearchUnavailable):
+                    self.last_provider = failure.provider
                 call["error_code"] = self.last_error
                 call["provider"] = self.last_provider
                 return {"results": [], "error": "search_unavailable", "code": self.last_error,
@@ -357,12 +364,13 @@ class CourseResearch:
         sources.update({ref: self.pages[key] for ref, key in web.items()})
         quotes = quote_spans(body)
         for quote, ref in quotes:
-            row = sources.get(ref)
+            row = sources.get(ref) if ref is not None else None
             if row and normalized(quote) == normalized(row.title) and re.search(
                 r'(?m)^\s*\[' + str(ref) + r'\]\s*' + re.escape(quote) + r'\s*$', body,
             ):
                 continue
-            key = web.get(ref) or (row.source_version_id if row else '')
+            key = (web.get(ref) if ref is not None else None) or (
+                row.source_version_id if row else '')
             supported = bool(row and quote and normalized(quote) in normalized(row.snippet))
             self.citation_checks.append({"source_id": key, "reference": ref,
                                          "quote": quote, "supported": supported})
@@ -375,7 +383,9 @@ class CourseResearch:
             title = text
             for url in urls:
                 title = title.replace(url, '')
-            title = title.strip(' \t—–-:：[]()<>.,;。；')
+            # Accept ordinary Markdown links and emphasis around exact source metadata.
+            title = re.sub(r'\[([^\]]+)\]\(\s*\)', r'\1', title)
+            title = title.strip(' \t—–-:：[]()<>.,;。；*_')
             supported = bool(row and urls and all(url == row.url for url in urls)
                              and normalized(title) == normalized(row.title))
             self.citation_checks.append({'source_id': web.get(ref, ''), 'reference': ref,

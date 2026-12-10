@@ -179,10 +179,11 @@ class TestDirectExperiment(TestCase):
             {"input": "open", "output": "open"}
         ]
 
-    def test_ai_explains_only_the_students_current_choice_submission_before_release(self) -> None:
+    def test_ai_explains_only_the_students_current_choice_submission_after_release(self) -> None:
         other = create_enrollment(self.course, suffix="explanation-other")
         other_client, other_headers = self._login("USER", other.student.email)
         publication = self.make_publication()
+        TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
         question = publication.chapter_snapshots.get().task_snapshots.get()
         task = publication.tasks.get(student=self.student)
         path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
@@ -228,6 +229,7 @@ class TestDirectExperiment(TestCase):
 
     def test_ai_explains_unsubmitted_and_blank_choices_using_correct_options(self) -> None:
         publication = self.make_publication()
+        TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
         question = publication.chapter_snapshots.get().task_snapshots.get()
         task = publication.tasks.get(student=self.student)
         path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
@@ -265,6 +267,7 @@ class TestDirectExperiment(TestCase):
 
     def test_unsubmitted_program_explanation_includes_full_reference_code(self) -> None:
         publication = self.make_publication(program=True)
+        TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
         question = publication.chapter_snapshots.get().task_snapshots.get()
         task = publication.tasks.get(student=self.student)
         path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"
@@ -307,6 +310,7 @@ class TestDirectExperiment(TestCase):
 
     def test_generated_program_code_is_required_and_invalid_response_can_be_retried(self) -> None:
         publication = self.make_publication(program=True)
+        TaskPublication.objects.filter(pk=publication.pk).update(grades_published_at=timezone.now())
         question = publication.chapter_snapshots.get().task_snapshots.get()
         task = publication.tasks.get(student=self.student)
         path = f"/api/v2/tasks/{task.public_id}/questions/{question.public_id}/ai-explanation"

@@ -50,6 +50,15 @@ def workspace_data(task: ExperimentTask) -> dict[str, Any]:
             "preparation_trace_id": workspace.preparation_trace_id if workspace else ""}
 
 
+def invalidate_workspace_attempts(task: ExperimentTask) -> None:
+    # Fence every previously admitted job before a new preparation generation.
+    # A stale callback fails the existing status/lease check, including self-test callbacks.
+    AssessmentRun.objects.filter(task=task, mode__in=['SELF_TEST', 'FINAL']).exclude(
+        status='COMPLETED',
+    ).update(status='COMPLETED', result_status='WORKSPACE_GENERATION_CHANGED',
+             lease_token=None, lease_until=None, finished_at=timezone.now())
+
+
 def ensure_student_workspace(task: ExperimentTask) -> StudentWorkspace | None:
     expires_at = part_deadline(task, "PROGRAMMING")
     if (
@@ -67,6 +76,7 @@ def ensure_student_workspace(task: ExperimentTask) -> StudentWorkspace | None:
     )
     if workspace.expires_at != expires_at:
         workspace = StudentWorkspace.objects.select_for_update().get(pk=workspace.pk)
+        invalidate_workspace_attempts(task)
         # A different deadline names a new generation; the old labels allow cleanup.
         return compare_and_swap(
             StudentWorkspace,
@@ -105,6 +115,7 @@ def enter_workspace(*, actor: User, task_id: str, trace_id: str = "") -> dict[st
         trace_id = trace_id or uuid4().hex
         dispatch = False
         if workspace.status == StudentWorkspace.Status.FAILED:
+            invalidate_workspace_attempts(task)
             workspace = compare_and_swap(
                 StudentWorkspace, pk=workspace.pk, expected_version=workspace.row_version,
                 changes={"status": StudentWorkspace.Status.PENDING, "preparation_error": "",
