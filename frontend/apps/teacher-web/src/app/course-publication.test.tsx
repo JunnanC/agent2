@@ -38,7 +38,7 @@ it("the main course publish action waits for a searched, explicit student select
   fireEvent.change(screen.getByRole("textbox", { name: "搜索学生" }), { target: { value: "001202" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "选择李四" }));
   fireEvent.click(screen.getByRole("button", { name: "发布给 1 名学生" }));
-  await waitFor(() => expect(teachingApi.publishPublication).toHaveBeenCalledWith("course", "pub", "2", ["en-2"]));
+  await waitFor(() => expect(teachingApi.publishPublication).toHaveBeenCalledWith("course", "pub", "2", ["en-2"], expect.any(String)));
 });
 
 it("cancelling the course publication dialog sends no publication command", async () => {

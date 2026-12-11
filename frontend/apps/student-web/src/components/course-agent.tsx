@@ -118,14 +118,21 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   const [createdSessionId, setSessionId] = useState("");
   const [body, setBody] = useState("");
   const [feedbackSent, setFeedbackSent] = useState<Record<string, boolean>>({});
+  const [assistantUnavailable, setAssistantUnavailable] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const profile = useQuery({ queryKey: keys.agentProfile(courseId), queryFn: () => agentApi.courseProfile(courseId) });
-  const modes = (profile.data?.capabilities.modes ?? []).filter(mode => taskId || mode === "KNOWLEDGE_QA");
+  // A valid enrollment may have no assistant profile. Keep the unavailable
+  // state local to this panel so the surrounding student page remains usable.
+  const configuredProfile = profile.data?.profile ?? null;
+  const modes = (configuredProfile ? profile.data?.capabilities?.modes ?? [] : [])
+    .filter(mode => taskId || mode === "KNOWLEDGE_QA");
   const selectedMode: AgentMode | undefined = modes.includes("KNOWLEDGE_QA") ? "KNOWLEDGE_QA" : modes[0];
-  const restoreKey = ["agent-session-restore", courseId, taskId, profile.data?.profile.public_id, selectedMode];
+  const restoreKey = ["agent-session-restore", courseId, taskId, configuredProfile?.public_id, selectedMode];
   const restored = useQuery({
     queryKey: restoreKey,
     queryFn: () => agentApi.findSession(courseId, selectedMode!, taskId),
-    enabled: Boolean(selectedMode && profile.data), retry: false,
+    enabled: Boolean(selectedMode && configuredProfile), retry: false,
   });
   const sessionId = createdSessionId || restored.data?.public_id || "";
   const session = useQuery({ queryKey: keys.agentSession(sessionId), queryFn: () => agentApi.session(sessionId), enabled: Boolean(sessionId) });
@@ -142,19 +149,28 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
       if (!id) {
         if (!selectedMode) throw new Error("当前课程尚未开放助手");
         const data = await (taskId ? agentApi.createTaskSession(taskId, selectedMode) : agentApi.createCourseSession(courseId, selectedMode));
+        if (!mounted.current) return null;
+        if (!data?.public_id) throw new Error("学习助手暂不可用");
         id = data.public_id;
         client.setQueryData(keys.agentSession(id), data); client.setQueryData(activeKey, id);
         setSessionId(id);
       }
       return { message: await agentApi.sendMessage(id, body.trim()), id };
     },
-    onSuccess: ({ message, id }) => {
+    onSuccess: (result) => {
+      if (!mounted.current || !result) return;
+      const { message, id } = result;
       client.setQueryData(keys.agentMessages(id), (previous: Awaited<ReturnType<typeof agentApi.messages>> | undefined) => {
         const rows = [...(previous?.rows ?? []).filter((item) => item.public_id !== message.public_id), message];
         return { rows, page: 1, pageSize: rows.length, total: rows.length };
       });
       setBody(""); void client.invalidateQueries({ queryKey: keys.agentMessages(id) });
-    }, onError: (error) => { toast.notify(error.message, "error"); void session.refetch(); },
+    }, onError: (error) => {
+      if (!mounted.current) return;
+      if (error instanceof ApiError && error.kind === "auth") { setLoginEnded(true); return; }
+      setAssistantUnavailable(true);
+      toast.notify("当前课程暂时无法使用学习助手，请稍后重试。", "error");
+    },
   });
   const feedback = useMutation({ mutationFn: (input: { id: string; rating: AgentFeedback["rating"] }) => agentApi.feedback(input.id, { rating: input.rating }),
     onSuccess: (_, input) => { setFeedbackSent((current) => ({ ...current, [input.id]: true })); toast.notify("反馈已提交"); },
@@ -210,15 +226,29 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
     error instanceof ApiError && error.kind === "auth")) {
     return <p role="status">登录已失效，请重新登录。</p>;
   }
+  if (assistantUnavailable || (session.error && !(session.error instanceof ApiError && session.error.kind === "auth"))) {
+    return <div>
+      <p role="status">当前课程暂时无法使用学习助手，请稍后重试。</p>
+      <Button onClick={() => { setAssistantUnavailable(false); void profile.refetch(); if (sessionId) void session.refetch(); }}>重新检查开放状态</Button>
+    </div>;
+  }
   if (profile.error instanceof ApiError && profile.error.status === 404) return <div>
     <p role="status">当前课程尚未开放实验助手，请联系教师在课程页“开发助手”中开启。</p>
     <Button onClick={() => void profile.refetch()}>重新检查开放状态</Button>
   </div>;
-  if (sessionId && profile.data && session.data && session.data.profile_id !== profile.data.profile.public_id) return <div>
+  if (profile.error) return <div>
+    <p role="status">当前课程暂时无法使用学习助手，请稍后重试。</p>
+    <Button onClick={() => void profile.refetch()}>重新检查开放状态</Button>
+  </div>;
+  if (restored.isError) return <div>
+    <p role="status">当前课程暂时无法使用学习助手，请稍后重试。</p>
+    <Button onClick={() => void restored.refetch()}>重试</Button>
+  </div>;
+  if (sessionId && configuredProfile && session.data && session.data.profile_id !== configuredProfile.public_id) return <div>
     <p role="status">教师已更新助手配置，请开始新对话继续提问。</p>
     <Button onClick={() => { client.removeQueries({ queryKey: activeKey, exact: true }); client.setQueryData(restoreKey, null); setSessionId(""); }}>开始新对话</Button>
   </div>;
-  return <RequestStateView loading={profile.isLoading} error={profile.error} onRetry={() => void profile.refetch()} empty={!modes.length} emptyState={<EmptyState title="当前课程尚未开放助手" hint="请联系教师在课程页的开发助手中开启相应辅助范围。" />}>
+  return <RequestStateView loading={profile.isLoading} error={profile.error} onRetry={() => void profile.refetch()} empty={!modes.length} emptyState={<EmptyState title="该课程暂未配置学习助手" hint="你可以继续使用课程和任务等功能。" />}>
     <div className="agent-conversation">
     {sessionId && <>
       <RequestStateView loading={session.isLoading} error={session.error} empty={false} onRetry={() => void session.refetch()}>

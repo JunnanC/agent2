@@ -14,6 +14,7 @@ import { publicationStatus, usePublicationClock } from "@/lib/publication-status
 import { precheckFailureMessage } from "@/lib/precheck-errors";
 import { allPages } from "@/lib/all-pages";
 import { PublicationAudienceDialog } from "@/components/publication-audience-dialog";
+import { usePublicationPublisher } from "@/lib/use-publication-publisher";
 
 interface PrecheckStage {
   status: string;
@@ -81,9 +82,10 @@ function PublicationList({ courseId }: { courseId: string }) {
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });
 
+  const publishPublication = usePublicationPublisher(courseId);
   const publish = useMutation({
     mutationFn: ({ target, enrollmentIds }: { target: Publication; enrollmentIds: string[] }) =>
-      teachingApi.publishPublication(courseId, target.public_id, target.row_version, enrollmentIds),
+      publishPublication(target, enrollmentIds),
     onSuccess: () => { setPublishTarget(null); toast.notify("发布作业已提交，可查看进度"); invalidate(); },
     onError: (error) => toast.notify(apiErrorMessage(error), "error"),
   });

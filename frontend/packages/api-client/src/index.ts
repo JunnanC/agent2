@@ -254,7 +254,7 @@ async function completeAgentHistory(sessionId: string): Promise<ListEnvelope<Age
 
 export const agentApi = {
   findSession: (courseId: string, mode: AgentMode, taskId?: string) => request<AgentSession | null>(`/courses/${courseId}/agent-sessions?${new URLSearchParams({ mode, ...(taskId ? { task_id: taskId } : {}) })}`).then(r => r.data),
-  courseProfile: (courseId: string) => request<AgentProfile>(`/courses/${courseId}/agent-profile`).then((r) => r.data),
+  courseProfile: (courseId: string) => request<AgentProfile | null>(`/courses/${courseId}/agent-profile`).then((r) => r.data),
   createCourseSession: (courseId: string, mode: AgentMode, reuseKey?: string) => request<AgentSession>(`/courses/${courseId}/agent-sessions`, { method: "POST", body: { mode }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
   createTaskSession: (taskId: string, mode: AgentMode, reuseKey?: string) => request<AgentSession>(`/tasks/${taskId}/agent-sessions`, { method: "POST", body: { mode }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
   session: (sessionId: string) => request<AgentSession>(`/agent-sessions/${sessionId}`).then((r) => r.data),
@@ -590,9 +590,9 @@ export const teachingApi = {
       method: "PATCH", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
-  publishPublication: (courseId: string, publicationId: string, ifMatch: string, selectedEnrollmentIds: string[] = [], reuseKey?: string) =>
+  publishPublication: (courseId: string, publicationId: string, ifMatch: string, selectedEnrollmentIds?: string[], reuseKey?: string) =>
     request<Publication>(`/teaching/courses/${courseId}/experiments/${publicationId}/publish`, {
-      method: "POST", body: { selected_enrollment_ids: selectedEnrollmentIds }, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
+      method: "POST", body: selectedEnrollmentIds === undefined ? {} : { selected_enrollment_ids: selectedEnrollmentIds }, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
   createRetakePublication: (

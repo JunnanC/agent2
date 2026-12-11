@@ -175,6 +175,69 @@ describe("课程与实验助手", () => {
     fireEvent.click(screen.getByRole("button", { name: "发送" }));
     await waitFor(() => expect(agentApi.createTaskSession).toHaveBeenCalledWith("task-1", "KNOWLEDGE_QA"));
   });
+
+  it("助手配置为空时保留学生页面并显示不可用状态", async () => {
+    vi.mocked(agentApi.courseProfile).mockResolvedValue({
+      course_id: "course-1", enrollment_id: "en-1", profile: null,
+      capabilities: null,
+    } as never);
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    expect(await screen.findByText("该课程暂未配置学习助手")).toBeVisible();
+    expect(screen.queryByText(/public_id|Cannot read properties/)).not.toBeInTheDocument();
+  });
+
+  it("助手配置请求失败时显示可恢复的不可用状态", async () => {
+    vi.mocked(agentApi.courseProfile).mockRejectedValue(new Error("network details"));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    expect(await screen.findByText("当前课程暂时无法使用学习助手，请稍后重试。")).toBeVisible();
+    expect(screen.queryByText("network details")).not.toBeInTheDocument();
+  });
+
+  it("整个助手响应为 null 时不发起会话请求", async () => {
+    vi.mocked(agentApi.courseProfile).mockResolvedValue(null);
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    expect(await screen.findByText("该课程暂未配置学习助手")).toBeVisible();
+    expect(agentApi.findSession).not.toHaveBeenCalled();
+  });
+
+  it.each(["404", "null"])("会话创建返回 %s 时显示不可用状态", async (scenario) => {
+    if (scenario === "null") vi.mocked(agentApi.createCourseSession).mockResolvedValue(null as never);
+    else vi.mocked(agentApi.createCourseSession).mockRejectedValue(new ApiError({
+      status: 404, url: "", method: "POST", kind: "not-found", payload: { code: "RESOURCE_NOT_FOUND", message: "internal details" },
+    }));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: "问题" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    expect((await screen.findAllByText("当前课程暂时无法使用学习助手，请稍后重试。"))[0]).toBeVisible();
+    expect(agentApi.sendMessage).not.toHaveBeenCalled();
+    expect(screen.queryByText("internal details")).not.toBeInTheDocument();
+  });
+
+  it("快速切课后旧课程的迟到空配置不覆盖新课程", async () => {
+    const available = await agentApi.courseProfile("course-2");
+    let finish!: (value: Awaited<ReturnType<typeof agentApi.courseProfile>>) => void;
+    vi.mocked(agentApi.courseProfile).mockImplementation((id) => id === "course-1"
+      ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(available));
+    vi.mocked(studentApi.myEnrollments).mockResolvedValue(list([
+      enrollment, { ...enrollment, public_id: "en-2", course_id: "course-2", course_title: "正常课程" },
+    ]));
+    show(<StudentAgent />);
+    fireEvent.click(screen.getByRole("button", { name: "学习助手" }));
+    fireEvent.change(await screen.findByLabelText("助手课程"), { target: { value: "course-1" } });
+    await waitFor(() => expect(finish).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: "切换课程" }));
+    fireEvent.change(screen.getByLabelText("助手课程"), { target: { value: "course-2" } });
+    expect(await screen.findByLabelText("向助手提问")).toBeVisible();
+    await act(async () => finish(null));
+    expect(screen.getByLabelText("向助手提问")).toBeVisible();
+    expect(screen.queryByText("该课程暂未配置学习助手")).not.toBeInTheDocument();
+    expect(screen.getByText("正常课程")).toBeVisible();
+  });
+
   beforeEach(() => {
     vi.mocked(agentApi.courseProfile).mockResolvedValue({ course_id: "course-1", enrollment_id: "en-1", profile: { public_id: "profile-1", modes: ["KNOWLEDGE_QA"], status: "ACTIVE", version_no: 1, row_version: 1 }, capabilities: { modes: ["KNOWLEDGE_QA"], tool_risk: null } });
     const session = { public_id: "session-1", course_id: "course-1", enrollment_id: "en-1", task_id: null, mode: "KNOWLEDGE_QA" as const, status: "ACTIVE", profile_id: "profile-1", profile_version: 1, row_version: 1 };

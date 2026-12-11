@@ -236,8 +236,8 @@ export type ReportAttachmentCreate = components["schemas"]["ReportAttachmentCrea
 export interface AgentProfile {
   course_id: string;
   enrollment_id: string;
-  profile: { public_id: string; modes: AgentMode[]; status: string; version_no: number; row_version: number };
-  capabilities: { modes: AgentMode[]; tool_risk: string | null };
+  profile: { public_id: string; modes: AgentMode[]; status: string; version_no: number; row_version: number } | null;
+  capabilities: { modes: AgentMode[]; tool_risk: string | null } | null;
 }
 export interface AgentSession {
   public_id: string; course_id: string; enrollment_id: string; task_id: string | null;

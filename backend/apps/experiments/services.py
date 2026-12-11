@@ -1477,12 +1477,22 @@ def allowed_actions(task: ExperimentTask, *, actor: User | None = None) -> list[
 def request_extension(
     *, task_id: str, actor: User, data: dict[str, Any], context: Any
 ) -> TaskExtensionRequest:
+    from apps.courses.models import Course
+
     try:
+        course_id = ExperimentTask.objects.values_list("course_id", flat=True).get(
+            public_id=task_id, student=actor, course__deleted_at__isnull=True,
+        )
+        # Explicitly match the decision path: course -> task -> pending request.
+        # A joined SELECT FOR UPDATE may otherwise lock the task before course.
+        Course.objects.select_for_update().get(pk=course_id)
+        locked = ExperimentTask.objects.select_for_update().get(
+            public_id=task_id, student=actor,
+        )
         task = (
             ExperimentTask.objects
-            .select_for_update()
             .select_related("publication", "course", "student")
-            .get(public_id=task_id, student=actor, course__deleted_at__isnull=True)
+            .get(pk=locked.pk)
         )
     except ExperimentTask.DoesNotExist as exc:
         raise ResourceNotFound() from exc
@@ -1502,13 +1512,21 @@ def request_extension(
         task=task, status=TaskExtensionRequest.Status.PENDING,
     ).exists():
         raise TaskExtensionConflict(detail={"extension_request": "pending_exists"})
-    request = TaskExtensionRequest.objects.create(
-        task=task,
-        requested_by=actor,
-        original_deadline=original,
-        requested_deadline=requested,
-        reason=str(data["reason"]).strip(),
-    )
+    try:
+        with transaction.atomic():
+            request = TaskExtensionRequest.objects.create(
+                task=task,
+                requested_by=actor,
+                original_deadline=original,
+                requested_deadline=requested,
+                reason=str(data["reason"]).strip(),
+            )
+    except IntegrityError:
+        if TaskExtensionRequest.objects.select_for_update().filter(
+            task=task, status=TaskExtensionRequest.Status.PENDING,
+        ).exists():
+            raise TaskExtensionConflict(detail={"extension_request": "pending_exists"}) from None
+        raise
     _audit(
         context=context,
         actor=actor,

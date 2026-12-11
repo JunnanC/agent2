@@ -646,6 +646,18 @@ class ExperimentApiTests(TestCase):
             "HTTP_X_CSRFTOKEN": csrf,
             "HTTP_IDEMPOTENCY_KEY": "template-publish-once",
         }
+        empty_audience = client.post(
+            endpoint,
+            {**body, "selected_enrollment_ids": []},
+            content_type="application/json",
+            **{**headers, "HTTP_IDEMPOTENCY_KEY": "template-publish-empty-audience"},
+        )
+        self.assertEqual(empty_audience.status_code, 400, empty_audience.content)
+        self.assertFalse(TaskPublication.objects.filter(title=body["title"]).exists())
+        self.assertFalse(ExperimentTask.objects.filter(publication__title=body["title"]).exists())
+        self.assertFalse(PublicationAudience.objects.filter(
+            publication__title=body["title"],
+        ).exists())
         invalid = client.post(endpoint, {**body, "report_required": True},
                               content_type="application/json", **headers)
         self.assertEqual(invalid.status_code, 422, invalid.content)

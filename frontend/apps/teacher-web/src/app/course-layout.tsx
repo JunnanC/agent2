@@ -16,6 +16,7 @@ import { CourseAgentSettings } from "@/components/course-agent-settings";
 import { CourseScheduleSettings } from "@/components/course-schedule-settings";
 import { ExtensionRequests } from "@/components/extension-requests";
 import { PublicationAudienceDialog } from "@/components/publication-audience-dialog";
+import { usePublicationPublisher } from "@/lib/use-publication-publisher";
 import { Publishing } from "@/pages/publishing";
 import { publicationStatus, usePublicationClock } from "@/lib/publication-status";
 import { isReportPublication, reviewLink, schoolDateTime, useAgendaPublications, usePublicationReports } from "@/lib/teaching-agenda";
@@ -110,9 +111,10 @@ function CourseExperimentList({ courseId }: { courseId: string }) {
   const experiments = publications.data ?? [];
   const reports = usePublicationReports(courseId, experiments);
   const now = usePublicationClock(experiments);
+  const publishPublication = usePublicationPublisher(courseId);
   const publishExperiment = useMutation({
     mutationFn: ({ publication, enrollmentIds }: { publication: typeof experiments[number]; enrollmentIds: string[] }) =>
-      teachingApi.publishPublication(courseId, publication.public_id, publication.row_version, enrollmentIds),
+      publishPublication(publication, enrollmentIds),
     onSuccess: () => { setPublishTarget(null); void client.invalidateQueries({ queryKey: keys.publications(courseId) }); toast.notify("实验已发布"); },
     onError: (error) => toast.notify(error.message, "error"),
   });
