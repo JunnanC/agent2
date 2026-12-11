@@ -13,6 +13,10 @@ from apps.agents.lab_agent import (
     ProgrammingAnswerExplanation,
     structured_lab_response,
 )
+from apps.agents.private_diagnostics import (
+    provider_failure_category,
+    record_private_ai_diagnostic,
+)
 from apps.core.errors import StateConflict
 from apps.labtemplates.questions import ENTRYPOINTS, project_files
 from apps.workspaces.models import WorkspaceSnapshot
@@ -189,8 +193,12 @@ def explain_question(
 
     key = f"assessment-ai-explanation:v3:{task.public_id}:{question.public_id}:{source}:{language}"
     explanation = cache.get(key)
+    diagnostic = {'task_id': task.public_id, 'question_id': question.public_id,
+                  'kind': kind, 'source': source}
     if explanation is not None:
+        record_private_ai_diagnostic('assessment-explanation', {**diagnostic, 'event': 'CACHE_HIT'})
         return explanation
+    record_private_ai_diagnostic('assessment-explanation', {**diagnostic, 'event': 'CACHE_MISS'})
     attempt_guidance = (
         "当前没有可用的正式作答记录。请根据题面和参考答案讲解知识点和解题思路，"
         "不要声称学生已经作答、提交或得分，也不要编造其作答内容。"
@@ -224,6 +232,9 @@ def explain_question(
             if kind == "PROGRAMMING" and not reference_solution_files
             else AnswerExplanation
         )
+        record_private_ai_diagnostic(
+            'assessment-explanation', {**diagnostic, 'event': 'MODEL_STARTED'},
+        )
         explanation = structured_lab_response(
             response_model,
             system=system_prompt,
@@ -255,7 +266,14 @@ def explain_question(
             explanation["solution_verified"] = False
             explanation["solution_files"] = []
     except Exception as exc:
+        record_private_ai_diagnostic('assessment-explanation', {
+            **diagnostic, 'event': 'FAILED', 'failure_category': provider_failure_category(exc),
+            'exception_type': type(exc).__name__,
+        })
         logger.warning("Assessment explanation failed", extra={"question_id": question.public_id})
         raise StateConflict(detail={"hint": "AI 解析暂时无法生成，请稍后重试。"}) from exc
+    record_private_ai_diagnostic(
+        'assessment-explanation', {**diagnostic, 'event': 'MODEL_SUCCEEDED'},
+    )
     cache.set(key, explanation, timeout=3600)
     return explanation

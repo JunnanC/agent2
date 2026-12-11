@@ -282,3 +282,46 @@ it.each(["update", "replace"] as const)("allows %s at the 50-question limit with
   if (mode === "update") expect(nav.getByRole("button", { name: "50. 满额题50" })).toBeVisible();
   client.clear();
 });
+
+
+it("preserves all fields of questions 1, 3 and 4 when the original G10 wording updates question 2", async () => {
+  const originals = Array.from({ length: 4 }, (_, i) => ({
+    task_type: "MULTIPLE_CHOICE" as const, title: `原题${i + 1}`, description: `题干${i}`,
+    explanation: `逐项解析${i}`, options: ["A", "B", "C", "D"].map((letter, n) => ({ id: String(n), text: `${letter}选项${i}` })),
+    correct_option_ids: [["0", "1"], ["0", "2"], ["1", "3"], ["0", "1", "2"]][i]!,
+  }));
+  const changed = { ...originals[1]!, title: "仅第二题更新", description: "新题干", explanation: "新解析", options: ["A", "B", "C", "D"].map((letter, n) => ({ id: String(n), text: `新${letter}` })), correct_option_ids: ["0", "3"] };
+  vi.mocked(labAssessmentApi.suggest)
+    .mockResolvedValueOnce({ application_mode: "append", target_index: null, guidance: "", report_requirements: "", questions: originals })
+    .mockResolvedValueOnce({ application_mode: "update", target_index: 1, guidance: "不应覆盖实验指导", report_requirements: "", questions: [changed] });
+  const client = show();
+  fireEvent.change(await screen.findByLabelText("实验名称"), { target: { value: "局部更新实验" } });
+  fireEvent.change(screen.getByLabelText("与 AI 对话"), { target: { value: "生成4道多选题" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "4. 原题4" });
+  fireEvent.change(screen.getByLabelText("与 AI 对话"), { target: { value: "明确将第2题更正为正确答案A、D，其余第1、3、4题保持完全不变。请仅重新生成第2题完整题干、四个选项和解析，使A、D正确且B、C错误，保持主题与题型MULTIPLE_CHOICE。" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: "2. 仅第二题更新" });
+  vi.mocked(labAssessmentApi.suggest).mockRejectedValueOnce(new Error("end of controlled inspection"));
+  fireEvent.change(screen.getByLabelText("与 AI 对话"), { target: { value: "检查当前题目" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await waitFor(() => expect(labAssessmentApi.suggest).toHaveBeenCalledTimes(3));
+  const preserved = vi.mocked(labAssessmentApi.suggest).mock.calls[2]![3]!.existing_questions;
+  expect(preserved).toEqual([originals[0], changed, originals[2], originals[3]]);
+  expect(screen.getByLabelText("实验指导")).toHaveValue("");
+  expect(vi.mocked(labAssessmentApi.suggest).mock.calls[1]![3]!.existing_questions).toEqual(originals);
+  client.clear();
+});
+
+it.each([null, -1, 1.5, 4])("rejects an invalid update index %s without applying a partial candidate", async (target) => {
+  vi.mocked(labAssessmentApi.suggest).mockResolvedValue({ application_mode: "update", target_index: target, guidance: "wrong", report_requirements: "", questions: [{ task_type: "SINGLE_CHOICE", title: "不应应用", description: "new", options: [{ id: "0", text: "a" }, { id: "1", text: "b" }], correct_option_ids: ["0"], explanation: "new" }] });
+  const client = show();
+  fireEvent.click(await screen.findByRole("button", { name: "添加单选题" }));
+  fireEvent.change(screen.getByLabelText("题目名称"), { target: { value: "保留的题名" } });
+  fireEvent.change(screen.getByLabelText("与 AI 对话"), { target: { value: "仅修改第二题" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByText("生成结果不符合题目更新范围，当前内容已保留，请重试");
+  expect(screen.getByLabelText("题目名称")).toHaveValue("保留的题名");
+  expect(screen.queryByRole("button", { name: /不应应用/ })).not.toBeInTheDocument();
+  client.clear();
+});

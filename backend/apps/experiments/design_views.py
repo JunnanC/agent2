@@ -572,7 +572,8 @@ class ExperimentDraftSuggestionView(APIView):
             if total < 1:
                 raise ConstraintRequirementError("每次生成至少1题。")
             # Replacement establishes a complete set without obsolete per-question history.
-            if application_mode == 'replace' and intent['mode'] != 'update':
+            if ((application_mode == 'replace' and intent['mode'] != 'update')
+                    or application_mode == 'append' and existing_questions):
                 history = []
             rules, parse_errors = resolve_answer_constraints(history, data['purpose'])
             effective_rules = (
@@ -588,12 +589,20 @@ class ExperimentDraftSuggestionView(APIView):
                  'questions': sorted(rule.questions) if rule.questions else 'all'}
                 for rule in effective_rules
             ]
-            data['existing_questions'] = existing_questions
+            # Only the requested output enters the generation context. Preserve the
+            # original request for parsing; obsolete whole-paper instructions must
+            # not compete with the projected one-question/new-question contract.
+            data['history'] = [] if existing_questions else history
+            data['existing_questions'] = ([existing_questions[target_index]]
+                                          if local_update else [])
+            data['existing_titles'] = ([existing_questions[target_index].get('title', '')]
+                                       if local_update else data.get('existing_titles', []))
             data['application_mode'] = application_mode
             expected_option_count = intent['option_count']
             expected_type = intent['required_type']
             data['generation_contract'] = {
                 'mode': application_mode, 'target_index': target_index,
+                'existing_question_count': len(existing_questions),
                 'choice_count': data['choice_count'],
                 'programming_count': data['programming_count'],
                 'task_type': expected_type, 'option_count': expected_option_count,
@@ -646,6 +655,17 @@ class ExperimentDraftSuggestionView(APIView):
             if not violations:
                 violations.extend(semantic_errors(draft))
             if violations:
+                from hashlib import sha256
+
+                from apps.agents.private_diagnostics import record_private_ai_diagnostic
+
+                record_private_ai_diagnostic('draft', {
+                    'trace_id': getattr(request, 'trace_id', ''), 'attempt': 1,
+                    'candidate_sha256': sha256(
+                        draft.model_dump_json().encode('utf8')).hexdigest(),
+                    'candidate': draft.model_dump(mode='json'),
+                    'contract': data['generation_contract'], 'failures': violations,
+                })
                 previous = draft
                 draft = structured_lab_response(
                     LabDraft,
@@ -675,6 +695,13 @@ class ExperimentDraftSuggestionView(APIView):
                 if not remaining:
                     remaining.extend(semantic_errors(draft))
                 if remaining:
+                    record_private_ai_diagnostic('draft', {
+                        'trace_id': getattr(request, 'trace_id', ''), 'attempt': 2,
+                        'candidate_sha256': sha256(
+                        draft.model_dump_json().encode('utf8')).hexdigest(),
+                        'candidate': draft.model_dump(mode='json'),
+                        'contract': data['generation_contract'], 'failures': remaining,
+                    })
                     raise ConstraintRequirementError('; '.join(remaining))
             questions = []
             for item in draft.questions:

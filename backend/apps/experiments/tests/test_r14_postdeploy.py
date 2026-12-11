@@ -191,7 +191,7 @@ class R14ContractTests(TestCase):
         assert data["application_mode"] == "update" and data["target_index"] == 1
         assert len(data["questions"]) == 1
         assert data["questions"][0]["correct_option_ids"] == ["0", "3"]
-        assert model.call_args.kwargs["data"]["existing_questions"] == existing
+        assert model.call_args.kwargs["data"]["existing_questions"] == [existing[1]]
 
     def test_replace_discards_obsolete_sets_and_keeps_complete_new_set(self) -> None:
         response, _ = self.request(

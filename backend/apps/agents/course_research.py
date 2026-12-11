@@ -14,6 +14,7 @@ from .research_evidence import (
     relevant,
     source_entries,
     terms,
+    visible_quote,
 )
 from .web_pages import PageReadError, WebPage, read_web_page
 from .web_search import SearchUnavailable, baidu_search, search_url
@@ -117,19 +118,27 @@ class CourseResearch:
         return max((key for key in self.results if key not in self.attempted),
                    key=lambda key: self._discovery_score(self.results[key]))
 
-    def _discovery_score(self, row: RetrievalCandidate) -> tuple[bool, int, bool, int]:
+    def _discovery_score(self, row: RetrievalCandidate) -> tuple[bool, int, int, bool, int]:
         query = self.prompt or self.last_query
         # Match actual labels/snippets before generic documentation navigation.
         # A target discovered late must outrank unattempted home/download pages.
         wanted = terms(query) - {'python', 'javascript', 'java'}
         navigation = bool(re.search(r'\b(?:docs|documentation|howtos?|tutorials?)\b|文档|教程',
                                     row.title + ' ' + row.url, re.I))
+        # Prefer a focused HOWTO/tutorial index over generic documentation
+        # siblings. Otherwise the first root-page links consume the whole budget.
+        label = row.title + ' ' + urlsplit(row.url).path
+        gateway = (urlsplit(row.url).path in {'', '/'}
+                   and bool(re.fullmatch(r'docs?|documentation', row.title.strip(), re.I)))
+        focus = 3 if gateway else 2 if re.search(r'\bhowtos?\b', label, re.I) else int(bool(
+            re.search(r'\btutorials?\b', label, re.I)))
         return (_is_relevant(query, row), len(wanted & terms(row.title + ' ' + row.snippet)),
-                navigation, len(wanted & terms(urlsplit(row.url).path)))
+                focus, navigation, len(wanted & terms(urlsplit(row.url).path)))
 
     @property
     def needs_read(self) -> bool:
-        return (not any(self.page_relevance.values()) and len(self.attempted) < self.max_reads
+        return (len(self.calls) < self.max_calls and not any(self.page_relevance.values())
+                and len(self.attempted) < self.max_reads
                 and any(key not in self.attempted for key in self.results))
 
     def add_requested_urls(self, prompt: str) -> list[dict[str, str]]:
@@ -276,6 +285,9 @@ class CourseResearch:
                     self._record_read_diagnostic(source_id, "FAILED", code)
                     return {"source_id": source_id, "error": code,
                             "message": "未取得网页正文，不能声称已阅读全文。可尝试其他结果。"}
+                # Bind redirects to their actual URL before discovery, so the
+                # document cannot discover itself as an unread new source.
+                self.results[source_id] = replace(self.results[source_id], url=page.url)
                 self.pages[source_id] = replace(
                     self.results[source_id], title=page.title or self.results[source_id].title,
                     snippet=page.text, url=page.url,
@@ -317,7 +329,8 @@ class CourseResearch:
              else "NO_RELEVANT_RESULTS",
              "citations": [check for check in self.citation_checks
                            if check["source_id"] == key
-                           and check.get('kind') != 'SOURCE_METADATA']}
+                           and check.get('kind') != 'SOURCE_METADATA'
+                           and check.get('supported')]}
             for key, row in self.pages.items()
         ]
 
@@ -327,12 +340,17 @@ class CourseResearch:
             part.strip() for part in re.split(r"\n{2,}|(?<=[.!?。！？])\s+", row.snippet)
             if part.strip()
         ]
-        matches = sorted(paragraphs, key=lambda part: len(terms(part) & query_terms), reverse=True)
+        ranked = sorted(range(len(paragraphs)),
+                        key=lambda index: len(terms(paragraphs[index]) & query_terms), reverse=True)
+        # Retain the next sentence as context (for example, what "stable" means),
+        # rather than handing the model isolated keywords from distant sections.
+        matches = [paragraphs[index] for start in ranked[:8]
+                   for index in range(start, min(start + 2, len(paragraphs)))]
         quoted = [check["quote"] for check in self.citation_checks
                   if check.get("supported") and check["source_id"] in self.results
                   and check.get('kind') != 'SOURCE_METADATA'
                   and self.results[check["source_id"]].url == row.url]
-        return "\n\n".join(dict.fromkeys([*quoted, *matches[:8]]))[:6000]
+        return "\n\n".join(dict.fromkeys([*quoted, *matches]))[:6000]
 
     def _discover(self, page: WebPage) -> list[dict[str, Any]]:
         from .web_search import _public_link
@@ -371,9 +389,13 @@ class CourseResearch:
                 continue
             key = (web.get(ref) if ref is not None else None) or (
                 row.source_version_id if row else '')
+            quote = visible_quote(quote)
             supported = bool(row and quote and normalized(quote) in normalized(row.snippet))
             self.citation_checks.append({"source_id": key, "reference": ref,
-                                         "quote": quote, "supported": supported})
+                                         "quote": quote, "supported": supported,
+                                         "failure_code": '' if supported else
+                                         'UNBOUND_QUOTE' if ref is None else
+                                         'QUOTE_NOT_VERBATIM' if row else 'UNKNOWN_REFERENCE'})
         for ref, text in source_entries(body):
             row = sources.get(ref)
             urls = re.findall(r'https?://[^\s<>\])]+', text)
@@ -386,13 +408,29 @@ class CourseResearch:
             # Accept ordinary Markdown links and emphasis around exact source metadata.
             title = re.sub(r'\[([^\]]+)\]\(\s*\)', r'\1', title)
             title = title.strip(' \t—–-:：[]()<>.,;。；*_')
-            supported = bool(row and urls and all(url == row.url for url in urls)
-                             and normalized(title) == normalized(row.title))
+            supported = bool(
+                row and urls
+                and all(urldefrag(url)[0] == urldefrag(row.url)[0] for url in urls)
+                and normalized(title) == normalized(row.title)
+            )
             self.citation_checks.append({'source_id': web.get(ref, ''), 'reference': ref,
                                          'quote': text, 'supported': supported,
-                                         'kind': 'SOURCE_METADATA'})
+                                         'kind': 'SOURCE_METADATA',
+                                         'failure_code': '' if supported else
+                                         'SOURCE_METADATA_MISMATCH'})
         known = set(sources)
         invalid = refs - known
+        for ref in sorted(invalid):
+            self.citation_checks.append({'source_id': '', 'reference': ref, 'quote': '',
+                                         'kind': 'REFERENCE', 'supported': False,
+                                         'failure_code': 'UNKNOWN_REFERENCE'})
+        # A plain unnumbered link cannot authorize a source or bypass metadata checks.
+        authorized_urls = {urldefrag(row.url)[0] for row in sources.values() if row.url}
+        for url in re.findall(r'https?://[^\s<>\])]+', body):
+            if urldefrag(url.rstrip('.,;。；'))[0] not in authorized_urls:
+                self.citation_checks.append({'source_id': '', 'reference': None, 'quote': url,
+                                             'kind': 'SOURCE_URL', 'supported': False,
+                                             'failure_code': 'UNAUTHORIZED_SOURCE_URL'})
         if invalid or any(not item["supported"] for item in self.citation_checks):
             self.citation_status = "UNSUPPORTED"
         elif any(item.get('kind') != 'SOURCE_METADATA' for item in self.citation_checks):
