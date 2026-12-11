@@ -185,6 +185,22 @@ class UserAgentSessionListCreateView(AgentAPIView):
     permission_classes = [IsUserPortal]
 
     @extend_schema(
+        operation_id="user_agent_course_session_restore", tags=["agents"],
+        extensions={"x-portals": ["USER"]},
+    )
+    def get(self, request: HttpRequest, course_id: str) -> Response:
+        from .selectors import current_session_for_user
+
+        serializer = SessionWriteSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        item = current_session_for_user(
+            actor=request.user, course_id=course_id,
+            mode=serializer.validated_data["mode"],
+            task_id=request.query_params.get("task_id", ""),
+        )
+        return _response(request, session_data(item) if item else None)
+
+    @extend_schema(
         operation_id="user_agent_course_session_create",
         request=SessionWriteSerializer,
         tags=["agents"],

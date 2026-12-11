@@ -810,7 +810,8 @@ function AssessmentPage({ taskId }: { taskId: string }) {
       result={disabled && !workspaceFlow ? sectionState?.questions?.find((item) => item.id === question.id) : undefined} />) : <>
       {!programming && !data.direct_assessment && programNavigation}
       {workspaceFlow && (!workspace.status || workspace.status === "PENDING") && !workspace.entry.isError
-        && <p role="status">正在准备实验环境…</p>}
+        && <p role="status">{workspace.errorCode === "WORKSPACE_CAPACITY_PENDING"
+          ? "实验环境资源已满，正在等待空闲资源…" : "正在准备实验环境…"}</p>}
       {workspaceFlow && workspace.status === "FAILED" && <p role="alert">实验环境准备失败。
         {workspace.errorCode && <span>阶段：{workspace.errorCode === "WORKSPACE_DRAFT_SYNC_FAILED" ? "代码同步失败" : "环境准备失败"}。</span>}
         {workspace.traceId && <span>参考编号：{workspace.traceId}。</span>}

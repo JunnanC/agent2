@@ -54,7 +54,12 @@ class WorkspaceRuntime:
             container = self.client.containers.get(self.workspace.container_name)
         except NotFound:
             self.preparation_stage = 'WORKSPACE_VOLUME_CREATE_FAILED'
-            volume = self.client.volumes.create(name=self.workspace.volume_name, labels=self.labels)
+            try:
+                volume = self.client.volumes.get(self.workspace.volume_name)
+            except NotFound:
+                volume = self.client.volumes.create(
+                    name=self.workspace.volume_name, labels=self.labels,
+                )
             self.preparation_stage = 'WORKSPACE_CONTAINER_CREATE_FAILED'
             container = self.client.containers.create(
                 self.executor.image,
@@ -98,6 +103,14 @@ class WorkspaceRuntime:
             self.client.containers.get(self.workspace.container_name).remove(force=True)
         with suppress(NotFound):
             self.client.volumes.get(self.workspace.volume_name).remove()
+
+    def release_container(self) -> None:
+        """Reclaim finished compute while retaining durable student files."""
+        with suppress(NotFound):
+            container = self.client.containers.get(self.workspace.container_name)
+            if any(container.labels.get(key) != value for key, value in self.labels.items()):
+                raise WorkspacePreparationError('WORKSPACE_IDENTITY_MISMATCH')
+            container.remove(force=True)
 
     def sync(self, container: Any, drafts: list[Any]) -> None:
         # Docker stages root-owned files. The student UID cannot alter the durable volume.

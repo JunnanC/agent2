@@ -97,6 +97,36 @@ def session_for_user(*, actor: User, session_id: str) -> AgentSession:
         raise ResourceNotFound() from exc
 
 
+def current_session_for_user(
+    *, actor: User, course_id: str, mode: str, task_id: str = "",
+) -> AgentSession | None:
+    """Read an existing authorized conversation without creating one on refresh."""
+    from apps.experiments.models import ExperimentTask
+
+    course, enrollment = user_course(actor=actor, course_id=course_id)
+    profile = active_profile_for_course(course=course)
+    if mode not in profile.modes:
+        raise ResourceNotFound()
+    task = None
+    if task_id:
+        try:
+            task = ExperimentTask.objects.get(
+                public_id=task_id, student=actor, course=course, enrollment=enrollment,
+            )
+        except ExperimentTask.DoesNotExist as exc:
+            raise ResourceNotFound() from exc
+    elif mode != AgentSession.Mode.KNOWLEDGE_QA:
+        raise ResourceNotFound()
+    session = AgentSession.objects.select_related(
+        "student", "course", "enrollment", "task", "profile",
+    ).filter(
+        student=actor, course=course, enrollment=enrollment, task=task,
+        profile=profile, profile_version=profile.version_no, mode=mode,
+        status=AgentSession.Status.ACTIVE,
+    ).order_by("-updated_at", "-pk").first()
+    return session if session and can_start_session(session=session) else None
+
+
 def messages_for_user(*, actor: User, session_id: str) -> QuerySet[AgentMessage]:
     session = session_for_user(actor=actor, session_id=session_id)
     return current_messages(session).order_by("created_at", "id")

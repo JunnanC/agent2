@@ -16,7 +16,7 @@ import directResearch from "./__fixtures__/r10-direct-research.json";
 vi.mock("@edu/api-client", () => ({
   studentApi: { enrollment: vi.fn(), myEnrollments: vi.fn(), dropCheck: vi.fn(), dropEnrollment: vi.fn(), withdrawEnrollment: vi.fn() },
   meApi: { learningHistory: vi.fn() },
-  agentApi: { courseProfile: vi.fn(), createCourseSession: vi.fn(), createTaskSession: vi.fn(), session: vi.fn(), messages: vi.fn(), sendMessage: vi.fn(), feedback: vi.fn(), decideToolCall: vi.fn() },
+  agentApi: { findSession: vi.fn(), courseProfile: vi.fn(), createCourseSession: vi.fn(), createTaskSession: vi.fn(), session: vi.fn(), messages: vi.fn(), sendMessage: vi.fn(), feedback: vi.fn(), decideToolCall: vi.fn() },
   fileApi: { createDownloadGrant: vi.fn() },
 }));
 
@@ -30,7 +30,7 @@ function show(content: ReactNode) {
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter>{content}</MemoryRouter></ToastProvider></QueryClientProvider>);
   return client;
 }
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => { vi.resetAllMocks(); vi.mocked(agentApi.findSession).mockResolvedValue(null); });
 afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.unstubAllGlobals(); });
 
 describe("学生课程接口入口", () => {
@@ -89,6 +89,29 @@ describe("学生课程接口入口", () => {
 });
 
 describe("课程与实验助手", () => {
+  it("新QueryClient打开助手恢复本次登录消息，无需再次发送", async () => {
+    const session = { public_id: "existing-session", course_id: "course-1", enrollment_id: "en-1", task_id: null,
+      mode: "KNOWLEDGE_QA" as const, status: "ACTIVE", profile_id: "profile-1", profile_version: 1, row_version: 1 };
+    vi.mocked(agentApi.findSession).mockResolvedValue(session);
+    vi.mocked(agentApi.session).mockResolvedValue(session);
+    vi.mocked(agentApi.messages).mockResolvedValue(list([message("persisted", "ASSISTANT", "本次登录保留的回答")]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    expect(await screen.findByText("本次登录保留的回答")).toBeVisible();
+    expect(agentApi.findSession).toHaveBeenCalledWith("course-1", "KNOWLEDGE_QA", undefined);
+    expect(agentApi.sendMessage).not.toHaveBeenCalled();
+    expect(agentApi.createCourseSession).not.toHaveBeenCalled();
+  });
+
+  it("重新登录后服务返回空消息，不从旧指针恢复上次登录的回答", async () => {
+    const client = show(<CourseAgent courseId="course-1" />);
+    client.setQueryData(keys.activeAgentSession("course-1"), "old-login-session");
+    client.setQueryData(keys.agentMessages("old-login-session"), list([message("old", "ASSISTANT", "上次登录私有回答")]));
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    await waitFor(() => expect(agentApi.findSession).toHaveBeenCalled());
+    expect(screen.queryByText("上次登录私有回答")).not.toBeInTheDocument();
+    expect(agentApi.messages).not.toHaveBeenCalledWith("old-login-session");
+  });
   it.each(directResearch.cases)("renders persisted direct research response: $case", async (record) => {
     // Captured from actual research_answer -> persistence -> message_data -> JSONRenderer.
     // Only the HTTP transport is mocked here; state is not assembled by this UI test.
@@ -130,6 +153,7 @@ describe("课程与实验助手", () => {
   it("教师更换配置后可重新建立实验对话", async () => {
     const client = show(<CourseAgent courseId="course-1" taskId="task-1" />);
     client.setQueryData(keys.activeAgentSession("course-1", "task-1"), "old-session");
+    vi.mocked(agentApi.findSession).mockResolvedValue({ public_id: "old-session", course_id: "course-1", enrollment_id: "en-1", task_id: "task-1", mode: "KNOWLEDGE_QA", status: "ACTIVE", profile_id: "retired-profile", profile_version: 1, row_version: 1 });
     vi.mocked(agentApi.session).mockResolvedValue({ public_id: "old-session", course_id: "course-1", enrollment_id: "en-1", task_id: "task-1",
       mode: "KNOWLEDGE_QA", status: "ACTIVE", profile_id: "retired-profile", profile_version: 1, row_version: 1 });
     fireEvent.click(screen.getByRole("button", { name: "实验助手" }));

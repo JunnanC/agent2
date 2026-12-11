@@ -140,6 +140,7 @@ class R14WorkspaceTests(TestCase):
         executor = Mock()
         executor.client.containers.get.side_effect = NotFound("absent")
         failure = RuntimeError("controlled volume error")
+        executor.client.volumes.get.side_effect = NotFound("absent")
         executor.client.volumes.create.side_effect = failure
         runtime = WorkspaceRuntime(executor, workspace)
         with self.assertRaises(WorkspacePreparationError) as error:

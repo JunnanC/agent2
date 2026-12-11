@@ -8,6 +8,7 @@ from urllib.parse import urldefrag, urljoin, urlsplit
 
 from .ports import RetrievalCandidate
 from .research_evidence import (
+    citation_prose,
     navigation_link,
     normalized,
     quote_spans,
@@ -93,6 +94,9 @@ class CourseResearch:
         self.results: dict[str, RetrievalCandidate] = {}
         self.pages: dict[str, RetrievalCandidate] = {}
         self.attempted: set[str] = set()
+        self.retryable_reads: set[str] = set()
+        self.read_attempts: dict[str, int] = {}
+        self.read_count = 0
         self.calls: list[dict[str, str]] = []
         self.last_query = ""
         self.last_provider = "BAIDU"
@@ -115,7 +119,8 @@ class CourseResearch:
         self.offset = len(context)
 
     def next_source_id(self) -> str:
-        return max((key for key in self.results if key not in self.attempted),
+        return max((key for key in self.results
+                    if key not in self.attempted or key in self.retryable_reads),
                    key=lambda key: self._discovery_score(self.results[key]))
 
     def _discovery_score(self, row: RetrievalCandidate) -> tuple[bool, int, int, bool, int]:
@@ -138,8 +143,9 @@ class CourseResearch:
     @property
     def needs_read(self) -> bool:
         return (len(self.calls) < self.max_calls and not any(self.page_relevance.values())
-                and len(self.attempted) < self.max_reads
-                and any(key not in self.attempted for key in self.results))
+                and self.read_count < self.max_reads
+                and any(key not in self.attempted or key in self.retryable_reads
+                        for key in self.results))
 
     def add_requested_urls(self, prompt: str) -> list[dict[str, str]]:
         """Student-supplied URLs may be read with the same SSRF checks as search hits."""
@@ -270,12 +276,15 @@ class CourseResearch:
             if not isinstance(source_id, str) or source_id not in self.results:
                 return {"error": "unknown_source", "message": "只能读取本轮已提供的 source_id。"}
             call["source_id"] = source_id
-            if source_id in self.attempted:
+            if source_id in self.attempted and source_id not in self.retryable_reads:
                 return {"source_id": source_id, "error": "already_attempted",
                         "message": "这个结果已尝试读取，请回答或读取其他结果。"}
-            self.attempted.add(source_id)
-            if len(self.attempted) > self.max_reads:
+            if self.read_count >= self.max_reads:
                 return {"error": "page_limit_reached"}
+            self.attempted.add(source_id)
+            self.retryable_reads.discard(source_id)
+            self.read_count += 1
+            self.read_attempts[source_id] = self.read_attempts.get(source_id, 0) + 1
             if source_id not in self.pages:
                 try:
                     page = self.read(self.results[source_id].url)
@@ -283,6 +292,9 @@ class CourseResearch:
                     code = str(exc) if isinstance(exc, PageReadError) else 'read_failed'
                     call["error_code"] = code
                     self._record_read_diagnostic(source_id, "FAILED", code)
+                    if (code in {'read_timeout', 'page_unavailable'}
+                            and self.read_attempts[source_id] < 2):
+                        self.retryable_reads.add(source_id)
                     return {"source_id": source_id, "error": code,
                             "message": "未取得网页正文，不能声称已阅读全文。可尝试其他结果。"}
                 # Bind redirects to their actual URL before discovery, so the
@@ -376,12 +388,22 @@ class CourseResearch:
     def validate_answer(self, body: str) -> str:
         """Validate course and web evidence in one number space, without offset exemptions."""
         self.citation_checks = []
-        refs = {int(value) for value in re.findall(r'\[(\d+)\]', body)}
+        prose = citation_prose(body, inline=True)
+        refs = {int(value) for value in re.findall(r'\[(\d+)\]', prose)}
         sources = {index: row for index, row in enumerate(self.course_context, 1)}
         web = {self.reference(key): key for key in self.pages if self.page_relevance.get(key)}
         sources.update({ref: self.pages[key] for ref, key in web.items()})
         quotes = quote_spans(body)
         for quote, ref in quotes:
+            if (ref is None and not re.search(r'[.!?。！？](?:\s|$)', quote)
+                    and re.search(re.escape(quote)
+                                  + r'.{0,50}(?:指南|页面|一节|section|page)', body)
+                    and any(normalized(quote) in normalized(row.snippet)
+                            or normalized(quote) == normalized(row.title)
+                            for row in sources.values())):
+                # An observed document/section name used as a label is not a
+                # verbatim evidentiary quotation. Unknown names still fail.
+                continue
             row = sources.get(ref) if ref is not None else None
             if row and normalized(quote) == normalized(row.title) and re.search(
                 r'(?m)^\s*\[' + str(ref) + r'\]\s*' + re.escape(quote) + r'\s*$', body,
@@ -396,7 +418,7 @@ class CourseResearch:
                                          "failure_code": '' if supported else
                                          'UNBOUND_QUOTE' if ref is None else
                                          'QUOTE_NOT_VERBATIM' if row else 'UNKNOWN_REFERENCE'})
-        for ref, text in source_entries(body):
+        for ref, text in source_entries(citation_prose(body)):
             row = sources.get(ref)
             urls = re.findall(r'https?://[^\s<>\])]+', text)
             urls = [url.rstrip('.,;。；') for url in urls]
@@ -426,7 +448,7 @@ class CourseResearch:
                                          'failure_code': 'UNKNOWN_REFERENCE'})
         # A plain unnumbered link cannot authorize a source or bypass metadata checks.
         authorized_urls = {urldefrag(row.url)[0] for row in sources.values() if row.url}
-        for url in re.findall(r'https?://[^\s<>\])]+', body):
+        for url in re.findall(r'https?://[^\s<>\])]+', prose):
             if urldefrag(url.rstrip('.,;。；'))[0] not in authorized_urls:
                 self.citation_checks.append({'source_id': '', 'reference': None, 'quote': url,
                                              'kind': 'SOURCE_URL', 'supported': False,

@@ -213,6 +213,7 @@ export const teachingAgentApi = {
 };
 
 export const agentApi = {
+  findSession: (courseId: string, mode: AgentMode, taskId?: string) => request<AgentSession | null>(`/courses/${courseId}/agent-sessions?${new URLSearchParams({ mode, ...(taskId ? { task_id: taskId } : {}) })}`).then(r => r.data),
   courseProfile: (courseId: string) => request<AgentProfile>(`/courses/${courseId}/agent-profile`).then((r) => r.data),
   createCourseSession: (courseId: string, mode: AgentMode, reuseKey?: string) => request<AgentSession>(`/courses/${courseId}/agent-sessions`, { method: "POST", body: { mode }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
   createTaskSession: (taskId: string, mode: AgentMode, reuseKey?: string) => request<AgentSession>(`/tasks/${taskId}/agent-sessions`, { method: "POST", body: { mode }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),

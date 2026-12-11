@@ -9,6 +9,7 @@ from celery import shared_task
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
+from docker.errors import APIError
 
 from apps.core.concurrency import compare_and_swap
 from apps.experiments.assessment_parts import INACTIVE_TASKS, part_open
@@ -19,6 +20,16 @@ from .models import StudentWorkspace
 from .runtime import WorkspacePreparationError, WorkspaceRuntime
 
 logger = logging.getLogger(__name__)
+
+
+def capacity_denial(error: Exception) -> bool:
+    cause = error.__cause__ if isinstance(error, WorkspacePreparationError) else error
+    # These are policy-adapter denials, not successful Engine admission. Only
+    # this explicit typed response is retryable; unknown 403s remain failures.
+    return isinstance(cause, APIError) and cause.status_code == 403 and cause.explanation in {
+        'p02 runtime container budget exhausted', 'p02 runtime CPU/memory budget exhausted',
+        'p02 volume budget exhausted',
+    }
 
 
 def dispatch_workspace_preparation(workspace_id: int, trace_id: str) -> None:
@@ -71,7 +82,7 @@ def sync_student_workspace(workspace_id: int, trace_id: str = "") -> None:
         if not part_open(workspace.task, workspace.expires_at):
             if workspace.status != StudentWorkspace.Status.EXPIRED:
                 with workspace_runtime(workspace) as runtime:
-                    runtime.remove()
+                    runtime.release_container()
                 compare_and_swap(
                     StudentWorkspace,
                     pk=workspace.pk,
@@ -97,6 +108,17 @@ def sync_student_workspace(workspace_id: int, trace_id: str = "") -> None:
         except Exception as exc:
             if isinstance(exc, WorkspacePreparationError):
                 stage = exc.code
+            from apps.agents.private_diagnostics import record_private_ai_diagnostic
+
+            cause = exc.__cause__ if isinstance(exc, WorkspacePreparationError) else exc
+            record_private_ai_diagnostic('workspace-preparation', {
+                'task_id': workspace.task.public_id,
+                'preparation_trace_id': workspace.preparation_trace_id,
+                'stage': stage, 'adapter_driver': workspace.task.runtime_adapter_driver,
+                'cause_type': type(cause).__name__,
+                'engine_status': getattr(cause, 'status_code', None),
+                'cause': str(cause),
+            })
             logger.exception("Student workspace could not be prepared", extra={
                 "id": workspace_id, "trace_id": workspace.preparation_trace_id, "stage": stage,
             })
@@ -104,7 +126,12 @@ def sync_student_workspace(workspace_id: int, trace_id: str = "") -> None:
                 StudentWorkspace,
                 pk=workspace.pk,
                 expected_version=workspace.row_version,
-                changes={"status": StudentWorkspace.Status.FAILED, "preparation_error": stage},
+                changes={
+                    "status": StudentWorkspace.Status.PENDING if capacity_denial(exc)
+                    else StudentWorkspace.Status.FAILED,
+                    "preparation_error": 'WORKSPACE_CAPACITY_PENDING' if capacity_denial(exc)
+                    else stage,
+                },
             )
 
 
@@ -127,6 +154,8 @@ def dispatch_student_workspaces() -> None:
                 expires_at__lte=F("task__publication__window_end"),
             )
             | Q(task__status__in=INACTIVE_TASKS)
+            | Q(task__publication__template_version__isnull=True,
+                task__assessmentsession__submitted_at__isnull=False)
             | ~Q(task__enrollment__status="ACTIVE")
         )
         .exclude(status="EXPIRED")
