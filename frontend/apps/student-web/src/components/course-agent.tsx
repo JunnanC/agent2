@@ -115,12 +115,19 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   const client = useQueryClient();
   const toast = useToast();
   const activeKey = keys.activeAgentSession(courseId, taskId);
-  const [sessionId, setSessionId] = useState(() => client.getQueryData<string>(activeKey) ?? "");
+  const [createdSessionId, setSessionId] = useState("");
   const [body, setBody] = useState("");
   const [feedbackSent, setFeedbackSent] = useState<Record<string, boolean>>({});
   const profile = useQuery({ queryKey: keys.agentProfile(courseId), queryFn: () => agentApi.courseProfile(courseId) });
   const modes = (profile.data?.capabilities.modes ?? []).filter(mode => taskId || mode === "KNOWLEDGE_QA");
   const selectedMode: AgentMode | undefined = modes.includes("KNOWLEDGE_QA") ? "KNOWLEDGE_QA" : modes[0];
+  const restoreKey = ["agent-session-restore", courseId, taskId, profile.data?.profile.public_id, selectedMode];
+  const restored = useQuery({
+    queryKey: restoreKey,
+    queryFn: () => agentApi.findSession(courseId, selectedMode!, taskId),
+    enabled: Boolean(selectedMode && profile.data), retry: false,
+  });
+  const sessionId = createdSessionId || restored.data?.public_id || "";
   const session = useQuery({ queryKey: keys.agentSession(sessionId), queryFn: () => agentApi.session(sessionId), enabled: Boolean(sessionId) });
   const messages = useQuery({ queryKey: keys.agentMessages(sessionId), queryFn: () => agentApi.messages(sessionId), enabled: Boolean(sessionId),
     refetchInterval: (query) => {
@@ -130,6 +137,7 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   });
   const send = useMutation({
     mutationFn: async () => {
+      if (restored.isPending || restored.isError) throw new Error("请先恢复课程对话后重试");
       let id = sessionId;
       if (!id) {
         if (!selectedMode) throw new Error("当前课程尚未开放助手");
@@ -189,7 +197,7 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   </div>;
   if (sessionId && profile.data && session.data && session.data.profile_id !== profile.data.profile.public_id) return <div>
     <p role="status">教师已更新助手配置，请开始新对话继续提问。</p>
-    <Button onClick={() => { client.removeQueries({ queryKey: activeKey, exact: true }); setSessionId(""); }}>开始新对话</Button>
+    <Button onClick={() => { client.removeQueries({ queryKey: activeKey, exact: true }); client.setQueryData(restoreKey, null); setSessionId(""); }}>开始新对话</Button>
   </div>;
   return <RequestStateView loading={profile.isLoading} error={profile.error} onRetry={() => void profile.refetch()} empty={!modes.length} emptyState={<EmptyState title="当前课程尚未开放助手" hint="请联系教师在课程页的开发助手中开启相应辅助范围。" />}>
     <div className="agent-conversation">
@@ -243,7 +251,8 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
       <form className="agent-composer" onSubmit={(event) => { event.preventDefault(); if (body.trim() && !waiting && !send.isPending && (!sessionId || session.data?.status === "ACTIVE")) send.mutate(); }}>
         <label className="form-label" htmlFor={`agent-body-${taskId ?? courseId}`}>向助手提问</label>
         <textarea className="field" id={`agent-body-${taskId ?? courseId}`} rows={3} value={body} disabled={send.isPending} onChange={(event) => setBody(event.target.value)} />
-        <Button type="submit" variant="primary" disabled={!body.trim() || send.isPending || waiting || messages.isError || Boolean(sessionId && session.data?.status !== "ACTIVE")}>{send.isPending ? "发送中…" : "发送"}</Button>
+        <RequestStateView loading={restored.isLoading} error={restored.error} empty={false} onRetry={() => void restored.refetch()} />
+        <Button type="submit" variant="primary" disabled={!body.trim() || send.isPending || waiting || restored.isPending || restored.isError || messages.isError || Boolean(sessionId && session.data?.status !== "ACTIVE")}>{send.isPending ? "发送中…" : "发送"}</Button>
       </form>
     </div>
   </RequestStateView>;

@@ -126,6 +126,12 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
         clause = clause.strip()
         if not clause:
             continue
+        # A preservation clause is not a new answer rule. In particular, a
+        # range of untouched questions must not invalidate a local correction.
+        if (re.match(r"(?:其余|其他)", clause)
+                and re.search(r"不变|保持|保留|不改", clause)
+                and not re.search(_SUBJECT + r"|正确|错误", clause)):
+            continue
         if re.search(r'(?:' + _NEGATION + r').{0,24}(?:' + _SUBJECT + r'|正确)', clause):
             errors.append(_SAFE_HINT)
             continue

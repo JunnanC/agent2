@@ -307,7 +307,8 @@ class WorkspaceAssessmentTests(TestCase):
             )
             workspace.refresh_from_db()
             assert workspace.status == "EXPIRED"
-            runtime.remove.assert_called_once()
+            runtime.release_container.assert_called_once()
+            runtime.remove.assert_not_called()
             redo = teacher.post(
                 self.teaching_path + "/assessment/parts",
                 {

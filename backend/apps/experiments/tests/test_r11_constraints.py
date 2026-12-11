@@ -168,7 +168,9 @@ class R11ConstraintApiTests(TestCase):
         bad, good = draft([[0, 1, 3]], 'old'), draft([[0, 2]], 'new')
         _, model = self.submit(FORWARD, [bad, good], 200)
         assert model.call_count == 2
-        assert model.call_args.kwargs['data']['previous_draft'] == bad.model_dump()
+        retry = model.call_args.kwargs['data']
+        assert 'previous_draft' not in retry
+        assert retry['existing_questions'] == []
         assert model.call_args.kwargs['data']['validation_errors']
 
     def test_history_global_then_local_adjustment(self):

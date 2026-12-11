@@ -46,7 +46,8 @@ def workspace_data(task: ExperimentTask) -> dict[str, Any]:
         if active and workspace and workspace.expires_at == expires_at:
             status = workspace.status
     return {"status": status, "expires_at": expires_at,
-            "error_code": workspace.preparation_error if workspace and status == "FAILED" else "",
+            "error_code": workspace.preparation_error
+            if workspace and status in {"FAILED", "PENDING"} else "",
             "preparation_trace_id": workspace.preparation_trace_id if workspace else ""}
 
 

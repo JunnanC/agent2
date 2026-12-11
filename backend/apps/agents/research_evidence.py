@@ -60,6 +60,15 @@ def normalized(text: str) -> str:
     return re.sub(r'\s+', ' ', text).strip()
 
 
+def citation_prose(text: str, *, inline: bool = False) -> str:
+    """Code examples contain string literals and subscripts, not source claims."""
+    text = re.sub(r'(?ms)^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[^\n]*(?:\n|$)',
+                  lambda match: '\n' * match[0].count('\n'), text)
+    if inline:
+        text = re.sub(r'(`+)[^`\n]+\1', '', text)
+    return text
+
+
 def source_entries(body: str) -> list[tuple[int, str]]:
     """Recognize reference definitions, retaining their text for metadata validation."""
     return [(int(match[1] or match[2]), match[3].strip()) for match in re.finditer(
@@ -69,8 +78,10 @@ def source_entries(body: str) -> list[tuple[int, str]]:
 
 
 def quote_spans(body: str) -> list[tuple[str, int | None]]:
+    body = citation_prose(body)
     # A reference on a continuation of the same blockquote belongs to that
     # block. A following paragraph remains a separate, unbound citation.
+
     def join_block(match: re.Match[str]) -> str:
         joined: list[str] = []
         pending: list[str] = []
@@ -102,15 +113,29 @@ def quote_spans(body: str) -> list[tuple[str, int | None]]:
             if len(quote) >= 12:
                 quotes.append((quote, int(inline[1])))
         # A reference on the following paragraph must never bind this quote.
-        prefix = re.match(r'^\s*\[(\d+)\]\s+(.+)', line)
+        prefix = re.match(
+            r'^\s*(?:(?:原文|原句|引文|quote)\s*[:：]\s*)?'
+            r'\[(\d+)\]\s*[:：]?\s+(.+)', line, re.I,
+        )
         matches = list(re.finditer(r'^[ \t]*>\s*(.+)|[“"]([^“”"\n]+)[”"]', line))
         if prefix and not matches:
             quotes.append((prefix[2].strip(), int(prefix[1])))
         for match in matches:
+            if any(start <= match.start() and match.end() <= end
+                   for start, end in (m.span() for m in re.finditer(r'(`+)[^`\n]+\1', line))):
+                continue
             refs = re.findall(r'\[(\d+)\]', match[0] + line[match.end():])
             if not refs and prefix:
                 refs = [prefix[1]]
             quote = re.sub(r'\s*\[\d+\]', '', match[1] or match[2]).strip()
+            if not refs and match[1] is None:
+                explicit = re.search(r'原句|原文|引文|quote|verbatim', line[:match.start()], re.I)
+                sentence = bool(re.search(r'[A-Za-z].*\s+[A-Za-z]', quote))
+                if not explicit and not sentence:
+                    # Chinese emphasis/concept labels and short string literals
+                    # are not verbatim source assertions. Explicit quotations,
+                    # numbered quotations and blockquotes still require evidence.
+                    continue
             for ref in refs or [None]:
                 quotes.append((quote, int(ref) if ref is not None else None))
         # A plain English source sentence with a suffix number is still a
@@ -125,5 +150,8 @@ def quote_spans(body: str) -> list[tuple[str, int | None]]:
 
 def visible_quote(text: str) -> str:
     """Compare rendered quote text; never drop words, punctuation or code content."""
+    text = text.strip()
+    if len(text) >= 2 and (text[0], text[-1]) in {('“', '”'), ('"', '"')}:
+        text = text[1:-1].strip()
     text = re.sub(r'(\*\*|__|`)(.+?)\1', r'\2', text)
     return re.sub(r'(?<!\w)([*_])(\S(?:.*?\S)?)\1(?!\w)', r'\2', text)

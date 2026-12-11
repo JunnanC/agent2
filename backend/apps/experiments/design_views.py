@@ -29,6 +29,7 @@ from .draft_constraints import (
     resolve_answer_constraints,
     scoped_rules_for_question,
 )
+from .draft_regeneration import regenerate_failed_questions
 from .draft_semantics import regeneration_errors, semantic_errors
 from .environments import (
     TOOLCHAINS,
@@ -397,6 +398,15 @@ class ExperimentDesignDetailView(ExperimentDesignWriteView):
 
 
 class JSONListField(serializers.ListField):
+    def get_value(self, dictionary: Any) -> Any:
+        # ListField's HTML path wraps a multipart JSON string in another list
+        # before to_internal_value can decode it. Keep the actual wire value.
+        if hasattr(dictionary, "getlist") and self.field_name in dictionary:
+            values = dictionary.getlist(self.field_name)
+            if len(values) == 1:
+                return values[0]
+        return super().get_value(dictionary)
+
     def to_internal_value(self, data: Any) -> list[Any]:
         if isinstance(data, str):
             try:
@@ -410,10 +420,10 @@ class DraftPurposeSerializer(serializers.Serializer):
     file = serializers.FileField(required=False, write_only=True)
     choice_count = serializers.IntegerField(min_value=0, max_value=50, default=5)
     programming_count = serializers.IntegerField(min_value=0, max_value=50, default=0)
-    history = serializers.ListField(
+    history = JSONListField(
         child=serializers.CharField(max_length=12000), max_length=10, required=False
     )
-    existing_titles = serializers.ListField(
+    existing_titles = JSONListField(
         child=serializers.CharField(max_length=160), max_length=50, required=False
     )
     existing_questions = JSONListField(
@@ -422,6 +432,20 @@ class DraftPurposeSerializer(serializers.Serializer):
     context = serializers.CharField(max_length=50000, required=False)
     purpose = serializers.CharField(max_length=4000)
     language = serializers.ChoiceField(choices=TOOLCHAINS, allow_blank=True, default="")
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        context = attrs.pop("context", None)
+        if context is not None:
+            try:
+                decoded = json.loads(context)
+            except ValueError as exc:
+                raise serializers.ValidationError({"context": "Expected a JSON object"}) from exc
+            if not isinstance(decoded, dict):
+                raise serializers.ValidationError({"context": "Expected a JSON object"})
+            for field in ("history", "existing_titles"):
+                if field in decoded and field not in attrs:
+                    attrs[field] = self.fields[field].run_validation(decoded[field])
+        return attrs
 
 
 def _draft_intent(purpose: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -454,7 +478,9 @@ def _draft_intent(purpose: str, data: dict[str, Any]) -> dict[str, Any]:
             else (int(raw_number) if raw_number.isdigit() else None)
         )
         target_index = parsed_number - 1 if parsed_number else None
-    is_change = any(word in purpose for word in ("改为", "改成", "调整", "更正", "修改", "替换"))
+    is_change = any(word in purpose for word in (
+        "改为", "改成", "调整", "更正", "修改", "替换", "更新", "重新生成", "重生成",
+    ))
     if (target_index is not None and is_change
             and not re.search(r"覆盖|替换.*(?:全部|所有)", purpose)):
         mode = "update"
@@ -480,6 +506,10 @@ def _draft_intent(purpose: str, data: dict[str, Any]) -> dict[str, Any]:
         r"([一二三四五六七八九十\d]+)\s*(?:道|题)",
         purpose,
     )
+    quantity_matches.extend(re.findall(
+        r"(?:总共|一共|合计|总数(?:为|是)?)\s*(?:恰好|正好)?\s*(?:生成)?\s*"
+        r"([一二三四五六七八九十\d]+)\s*(?:道题|题)", purpose,
+    ))
     quantity_words = {
         "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
         "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
@@ -607,17 +637,31 @@ class ExperimentDraftSuggestionView(APIView):
                 'programming_count': data['programming_count'],
                 'task_type': expected_type, 'option_count': expected_option_count,
                 'answer_rules': data['resolved_answer_rules'],
+                'choice_questions': [
+                    {'question': index, 'required_correct_indices': sorted(rule.value)}
+                    for index in range(1, data['choice_count'] + 1)
+                    for rule in effective_rules
+                    if rule.relation.removeprefix('override_') == 'set'
+                    and isinstance(rule.value, frozenset)
+                    and (rule.questions is None or index in rule.questions)
+                ],
             }
             draft = structured_lab_response(
                 LabDraft,
                 system=(
                     "根据教师对话、现有题目和上传文件生成题目草稿。"
+                    "Python稳定排序中最后一趟决定主键，reverse=True的外部效果不等于比较器取反实现。"
+                    "后一次排序只保留该次排序键相等的记录顺序，不要误写成保留前一次的等键组顺序。"
                     "报告模板由教师上传，report_requirements 留空。"
                     "严格按 choice_count 和 programming_count 生成对应数量，0 表示不生成。"
                     "choice_count 是单选题与多选题的合计数量，两类均可生成。"
                     "严格遵循教师要求的单选、多选及混合题型，结合历史对话理解调整要求。"
                     "purpose是本轮要求；明确更正覆盖对应题的旧要求，其他要求保留。"
                     "resolved_answer_rules是按作用域解析的有效规则，不得套用被覆盖的旧答案。"
+                    "指定完整集合时，先独立构造真正成立和不成立的陈述，再按契约下标放置。"
+                    "逐项求值或推理，确保未指定项确实不成立；不得只指定correct_indices。"
+                    "update必须完整重新设计目标题的题干、全部选项和解析，旧题仅供理解主题。"
+                    "解析只说明最终题目，禁止把修改方案、自我纠错过程或教师指定标准写入解析。"
                     "每道选择题必须明确 task_type：单选为 SINGLE_CHOICE，多选为 MULTIPLE_CHOICE。"
                     "题干、题型、正确答案和解析必须一致，不得将教师要求的多选题生成为单选题。"
                     "generation_contract是唯一有效生成契约。update只输出目标题完整版本；replace输出完整替换集；"
@@ -671,14 +715,20 @@ class ExperimentDraftSuggestionView(APIView):
                     LabDraft,
                     system=(
                         "重新生成完整实验草稿，严格遵守教师要求。前次题目的集合、数量或语义校验失败。"
+                        "这是全新设计，不要引用或模仿旧题。先分别构造成立和不成立的陈述，"
+                        "再按generation_contract.choice_questions的下标放置，逐项求值验证。"
+                        "如果主题只是基本整数运算，可用简单加减算式，不要引入不必要的复杂运算。"
+                        "解析只能解释最终选项，不得保留纠错过程、假设换选项或按教师标准判错的说法。"
                         "必须重新设计题干、全部选项及解析，确保只有指定集合正确；"
                         "不得截断答案、删除正确项或只改答案而保留矛盾语义。"
                         "correct_indices从零编号，完整保留私有答案和explanation。"
                         "guidance及所有学生可见文字不得泄露答案集合、教师解析或隐藏用例。"
                         "隐藏数据只写hidden_cases，报告要求留空。"
                     ),
-                    data={**data, 'validation_errors': violations,
-                          'previous_draft': draft.model_dump(mode='json')},
+                    # A rejected candidate is evidence, not a template: sending
+                    # it back anchors the model to false options/key-only edits.
+                    data={**data, 'existing_questions': [], 'existing_titles': [],
+                          'history': [], 'validation_errors': violations},
                 )
                 remaining = constraint_errors(draft, data['purpose'], rules=effective_rules)
                 if expected_type and any(q.task_type != expected_type for q in draft.questions):
@@ -694,6 +744,36 @@ class ExperimentDraftSuggestionView(APIView):
                     remaining.append('编程题数量与教师请求不一致。')
                 if not remaining:
                     remaining.extend(semantic_errors(draft))
+                if remaining and any('选项语义' in error or '排序' in error for error in remaining):
+                    from apps.agents.rubric_agent import RubricAgentConfigurationError
+
+                    record_private_ai_diagnostic('draft', {
+                        'trace_id': getattr(request, 'trace_id', ''), 'attempt': 2,
+                        'stage': 'REGENERATION_REJECTED_BEFORE_REBUILD',
+                        'candidate': draft.model_dump(mode='json'),
+                        'candidate_sha256': sha256(
+                            draft.model_dump_json().encode('utf8')).hexdigest(),
+                        'failures': remaining, 'contract': data['generation_contract'],
+                    })
+                    try:
+                        rebuilt = regenerate_failed_questions(draft, remaining, data)
+                    except RubricAgentConfigurationError:
+                        rebuilt = None
+                    if rebuilt is not None:
+                        rebuilt_errors = constraint_errors(
+                            rebuilt, data['purpose'], rules=effective_rules,
+                        )
+                        if (len(rebuilt.questions) != data['choice_count']
+                                or len(rebuilt.programming_questions) != data['programming_count']
+                                or expected_type and any(
+                                    q.task_type != expected_type for q in rebuilt.questions)
+                                or expected_option_count and any(
+                                    len(q.options) != expected_option_count
+                                    for q in rebuilt.questions)):
+                            rebuilt_errors.append('重建题目必须完整保留数量、类型及选项数。')
+                        if not rebuilt_errors:
+                            rebuilt_errors.extend(semantic_errors(rebuilt))
+                        draft, remaining = rebuilt, rebuilt_errors
                 if remaining:
                     record_private_ai_diagnostic('draft', {
                         'trace_id': getattr(request, 'trace_id', ''), 'attempt': 2,

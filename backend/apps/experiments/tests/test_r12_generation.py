@@ -8,7 +8,7 @@ from unittest.mock import patch
 from django.test import TestCase
 
 from apps.agents.lab_agent import LabDraft
-from apps.experiments.draft_semantics import SemanticReview
+from apps.experiments.draft_semantics import SemanticReview, explanation_claims
 from apps.experiments.tests import test_direct_experiment as fixtures
 
 SAMPLES = json.loads((Path(__file__).parent / 'fixtures/r12_choices.json').read_text('utf8'))
@@ -43,6 +43,8 @@ def arithmetic_draft(answers):
 def review_for(draft, truths, *, consistent=True):
     return SemanticReview.model_validate({'questions': [
         {'question': i, 'unambiguous': True, 'explanation_consistent': consistent,
+         'explanation_claims': [{'index': n, 'supported': consistent, 'reason': '受控逐句核对'}
+                                for n, _ in enumerate(explanation_claims(q.explanation))],
          'reason': '独立受控语义判定', 'options': [
              {'index': n, 'satisfies_question': n in correct,
               'reason': '根据题干逐项核对的受控判定'} for n in range(len(q.options))]}
@@ -167,7 +169,9 @@ class R12GenerationTests(TestCase):
 
     def test_answer_only_patch_is_not_accepted_as_complete_regeneration(self):
         bad = candidate(G1)
-        response, model = self.post(G1['prompt'], [bad, bad], reviews=[
+        patched = bad.model_copy(deep=True)
+        patched.questions[2].correct_indices = [0, 1, 2]
+        response, model = self.post(G1['prompt'], [bad, patched], reviews=[
             review_for(bad, [[0, 1], [0, 1], [0, 1, 2], [0, 1]], consistent=False),
         ])
         assert response.status_code == 409
