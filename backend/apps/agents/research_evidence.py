@@ -35,8 +35,12 @@ def relevant(query: str, row: RetrievalCandidate, *, body: bool = False) -> bool
         if {'sort', 'stable'} <= wanted:
             if re.search(r'\b(?:no|not|without)\b.{0,20}\b(?:sort|stable)', text, re.I):
                 return False
-            return {'sort', 'stable'} <= found or (
-                not body and 'sort' in found and 'howto' in text.lower())
+            # A version selector saying "stable" and an unrelated sorting link
+            # on an index are not evidence of sorting stability.
+            if body:
+                return any({'sort', 'stable'} <= terms(part) for part in re.split(
+                    r'\n{2,}|(?<=[.!?。！？])\s+', text))
+            return {'sort', 'stable'} <= found or ('sort' in found and 'howto' in text.lower())
         return bool(matches)
     # Short non-English queries still need content overlap; do not accept every hit.
     chinese = re.findall(r'[\u4e00-\u9fff]{2,}', query)
@@ -65,10 +69,28 @@ def source_entries(body: str) -> list[tuple[int, str]]:
 
 
 def quote_spans(body: str) -> list[tuple[str, int | None]]:
+    # A reference on a continuation of the same blockquote belongs to that
+    # block. A following paragraph remains a separate, unbound citation.
+    def join_block(match: re.Match[str]) -> str:
+        joined: list[str] = []
+        pending: list[str] = []
+        for line in match[0].splitlines():
+            text = re.sub(r'^[ \t]*>\s*', '', line)
+            pending.append(text)
+            # A numbered quotation ends its own segment even when the next
+            # quotation immediately follows in the same Markdown block.
+            if re.search(r'\[\d+\]', text):
+                joined.append('> ' + ' '.join(pending))
+                pending = []
+        if pending:
+            joined.append('> ' + ' '.join(pending))
+        return '\n'.join(joined)
+
+    body = re.sub(r'(?m)^[ \t]*>[^\n]*(?:\n[ \t]*>[^\n]*)+', join_block, body)
     quotes: list[tuple[str, int | None]] = []
     metadata = {f'[{ref}]': text for ref, text in source_entries(body)}
     for line in body.splitlines():
-        if any(marker in line and text in line for marker, text in metadata.items()):
+        if any(text in line for text in metadata.values()):
             continue
         inline = re.match(
             r'^\s*(?:(?:原文|原句|引文|quote)\s*[:：]\s*)?'
@@ -99,3 +121,9 @@ def quote_spans(body: str) -> list[tuple[str, int | None]]:
             if not re.search(r'https?://|\[\d+\]|[\u4e00-\u9fff]', quote):
                 quotes.append((quote, int(suffix[2])))
     return list(dict.fromkeys(quotes))
+
+
+def visible_quote(text: str) -> str:
+    """Compare rendered quote text; never drop words, punctuation or code content."""
+    text = re.sub(r'(\*\*|__|`)(.+?)\1', r'\2', text)
+    return re.sub(r'(?<!\w)([*_])(\S(?:.*?\S)?)\1(?!\w)', r'\2', text)

@@ -12,7 +12,8 @@ _SUBJECT = r"正确答案|正确选项|答案集合|答案"
 _ADJUST = (r"改为|改成|调整为|更正为|现在(?:改|是|为)|以.{1,24}为准|"
            r"(?:明确)?(?:调整|更正|修改)(?=第" + _NUMBER + r"题|[:：])")
 _SAFE_HINT = "无法可靠解释答案约束，请使用明确题号或每题，并明确完整集合、至少、至多或恰好数量。"
-_EXAMPLE = r"例如|示例|比如|举例"
+_EXAMPLE = (r"例如|示例|比如|举例|(?:以下|这)(?:只是|是|仅是)?(?:一个)?反例|"
+            r"作为(?:一个)?反例|(?<![\u4e00-\u9fff])反例(?=\s*[:：])")
 _NEGATION = r"不要|禁止|勿|避免|不能|不应|不得"
 _WORDING = (r"(?:" + _NEGATION + r")[^。；;\n，,]{0,32}?"
             r"(?:写|出现|包含|透露|泄露|展示|公开|显示|提及|标注)")
@@ -49,7 +50,7 @@ def _indices(value: str) -> frozenset[int]:
     return frozenset(ord(letter.upper()) - ord("A") for letter in re.findall(r"[A-F]", value, re.I))
 
 
-def _clauses(purpose: str) -> tuple[list[str], list[str]]:
+def _clauses(purpose: str, *, keep_boundaries: bool = False) -> tuple[list[str], list[str]]:
     """Separate requirements from examples/forbidden wording, outside quoted spans.
 
     Commas in A,B,C stay inside a clause. An example ends at a closing quote,
@@ -98,6 +99,8 @@ def _clauses(purpose: str) -> tuple[list[str], list[str]]:
             elif kind in {'hard', 'resume'} or ignored_content:
                 active = True
                 ignored_content = False
+            if kind == 'hard' and keep_boundaries:
+                clauses.append('\n')
             if kind == 'resume':
                 current += value
         offset = token.end()
@@ -114,8 +117,12 @@ def _clauses(purpose: str) -> tuple[list[str], list[str]]:
 
 def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
     rules: list[AnswerRule] = []
-    clauses, errors = _clauses(purpose)
+    clauses, errors = _clauses(purpose, keep_boundaries=True)
+    each_scope = False
     for clause in clauses:
+        if clause == '\n':
+            each_scope = False
+            continue
         clause = clause.strip()
         if not clause:
             continue
@@ -143,7 +150,13 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
         if scope and len(scope) != 1 or re.search(r"第[^，。；]*[至到—–-][^，。；]*题", clause):
             errors.append(_SAFE_HINT)
             continue
-        all_questions = bool(re.search(r"每题|各题|全部|所有|均|都", clause))
+        # An explicit "每题4个选项，正确答案AB" keeps its subject across commas,
+        # but never carries it across a sentence or an explicit local question.
+        if scope:
+            each_scope = False
+        elif re.search(r"每题|每道(?:新增)?题|各题|所有(?:新增)?题|全部(?:新增)?题", clause):
+            each_scope = True
+        all_questions = each_scope or bool(re.search(r"全部|所有|均|都", clause))
         found: list[tuple[int, int, AnswerRule]] = []
 
         set_pattern = (

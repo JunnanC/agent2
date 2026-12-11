@@ -1,0 +1,1878 @@
+[
+  {
+    "url": "https://www.python.org/",
+    "title": "Welcome to Python.org",
+    "text": "Notice: This page displays a fallback because interactive scripts did not run. Possible causes include disabled JavaScript or failure to load scripts or stylesheets.\n\n \n\n \n \n\n \n\n \n\n \n \n\n \n\n \n \n\n \n\n \n \n\n \n\n \n\n \n\n \n \n \n 🐍⚡Support Python for everyone by grabbing a 30% discount on PyCharm- ALL proceeds go to the Python Software Foundation! GET 30% OFF PYCHARM\n \n\n \n\n \n\n \nGet Started\n\nWhether you're new to programming or an experienced developer, it's easy to learn and use Python.\n\nStart with our Beginner’s Guide\n\n \n\n \n\n \nDownload\n\nPython source code and installers are available for download for all versions!\n\nLatest: Python 3.15.3\n\n \n\n \n\n \nDocs\n\nDocumentation for Python's standard library, along with tutorials and guides, are available online.\n\ndocs.python.org\n\n \n\n \n\n \nJobs\n\nLooking for work or have a Python related position that you're trying to hire for? Our relaunched community-run job board is the place to go.\n\njobs.python.org\n\n \n\n \n\n \n\n \n\n \n \n\n \n \nLatest News\n\n \nMore news\n\n \n \n \n \n \n\n2026-12-08\n Python 3.15.3 and 3.14.11 are out\n\n \n \n\n2026-12-01\n PSF Grants Program Funding Round: May 1 - September 30, 2027\n\n \n \n\n2026-12-01\n Python is for Everyone: Grab PyCharm Pro for 30% off!\n\n \n \n\n2026-11-30\n Announcing the PSF Security Roadmap for Python and PyPI\n\n \n \n\n2026-11-24\n Reopening the PSF Grants Program with Twice-Yearly Funding Rounds\n\n \n \n \n\n \n\n \n\n \n \n\n \n \nUpcoming Events\n\n \nMore\n\n \n \n \n \n \n \n\n2026-12-12\n PyCon mini Tokyo 2026\n\n \n \n \n \n\n2026-12-12\n PyCon Tajikistan 2026\n\n \n \n \n \n\n2026-12-19\n SciPy India 2026\n\n \n \n \n \n\n2027-01-22\n PyCon CI 2027\n\n \n \n \n \n\n2027-02-12\n PyLadies Rivers In-Person Python Workshop\n\n \n \n \n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \nSuccess Stories\n\n \nMore\n\n \n \n\n \n Python and its broad variety of libraries are very well suited to develop customized machine learning tools which tackle the complex challenges posed by financial time series.\n \n\n \n \n \n\n \n \nPython for Financial Machine Learning at Union Investment by Dr. Christian Mandery and Nikolas Gerlich\n\n \n\n \n \n \n\n \n\n \n\n \n\n \n\n \n\n \nUse Python for…\n\nMore\n\n \nWeb Development:\n Django, Pyramid, Bottle, Tornado, Flask, Litestar, FastAPI\n\n \nGUI Development:\n tkInter, PyGObject, PyQt, PySide, Kivy, wxPython, DearPyGui\n\n \nAI and Machine Learning:\n PyTorch, TensorFlow, scikit-learn, Transformers, Anthropic, LangChain\n\n \nScientific and Numeric:\n SciPy, Pandas, IPython\n\n \nSoftware Development:\n Buildbot, Trac, Roundup\n\n \nSystem Administration:\n Ansible, Salt, OpenStack, xonsh\n\n \n\n \n\n \n\n \n\n \n\n \n \n\n >>> Python Software Foundation\n\nThe mission of the Python Software Foundation is to promote, protect, and advance the Python programming language, and to support and facilitate the growth of a diverse and international community of Python programmers. Learn more \n\n Become a Member\n Donate to the PSF\n\n \n\n \n\n \n \n\n \n \n\n \n\n \n\n \n \n \n\n \n\n \n\n \n \n \n \n \n\n \n \n\n \n\n原文\n\n请对此翻译评分\n\n您的反馈将用于改进 Google 翻译",
+    "links": [
+      [
+        "#content",
+        "Skip to content"
+      ],
+      [
+        "#python-network",
+        "▼ Close"
+      ],
+      [
+        "/",
+        "Python"
+      ],
+      [
+        "https://www.python.org/psf/",
+        "PSF"
+      ],
+      [
+        "https://docs.python.org",
+        "Docs"
+      ],
+      [
+        "https://pypi.org/",
+        "PyPI"
+      ],
+      [
+        "/jobs/",
+        "Jobs"
+      ],
+      [
+        "/community/",
+        "Community"
+      ],
+      [
+        "#top",
+        "▲ The Python Network"
+      ],
+      [
+        "https://donate.python.org/",
+        "Donate"
+      ],
+      [
+        "#site-map",
+        "≡ Menu"
+      ],
+      [
+        "#",
+        "A A"
+      ],
+      [
+        "javascript:;",
+        "Smaller"
+      ],
+      [
+        "javascript:;",
+        "Larger"
+      ],
+      [
+        "javascript:;",
+        "Reset"
+      ],
+      [
+        "#",
+        "Socialize"
+      ],
+      [
+        "https://www.linkedin.com/company/python-software-foundation/",
+        "LinkedIn"
+      ],
+      [
+        "https://fosstodon.org/@ThePSF",
+        "Mastodon"
+      ],
+      [
+        "/community/irc/",
+        "Chat on IRC"
+      ],
+      [
+        "https://twitter.com/ThePSF",
+        "Twitter"
+      ],
+      [
+        "/accounts/login/",
+        "Sign In"
+      ],
+      [
+        "/accounts/signup/",
+        "Sign Up / Register"
+      ],
+      [
+        "/accounts/login/",
+        "Sign In"
+      ],
+      [
+        "/about/",
+        "About"
+      ],
+      [
+        "/about/apps/",
+        "Applications"
+      ],
+      [
+        "/about/quotes/",
+        "Quotes"
+      ],
+      [
+        "/about/gettingstarted/",
+        "Getting Started"
+      ],
+      [
+        "/about/help/",
+        "Help"
+      ],
+      [
+        "/downloads/",
+        "Downloads"
+      ],
+      [
+        "/downloads/",
+        "All releases"
+      ],
+      [
+        "/downloads/source/",
+        "Source code"
+      ],
+      [
+        "/downloads/windows/",
+        "Windows"
+      ],
+      [
+        "/downloads/macos/",
+        "macOS"
+      ],
+      [
+        "/downloads/android/",
+        "Android"
+      ],
+      [
+        "/downloads/ios/",
+        "iOS"
+      ],
+      [
+        "/download/other/",
+        "Other Platforms"
+      ],
+      [
+        "https://docs.python.org/3/license.html",
+        "License"
+      ],
+      [
+        "/download/alternatives",
+        "Alternative Implementations"
+      ],
+      [
+        "/doc/",
+        "Documentation"
+      ],
+      [
+        "/doc/",
+        "Docs"
+      ],
+      [
+        "/doc/av",
+        "Audio/Visual Talks"
+      ],
+      [
+        "https://wiki.python.org/python/getting-started/BeginnersGuide.html",
+        "Beginner's Guide"
+      ],
+      [
+        "https://docs.python.org/3/faq/",
+        "FAQ"
+      ],
+      [
+        "https://translations.python.org/",
+        "Non-English Docs"
+      ],
+      [
+        "https://peps.python.org",
+        "PEP Index"
+      ],
+      [
+        "https://wiki.python.org/moin/PythonBooks",
+        "Python Books"
+      ],
+      [
+        "/doc/essays/",
+        "Python Essays"
+      ],
+      [
+        "/community/",
+        "Community"
+      ],
+      [
+        "/community/diversity/",
+        "Diversity"
+      ],
+      [
+        "/community/lists/",
+        "Mailing Lists"
+      ],
+      [
+        "/community/irc/",
+        "IRC"
+      ],
+      [
+        "/community/forums/",
+        "Forums"
+      ],
+      [
+        "/psf/annual-report/2024/",
+        "PSF Annual Impact Report"
+      ],
+      [
+        "/community/workshops/",
+        "Python Conferences"
+      ],
+      [
+        "/community/sigs/",
+        "Special Interest Groups"
+      ],
+      [
+        "/community/logos/",
+        "Python Logo"
+      ],
+      [
+        "https://wiki.python.org/moin/",
+        "Python Wiki"
+      ],
+      [
+        "/psf/conduct/",
+        "Code of Conduct"
+      ],
+      [
+        "/community/awards",
+        "Community Awards"
+      ],
+      [
+        "/psf/get-involved/",
+        "Get Involved"
+      ],
+      [
+        "/psf/community-stories/",
+        "Shared Stories"
+      ],
+      [
+        "/success-stories/",
+        "Success Stories"
+      ],
+      [
+        "/success-stories/category/arts/",
+        "Arts"
+      ],
+      [
+        "/success-stories/category/business/",
+        "Business"
+      ],
+      [
+        "/success-stories/category/education/",
+        "Education"
+      ],
+      [
+        "/success-stories/category/engineering/",
+        "Engineering"
+      ],
+      [
+        "/success-stories/category/government/",
+        "Government"
+      ],
+      [
+        "/success-stories/category/scientific/",
+        "Scientific"
+      ],
+      [
+        "/success-stories/category/software-development/",
+        "Software Development"
+      ],
+      [
+        "/blogs/",
+        "News"
+      ],
+      [
+        "/blogs/",
+        "Python News"
+      ],
+      [
+        "/psf/newsletter/",
+        "PSF Newsletter"
+      ],
+      [
+        "https://pyfound.blogspot.com",
+        "PSF News"
+      ],
+      [
+        "https://pycon.blogspot.com/",
+        "PyCon US News"
+      ],
+      [
+        "https://blog.python.org",
+        "Python Insider"
+      ],
+      [
+        "https://planetpython.org/",
+        "News from the Community"
+      ],
+      [
+        "/events/",
+        "Events"
+      ],
+      [
+        "/events/python-events/",
+        "Python Events"
+      ],
+      [
+        "/events/python-user-group/",
+        "User Group Events"
+      ],
+      [
+        "/events/python-events/past/",
+        "Python Events Archive"
+      ],
+      [
+        "/events/python-user-group/past/",
+        "User Group Events Archive"
+      ],
+      [
+        "https://wiki.python.org/moin/PythonEventsCalendar#Submitting_an_Event",
+        "Submit an Event"
+      ],
+      [
+        "/shell/",
+        ">_ Launch Interactive Shell"
+      ],
+      [
+        "https://docs.python.org/3/tutorial/controlflow.html#defining-functions",
+        "More about defining functions"
+      ],
+      [
+        "https://docs.python.org/3/tutorial/controlflow.html",
+        "More control flow tools"
+      ],
+      [
+        "https://docs.python.org/3/tutorial/introduction.html#lists",
+        "More about lists"
+      ],
+      [
+        "https://docs.python.org/3/tutorial/introduction.html#using-python-as-a-calculator",
+        "More about simple math functions"
+      ],
+      [
+        "https://docs.python.org/3/tutorial/",
+        "Whet your appetite"
+      ],
+      [
+        "/doc/",
+        "Learn More"
+      ],
+      [
+        "https://jb.gg/ln1xxm",
+        "GET 30% OFF PYCHARM"
+      ],
+      [
+        "/about/gettingstarted/",
+        "Start with our Beginner’s Guide"
+      ],
+      [
+        "/downloads/release/python-3153/",
+        "Python 3.15.3"
+      ],
+      [
+        "https://docs.python.org",
+        "docs.python.org"
+      ],
+      [
+        "//jobs.python.org",
+        "jobs.python.org"
+      ],
+      [
+        "/blogs/",
+        "More news"
+      ],
+      [
+        "https://blog.python.org/2026/12/python-3153-31411/",
+        "Python 3.15.3 and 3.14.11 are out"
+      ],
+      [
+        "https://pyfound.blogspot.com/2026/12/psf-grants-program-funding-round-2027-1.html",
+        "PSF Grants Program Funding Round: May 1 - September 30, 2027"
+      ],
+      [
+        "https://pyfound.blogspot.com/2026/12/python-is-for-everyone-grab-pycharm-pro.html",
+        "Python is for Everyone: Grab PyCharm Pro for 30% off!"
+      ],
+      [
+        "https://pyfound.blogspot.com/2026/11/psf-security-roadmap-2027.html",
+        "Announcing the PSF Security Roadmap for Python and PyPI"
+      ],
+      [
+        "https://pyfound.blogspot.com/2026/11/reopening-psf-grants-program-with-twice.html",
+        "Reopening the PSF Grants Program with Twice-Yearly Funding Rounds"
+      ],
+      [
+        "/events/calendars/",
+        "More"
+      ],
+      [
+        "/events/python-events/2257/",
+        "PyCon mini Tokyo 2026"
+      ],
+      [
+        "/events/python-events/2259/",
+        "PyCon Tajikistan 2026"
+      ],
+      [
+        "/events/python-events/2200/",
+        "SciPy India 2026"
+      ],
+      [
+        "/events/python-events/2252/",
+        "PyCon CI 2027"
+      ],
+      [
+        "/events/python-user-group/2213/",
+        "PyLadies Rivers In-Person Python Workshop"
+      ],
+      [
+        "/success-stories/",
+        "More"
+      ],
+      [
+        "/success-stories/python-for-financial-machine-learning-at-union-investment/",
+        "Python and its broad variety of libraries are very well suited to develop customized machine learning tools which tackle the complex challenges posed by financial time series."
+      ],
+      [
+        "/success-stories/python-for-financial-machine-learning-at-union-investment/",
+        "Python for Financial Machine Learning at Union Investment"
+      ],
+      [
+        "/about/apps",
+        "More"
+      ],
+      [
+        "https://www.djangoproject.com/",
+        "Django"
+      ],
+      [
+        "https://trypyramid.com/",
+        "Pyramid"
+      ],
+      [
+        "https://bottlepy.org",
+        "Bottle"
+      ],
+      [
+        "https://www.tornadoweb.org/",
+        "Tornado"
+      ],
+      [
+        "https://flask.palletsprojects.com/",
+        "Flask"
+      ],
+      [
+        "https://litestar.dev/",
+        "Litestar"
+      ],
+      [
+        "https://fastapi.tiangolo.com/",
+        "FastAPI"
+      ],
+      [
+        "https://en.wikipedia.org/wiki/Tkinter",
+        "tkInter"
+      ],
+      [
+        "https://pygobject.gnome.org/",
+        "PyGObject"
+      ],
+      [
+        "https://riverbankcomputing.com/software/pyqt/intro",
+        "PyQt"
+      ],
+      [
+        "https://wiki.qt.io/Qt_for_Python",
+        "PySide"
+      ],
+      [
+        "https://kivy.org/",
+        "Kivy"
+      ],
+      [
+        "https://www.wxpython.org/",
+        "wxPython"
+      ],
+      [
+        "https://dearpygui.readthedocs.io/en/latest/",
+        "DearPyGui"
+      ],
+      [
+        "https://pytorch.org/",
+        "PyTorch"
+      ],
+      [
+        "https://www.tensorflow.org/",
+        "TensorFlow"
+      ],
+      [
+        "https://scikit-learn.org/",
+        "scikit-learn"
+      ],
+      [
+        "https://huggingface.co/docs/transformers/",
+        "Transformers"
+      ],
+      [
+        "https://docs.anthropic.com/",
+        "Anthropic"
+      ],
+      [
+        "https://langchain.com/",
+        "LangChain"
+      ],
+      [
+        "https://scipy.org/",
+        "SciPy"
+      ],
+      [
+        "https://pandas.pydata.org/",
+        "Pandas"
+      ],
+      [
+        "https://ipython.org/",
+        "IPython"
+      ],
+      [
+        "https://buildbot.net/",
+        "Buildbot"
+      ],
+      [
+        "https://trac.edgewall.org/",
+        "Trac"
+      ],
+      [
+        "https://www.roundup-tracker.org/",
+        "Roundup"
+      ],
+      [
+        "https://docs.ansible.com/",
+        "Ansible"
+      ],
+      [
+        "https://saltproject.io/",
+        "Salt"
+      ],
+      [
+        "https://www.openstack.org/",
+        "OpenStack"
+      ],
+      [
+        "https://xon.sh/",
+        "xonsh"
+      ],
+      [
+        "/psf/",
+        "Python Software Foundation"
+      ],
+      [
+        "/psf/",
+        "Learn more"
+      ],
+      [
+        "/psf/membership/",
+        "Become a Member"
+      ],
+      [
+        "/psf/donations/",
+        "Donate to the PSF"
+      ],
+      [
+        "#python-network",
+        "▲ Back to Top"
+      ],
+      [
+        "/about/",
+        "About"
+      ],
+      [
+        "/about/apps/",
+        "Applications"
+      ],
+      [
+        "/about/quotes/",
+        "Quotes"
+      ],
+      [
+        "/about/gettingstarted/",
+        "Getting Started"
+      ],
+      [
+        "/about/help/",
+        "Help"
+      ],
+      [
+        "/downloads/",
+        "Downloads"
+      ],
+      [
+        "/downloads/",
+        "All releases"
+      ],
+      [
+        "/downloads/source/",
+        "Source code"
+      ],
+      [
+        "/downloads/windows/",
+        "Windows"
+      ],
+      [
+        "/downloads/macos/",
+        "macOS"
+      ],
+      [
+        "/downloads/android/",
+        "Android"
+      ],
+      [
+        "/downloads/ios/",
+        "iOS"
+      ],
+      [
+        "/download/other/",
+        "Other Platforms"
+      ],
+      [
+        "https://docs.python.org/3/license.html",
+        "License"
+      ],
+      [
+        "/download/alternatives",
+        "Alternative Implementations"
+      ],
+      [
+        "/doc/",
+        "Documentation"
+      ],
+      [
+        "/doc/",
+        "Docs"
+      ],
+      [
+        "/doc/av",
+        "Audio/Visual Talks"
+      ],
+      [
+        "https://wiki.python.org/python/getting-started/BeginnersGuide.html",
+        "Beginner's Guide"
+      ],
+      [
+        "https://docs.python.org/3/faq/",
+        "FAQ"
+      ],
+      [
+        "https://translations.python.org/",
+        "Non-English Docs"
+      ],
+      [
+        "https://peps.python.org",
+        "PEP Index"
+      ],
+      [
+        "https://wiki.python.org/moin/PythonBooks",
+        "Python Books"
+      ],
+      [
+        "/doc/essays/",
+        "Python Essays"
+      ],
+      [
+        "/community/",
+        "Community"
+      ],
+      [
+        "/community/diversity/",
+        "Diversity"
+      ],
+      [
+        "/community/lists/",
+        "Mailing Lists"
+      ],
+      [
+        "/community/irc/",
+        "IRC"
+      ],
+      [
+        "/community/forums/",
+        "Forums"
+      ],
+      [
+        "/psf/annual-report/2024/",
+        "PSF Annual Impact Report"
+      ],
+      [
+        "/community/workshops/",
+        "Python Conferences"
+      ],
+      [
+        "/community/sigs/",
+        "Special Interest Groups"
+      ],
+      [
+        "/community/logos/",
+        "Python Logo"
+      ],
+      [
+        "https://wiki.python.org/moin/",
+        "Python Wiki"
+      ],
+      [
+        "/psf/conduct/",
+        "Code of Conduct"
+      ],
+      [
+        "/community/awards",
+        "Community Awards"
+      ],
+      [
+        "/psf/get-involved/",
+        "Get Involved"
+      ],
+      [
+        "/psf/community-stories/",
+        "Shared Stories"
+      ],
+      [
+        "/success-stories/",
+        "Success Stories"
+      ],
+      [
+        "/success-stories/category/arts/",
+        "Arts"
+      ],
+      [
+        "/success-stories/category/business/",
+        "Business"
+      ],
+      [
+        "/success-stories/category/education/",
+        "Education"
+      ],
+      [
+        "/success-stories/category/engineering/",
+        "Engineering"
+      ],
+      [
+        "/success-stories/category/government/",
+        "Government"
+      ],
+      [
+        "/success-stories/category/scientific/",
+        "Scientific"
+      ],
+      [
+        "/success-stories/category/software-development/",
+        "Software Development"
+      ],
+      [
+        "/blogs/",
+        "News"
+      ],
+      [
+        "/blogs/",
+        "Python News"
+      ],
+      [
+        "/psf/newsletter/",
+        "PSF Newsletter"
+      ],
+      [
+        "https://pyfound.blogspot.com",
+        "PSF News"
+      ],
+      [
+        "https://pycon.blogspot.com/",
+        "PyCon US News"
+      ],
+      [
+        "https://blog.python.org",
+        "Python Insider"
+      ],
+      [
+        "https://planetpython.org/",
+        "News from the Community"
+      ],
+      [
+        "/events/",
+        "Events"
+      ],
+      [
+        "/events/python-events/",
+        "Python Events"
+      ]
+    ]
+  },
+  {
+    "url": "https://docs.python.org/3/",
+    "title": "Python 3.15.3 documentation",
+    "text": "Navigation\n\n \n \n\n index\n\n \n\n modules |\n\n \n\n \nPython »\n\n \n\n \nGerman | DeutschGreek | ΕλληνικάEnglishSpanish | españolPersian | فارسیFrench | françaisItalian | italianoJapanese | 日本語Korean | 한국어Punjabi | ਪੰਜਾਬੀPolish | polskiBrazilian Portuguese | Português brasileiroRomanian | RomâneșteRussian | РусскийTurkish | TürkçeSimplified Chinese | 简体中文Traditional Chinese | 繁體中文\n\n \ndev (3.16)3.15.33.143.133.123.113.103.93.83.73.63.53.43.33.23.13.02.72.6\n\n \n\n \n\n \n \n\n \n\n 3.15.3 documentation »\n \n\n \n\n \n\n \n\n \n\n \n \n\n |\n \n\n \n\n Theme\n \n Auto\n Light\n Dark\n \n |\n\n \n \n \n \n\n \n\n \n\n \n\n \n\n \n \nPython 3.15.3 documentation\n\n \n\n Welcome! This is the official documentation for Python 3.15.3.\n \n\n \nDocumentation sections:\n\n \n\n \n \nWhat's new in Python 3.15?\n\n Or all \"What's new\" documents since Python 2.0\n\n \nTutorial\n\n Start here: a tour of Python's syntax and features\n\n \nBuilt-ins reference\n\n Built-in functions and classes\n\n \nLibrary reference\n\n Standard library modules\n\n \nLanguage reference\n\n Syntax and language elements\n\n \nPython setup and usage\n\n How to install, configure, and use Python\n\n \n \n \nPython HOWTOs\n\n In-depth topic manuals\n\n \nInstalling Python modules\n\n Third-party modules and PyPI.org\n\n \nExtending and embedding\n\n For C/C++ programmers\n\n \nPython's C API\n\n C API reference\n\n \nFAQs\n\n Frequently asked questions (with answers!)\n\n \nDeprecations\n\n Deprecated functionality\n\n \n \n\n \nOther resources:\n\n \n\n \n \nPython developer's guide\n\n Information on contributing to Python\n\n \nPython Packaging User Guide\n\n Resources relating to Python packaging\n\n \nAudio/visual talks\n\n Podcasts, talks, and video presentations from the community\n\n \n \n \nPython Enhancement Proposals\n\n Index of proposed improvements to Python\n\n \nStatic Typing with Python\n\n Information and guides about Python type safety\n\n \n \n\n \nIndices, glossary, and search:\n\n \n\n \n \nGlobal module index\n\n All modules and libraries\n\n \nGeneral index\n\n All functions, classes, and terms\n\n \nGlossary\n\n Terms explained\n\n \n \n \nSearch page\n\n Search this documentation\n\n \nComplete table of contents\n\n All sections and subsections\n\n \n \n\n \nProject information:\n\n \n\n \n \nReporting issues\n\n \nContributing to docs\n\n \nDownload the documentation\n\n \n \n \nHistory and license of Python\n\n \nCopyright\n\n \nAbout the documentation\n\n \n \n\n \n\n \n\n \n\n \n\n \n\n \n\nDownload\n\nDownload these documents\n\nDocs by version\n\n \n \nPython 3.16 (in development)\n\nPython 3.15 (stable)\n\nPython 3.14 (stable)\n\nPython 3.13 (security-fixes)\n\nPython 3.12 (security-fixes)\n\nPython 3.11 (security-fixes)\n\nPython 3.10 (EOL)\n\nPython 3.9 (EOL)\n\nPython 3.8 (EOL)\n\nPython 3.7 (EOL)\n\nPython 3.6 (EOL)\n\nPython 3.5 (EOL)\n\nPython 3.4 (EOL)\n\nPython 3.3 (EOL)\n\nPython 3.2 (EOL)\n\nPython 3.1 (EOL)\n\nPython 3.0 (EOL)\n\nPython 2.7 (EOL)\n\nPython 2.6 (EOL)\n\n \nAll versions\n\nOther resources\n\n \n \nPEP Index\n\n \nBeginner's Guide\n\n \nBook List\n\n \nAudio/Visual Talks\n\n \nPython Developer’s Guide\n\n \n\n«\n\n \n\n \n\n \n \n \n\n \nNavigation\n\n \n \n\n index\n\n \n\n modules |\n\n \n\n \nPython »\n\n \n\n \nGerman | DeutschGreek | ΕλληνικάEnglishSpanish | españolPersian | فارسیFrench | françaisItalian | italianoJapanese | 日本語Korean | 한국어Punjabi | ਪੰਜਾਬੀPolish | polskiBrazilian Portuguese | Português brasileiroRomanian | RomâneșteRussian | РусскийTurkish | TürkçeSimplified Chinese | 简体中文Traditional Chinese | 繁體中文\n\n \ndev (3.16)3.15.33.143.133.123.113.103.93.83.73.63.53.43.33.23.13.02.72.6\n\n \n\n \n\n \n \n\n \n\n 3.15.3 documentation »\n \n\n \n\n \n\n \n\n \n\n \n \n\n |\n \n\n \n\n Theme\n \n Auto\n Light\n Dark\n \n |\n\n \n \n \n \n \n\n © Copyright 2001 Python Software Foundation.\n \n\n This page is licensed under the Python Software Foundation License Version 2.\n \n\n Examples, recipes, and other code in the documentation are additionally licensed under the Zero Clause BSD License.\n \n\n \n See History and License for more information.\n\n \n \n \n\n The Python Software Foundation is a non-profit corporation.\nPlease donate.\n\n \n\n Last updated on Dec 10, 2026 (10:48 UTC).\n \n Found a bug?\n \n \n\n Created using Sphinx 9.1.1.\n \n\n \n\n原文\n\n请对此翻译评分\n\n您的反馈将用于改进 Google 翻译",
+    "links": [
+      [
+        "download.html",
+        "Download these documents"
+      ],
+      [
+        "https://docs.python.org/3.16/",
+        "Python 3.16 (in development)"
+      ],
+      [
+        "https://docs.python.org/3.15/",
+        "Python 3.15 (stable)"
+      ],
+      [
+        "https://docs.python.org/3.14/",
+        "Python 3.14 (stable)"
+      ],
+      [
+        "https://docs.python.org/3.13/",
+        "Python 3.13 (security-fixes)"
+      ],
+      [
+        "https://docs.python.org/3.12/",
+        "Python 3.12 (security-fixes)"
+      ],
+      [
+        "https://docs.python.org/3.11/",
+        "Python 3.11 (security-fixes)"
+      ],
+      [
+        "https://docs.python.org/3.10/",
+        "Python 3.10 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.9/",
+        "Python 3.9 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.8/",
+        "Python 3.8 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.7/",
+        "Python 3.7 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.6/",
+        "Python 3.6 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.5/",
+        "Python 3.5 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.4/",
+        "Python 3.4 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.3/",
+        "Python 3.3 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.2/",
+        "Python 3.2 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.1/",
+        "Python 3.1 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.0/",
+        "Python 3.0 (EOL)"
+      ],
+      [
+        "https://docs.python.org/2.7/",
+        "Python 2.7 (EOL)"
+      ],
+      [
+        "https://docs.python.org/2.6/",
+        "Python 2.6 (EOL)"
+      ],
+      [
+        "https://www.python.org/doc/versions/",
+        "All versions"
+      ],
+      [
+        "https://peps.python.org/",
+        "PEP Index"
+      ],
+      [
+        "https://wiki.python.org/moin/BeginnersGuide",
+        "Beginner's Guide"
+      ],
+      [
+        "https://wiki.python.org/moin/PythonBooks",
+        "Book List"
+      ],
+      [
+        "https://www.python.org/doc/av/",
+        "Audio/Visual Talks"
+      ],
+      [
+        "https://devguide.python.org/",
+        "Python Developer’s Guide"
+      ],
+      [
+        "genindex.html",
+        "index"
+      ],
+      [
+        "py-modindex.html",
+        "modules"
+      ],
+      [
+        "https://www.python.org/",
+        "Python"
+      ],
+      [
+        "#",
+        "3.15.3 documentation"
+      ],
+      [
+        "whatsnew/3.15.html",
+        "What's new in Python 3.15?"
+      ],
+      [
+        "whatsnew/index.html",
+        "all \"What's new\" documents since Python 2.0"
+      ],
+      [
+        "tutorial/index.html",
+        "Tutorial"
+      ],
+      [
+        "builtins/index.html",
+        "Built-ins reference"
+      ],
+      [
+        "library/index.html",
+        "Library reference"
+      ],
+      [
+        "reference/index.html",
+        "Language reference"
+      ],
+      [
+        "using/index.html",
+        "Python setup and usage"
+      ],
+      [
+        "howto/index.html",
+        "Python HOWTOs"
+      ],
+      [
+        "installing/index.html",
+        "Installing Python modules"
+      ],
+      [
+        "extending/index.html",
+        "Extending and embedding"
+      ],
+      [
+        "c-api/index.html",
+        "Python's C API"
+      ],
+      [
+        "faq/index.html",
+        "FAQs"
+      ],
+      [
+        "deprecations/index.html",
+        "Deprecations"
+      ],
+      [
+        "https://devguide.python.org",
+        "Python developer's guide"
+      ],
+      [
+        "https://packaging.python.org",
+        "Python Packaging User Guide"
+      ],
+      [
+        "https://www.python.org/doc/av/",
+        "Audio/visual talks"
+      ],
+      [
+        "https://peps.python.org/",
+        "Python Enhancement Proposals"
+      ],
+      [
+        "https://typing.python.org",
+        "Static Typing with Python"
+      ],
+      [
+        "py-modindex.html",
+        "Global module index"
+      ],
+      [
+        "genindex.html",
+        "General index"
+      ],
+      [
+        "glossary.html",
+        "Glossary"
+      ],
+      [
+        "search.html",
+        "Search page"
+      ],
+      [
+        "contents.html",
+        "Complete table of contents"
+      ],
+      [
+        "bugs.html",
+        "Reporting issues"
+      ],
+      [
+        "https://devguide.python.org/documentation/help-documenting/",
+        "Contributing to docs"
+      ],
+      [
+        "download.html",
+        "Download the documentation"
+      ],
+      [
+        "license.html",
+        "History and license of Python"
+      ],
+      [
+        "copyright.html",
+        "Copyright"
+      ],
+      [
+        "about.html",
+        "About the documentation"
+      ],
+      [
+        "download.html",
+        "Download these documents"
+      ],
+      [
+        "https://docs.python.org/3.16/",
+        "Python 3.16 (in development)"
+      ],
+      [
+        "https://docs.python.org/3.15/",
+        "Python 3.15 (stable)"
+      ],
+      [
+        "https://docs.python.org/3.14/",
+        "Python 3.14 (stable)"
+      ],
+      [
+        "https://docs.python.org/3.13/",
+        "Python 3.13 (security-fixes)"
+      ],
+      [
+        "https://docs.python.org/3.12/",
+        "Python 3.12 (security-fixes)"
+      ],
+      [
+        "https://docs.python.org/3.11/",
+        "Python 3.11 (security-fixes)"
+      ],
+      [
+        "https://docs.python.org/3.10/",
+        "Python 3.10 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.9/",
+        "Python 3.9 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.8/",
+        "Python 3.8 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.7/",
+        "Python 3.7 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.6/",
+        "Python 3.6 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.5/",
+        "Python 3.5 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.4/",
+        "Python 3.4 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.3/",
+        "Python 3.3 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.2/",
+        "Python 3.2 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.1/",
+        "Python 3.1 (EOL)"
+      ],
+      [
+        "https://docs.python.org/3.0/",
+        "Python 3.0 (EOL)"
+      ],
+      [
+        "https://docs.python.org/2.7/",
+        "Python 2.7 (EOL)"
+      ],
+      [
+        "https://docs.python.org/2.6/",
+        "Python 2.6 (EOL)"
+      ],
+      [
+        "https://www.python.org/doc/versions/",
+        "All versions"
+      ],
+      [
+        "https://peps.python.org/",
+        "PEP Index"
+      ],
+      [
+        "https://wiki.python.org/moin/BeginnersGuide",
+        "Beginner's Guide"
+      ],
+      [
+        "https://wiki.python.org/moin/PythonBooks",
+        "Book List"
+      ],
+      [
+        "https://www.python.org/doc/av/",
+        "Audio/Visual Talks"
+      ],
+      [
+        "https://devguide.python.org/",
+        "Python Developer’s Guide"
+      ],
+      [
+        "genindex.html",
+        "index"
+      ],
+      [
+        "py-modindex.html",
+        "modules"
+      ],
+      [
+        "https://www.python.org/",
+        "Python"
+      ],
+      [
+        "#",
+        "3.15.3 documentation"
+      ],
+      [
+        "copyright.html",
+        "Copyright"
+      ],
+      [
+        "/license.html",
+        "History and License"
+      ],
+      [
+        "https://www.python.org/psf/donations/",
+        "Please donate."
+      ],
+      [
+        "/bugs.html",
+        "Found a bug"
+      ],
+      [
+        "https://www.sphinx-doc.org/",
+        "Sphinx"
+      ]
+    ]
+  },
+  {
+    "url": "https://docs.python.org/3/howto/",
+    "title": "Python HOWTOs — Python 3.15.3 documentation",
+    "text": "Navigation\n\n \n \n\n index\n\n \n\n modules |\n\n \n\n next |\n\n \n\n previous |\n\n \n\n \nPython »\n\n \n\n \nGerman | DeutschGreek | ΕλληνικάEnglishSpanish | españolPersian | فارسیFrench | françaisItalian | italianoJapanese | 日本語Korean | 한국어Punjabi | ਪੰਜਾਬੀPolish | polskiBrazilian Portuguese | Português brasileiroRomanian | RomâneșteRussian | РусскийTurkish | TürkçeSimplified Chinese | 简体中文Traditional Chinese | 繁體中文\n\n \ndev (3.16)3.15.33.143.133.123.113.103.93.83.73.63.53.43.33.23.13.02.72.6\n\n \n\n \n\n \n \n\n \n\n 3.15.3 documentation »\n \n\n \nPython HOWTOs\n\n \n\n \n\n \n\n \n \n\n |\n \n\n \n\n Theme\n \n Auto\n Light\n Dark\n \n |\n\n \n \n \n \n\n \n\n \n\n \n\n \n\n \n \n\nPython HOWTOs¶\n\nPython HOWTOs are documents that cover a specific topic in-depth.\nModeled on the Linux Documentation Project’s HOWTO collection, this collection is an\neffort to foster documentation that’s more detailed than the\nPython Library Reference.\n\nGeneral:\n\nA conceptual overview of asyncio\n\nAnnotations Best Practices\n\nArgparse Tutorial\n\nDescriptor Guide\n\nEnum HOWTO\n\nFunctional Programming HOWTO\n\nAn introduction to the ipaddress module\n\nLogging HOWTO\n\nLogging Cookbook\n\nRegular expression HOWTO\n\nSorting Techniques\n\nUnicode HOWTO\n\nHOWTO Fetch Internet Resources Using The urllib Package\n\nAdvanced development:\n\nCurses Programming with Python\n\nPython support for free threading\n\nC API Extension Support for Free Threading\n\nIsolating Extension Modules\n\nMigrating to Stable ABI for free threading (abi3t)\n\nThe Python 2.3 Method Resolution Order\n\nSocket Programming HOWTO\n\ntimer file descriptor HOWTO\n\nPorting Extension Modules to Python 3\n\nDebugging and profiling:\n\nDebugging C API extensions and CPython Internals with GDB\n\nInstrumenting CPython with DTrace and SystemTap\n\nPython support for the perf map compatible profilers\n\nRemote debugging attachment protocol\n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \nPrevious topic\n\n \nInstalling Python modules\n\n \n\n \n\n \nNext topic\n\n \nA conceptual overview of asyncio\n\n \n\n \n \n\n \nThis page\n\n \n \nReport a bug\n\n \nImprove this page\n\n \n\n Show source\n \n \n\n \n \n \n\n \n\n«\n\n \n\n \n\n \n \n \n\n \nNavigation\n\n \n \n\n index\n\n \n\n modules |\n\n \n\n next |\n\n \n\n previous |\n\n \n\n \nPython »\n\n \n\n \nGerman | DeutschGreek | ΕλληνικάEnglishSpanish | españolPersian | فارسیFrench | françaisItalian | italianoJapanese | 日本語Korean | 한국어Punjabi | ਪੰਜਾਬੀPolish | polskiBrazilian Portuguese | Português brasileiroRomanian | RomâneșteRussian | РусскийTurkish | TürkçeSimplified Chinese | 简体中文Traditional Chinese | 繁體中文\n\n \ndev (3.16)3.15.33.143.133.123.113.103.93.83.73.63.53.43.33.23.13.02.72.6\n\n \n\n \n\n \n \n\n \n\n 3.15.3 documentation »\n \n\n \nPython HOWTOs\n\n \n\n \n\n \n\n \n \n\n |\n \n\n \n\n Theme\n \n Auto\n Light\n Dark\n \n |\n\n \n \n \n \n \n\n © Copyright 2001 Python Software Foundation.\n \n\n This page is licensed under the Python Software Foundation License Version 2.\n \n\n Examples, recipes, and other code in the documentation are additionally licensed under the Zero Clause BSD License.\n \n\n \n See History and License for more information.\n\n \n \n \n\n The Python Software Foundation is a non-profit corporation.\nPlease donate.\n\n \n\n Last updated on Dec 10, 2026 (10:48 UTC).\n \n Found a bug?\n \n \n\n Created using Sphinx 9.1.1.\n \n\n \n\n原文\n\n请对此翻译评分\n\n您的反馈将用于改进 Google 翻译",
+    "links": [
+      [
+        "../installing/index.html",
+        "Installing Python modules"
+      ],
+      [
+        "a-conceptual-overview-of-asyncio.html",
+        "A conceptual overview of asyncio"
+      ],
+      [
+        "../bugs.html",
+        "Report a bug"
+      ],
+      [
+        "https://docs.python.org/3/improve-page.html?pagetitle=Python+HOWTOs&pageurl=https%3A%2F%2Fdocs.python.org%2F3%2Fhowto%2F&pagesource=howto%2Findex.rst",
+        "Improve this page"
+      ],
+      [
+        "https://github.com/python/cpython/blob/3.15/Doc/howto/index.rst?plain=1",
+        "Show source"
+      ],
+      [
+        "../genindex.html",
+        "index"
+      ],
+      [
+        "../py-modindex.html",
+        "modules"
+      ],
+      [
+        "a-conceptual-overview-of-asyncio.html",
+        "next"
+      ],
+      [
+        "../installing/index.html",
+        "previous"
+      ],
+      [
+        "https://www.python.org/",
+        "Python"
+      ],
+      [
+        "../index.html",
+        "3.15.3 documentation"
+      ],
+      [
+        "#python-howtos",
+        "¶"
+      ],
+      [
+        "a-conceptual-overview-of-asyncio.html#a-conceptual-overview-of-asyncio",
+        "A conceptual overview of asyncio"
+      ],
+      [
+        "annotations.html#annotations-howto",
+        "Annotations Best Practices"
+      ],
+      [
+        "argparse.html#argparse-tutorial",
+        "Argparse Tutorial"
+      ],
+      [
+        "descriptor.html#descriptorhowto",
+        "Descriptor Guide"
+      ],
+      [
+        "enum.html#enum-howto",
+        "Enum HOWTO"
+      ],
+      [
+        "functional.html#functional-howto",
+        "Functional Programming HOWTO"
+      ],
+      [
+        "ipaddress.html#ipaddress-howto",
+        "An introduction to the ipaddress module"
+      ],
+      [
+        "logging.html#logging-howto",
+        "Logging HOWTO"
+      ],
+      [
+        "logging-cookbook.html#logging-cookbook",
+        "Logging Cookbook"
+      ],
+      [
+        "regex.html#regex-howto",
+        "Regular expression HOWTO"
+      ],
+      [
+        "sorting.html#sortinghowto",
+        "Sorting Techniques"
+      ],
+      [
+        "unicode.html#unicode-howto",
+        "Unicode HOWTO"
+      ],
+      [
+        "urllib2.html#urllib-howto",
+        "HOWTO Fetch Internet Resources Using The urllib Package"
+      ],
+      [
+        "curses.html#curses-howto",
+        "Curses Programming with Python"
+      ],
+      [
+        "free-threading-python.html#freethreading-python-howto",
+        "Python support for free threading"
+      ],
+      [
+        "free-threading-extensions.html#freethreading-extensions-howto",
+        "C API Extension Support for Free Threading"
+      ],
+      [
+        "isolating-extensions.html#isolating-extensions-howto",
+        "Isolating Extension Modules"
+      ],
+      [
+        "abi3t-migration.html#abi3t-migration-howto",
+        "Migrating to Stable ABI for free threading (abi3t)"
+      ],
+      [
+        "mro.html#python-2-3-mro",
+        "The Python 2.3 Method Resolution Order"
+      ],
+      [
+        "sockets.html#socket-howto",
+        "Socket Programming HOWTO"
+      ],
+      [
+        "timerfd.html#timerfd-howto",
+        "timer file descriptor HOWTO"
+      ],
+      [
+        "cporting.html#cporting-howto",
+        "Porting Extension Modules to Python 3"
+      ],
+      [
+        "gdb_helpers.html#gdb",
+        "Debugging C API extensions and CPython Internals with GDB"
+      ],
+      [
+        "instrumentation.html#instrumentation",
+        "Instrumenting CPython with DTrace and SystemTap"
+      ],
+      [
+        "perf_profiling.html#perf-profiling",
+        "Python support for the perf map compatible profilers"
+      ],
+      [
+        "remote_debugging.html#remote-debugging",
+        "Remote debugging attachment protocol"
+      ],
+      [
+        "../installing/index.html",
+        "Installing Python modules"
+      ],
+      [
+        "a-conceptual-overview-of-asyncio.html",
+        "A conceptual overview of asyncio"
+      ],
+      [
+        "../bugs.html",
+        "Report a bug"
+      ],
+      [
+        "https://docs.python.org/3/improve-page.html?pagetitle=Python+HOWTOs&pageurl=https%3A%2F%2Fdocs.python.org%2F3%2Fhowto%2F&pagesource=howto%2Findex.rst",
+        "Improve this page"
+      ],
+      [
+        "https://github.com/python/cpython/blob/3.15/Doc/howto/index.rst?plain=1",
+        "Show source"
+      ],
+      [
+        "../genindex.html",
+        "index"
+      ],
+      [
+        "../py-modindex.html",
+        "modules"
+      ],
+      [
+        "a-conceptual-overview-of-asyncio.html",
+        "next"
+      ],
+      [
+        "../installing/index.html",
+        "previous"
+      ],
+      [
+        "https://www.python.org/",
+        "Python"
+      ],
+      [
+        "../index.html",
+        "3.15.3 documentation"
+      ],
+      [
+        "../copyright.html",
+        "Copyright"
+      ],
+      [
+        "/license.html",
+        "History and License"
+      ],
+      [
+        "https://www.python.org/psf/donations/",
+        "Please donate."
+      ],
+      [
+        "/bugs.html",
+        "Found a bug"
+      ],
+      [
+        "https://www.sphinx-doc.org/",
+        "Sphinx"
+      ]
+    ]
+  },
+  {
+    "url": "https://docs.python.org/3/howto/sorting.html",
+    "title": "Sorting Techniques — Python 3.15.3 documentation",
+    "text": "Navigation\n\n \n \n\n index\n\n \n\n modules |\n\n \n\n next |\n\n \n\n previous |\n\n \n\n \nPython »\n\n \n\n \nGerman | DeutschGreek | ΕλληνικάEnglishSpanish | españolPersian | فارسیFrench | françaisItalian | italianoJapanese | 日本語Korean | 한국어Punjabi | ਪੰਜਾਬੀPolish | polskiBrazilian Portuguese | Português brasileiroRomanian | RomâneșteRussian | РусскийTurkish | TürkçeSimplified Chinese | 简体中文Traditional Chinese | 繁體中文\n\n \ndev (3.16)3.15.33.143.133.123.113.103.93.83.73.63.53.43.33.23.13.02.72.6\n\n \n\n \n\n \n \n\n \n\n 3.15.3 documentation »\n \n\n \nPython HOWTOs »\n\n \nSorting Techniques\n\n \n\n \n\n \n\n \n \n\n |\n \n\n \n\n Theme\n \n Auto\n Light\n Dark\n \n |\n\n \n \n \n \n\n \n\n \n\n \n\n \n\n \n \n\nSorting Techniques¶\n\nPython lists have a built-in list.sort() method that modifies the list\nin-place. There is also a sorted() built-in function that builds a new\nsorted list from an iterable.\n\nIn this document, we explore the various techniques for sorting data using Python.\n\nSorting Basics¶\n\nA simple ascending sort is very easy: just call the sorted() function. It\nreturns a new sorted list:\n\nCopy\n>>> sorted([5, 2, 3, 1, 4])\n[1, 2, 3, 4, 5]\n\nYou can also use the list.sort() method. It modifies the list\nin-place (and returns None to avoid confusion). Usually it’s less convenient\nthan sorted() - but if you don’t need the original list, it’s slightly\nmore efficient.\n\nCopy\n>>> a = [5, 2, 3, 1, 4]\n>>> a.sort()\n>>> a\n[1, 2, 3, 4, 5]\n\nAnother difference is that the list.sort() method is only defined for\nlists. In contrast, the sorted() function accepts any iterable.\n\nCopy\n>>> sorted({1: 'D', 2: 'B', 3: 'B', 4: 'E', 5: 'A'})\n[1, 2, 3, 4, 5]\n\nKey Functions¶\n\nThe list.sort() method and the functions sorted(),\nmin(), max(), heapq.nsmallest(), and\nheapq.nlargest() have a key parameter to specify a function (or\nother callable) to be called on each list element prior to making\ncomparisons.\n\nFor example, here’s a case-insensitive string comparison using\nstr.casefold():\n\nCopy\n>>> sorted(\"This is a test string from Andrew\".split(), key=str.casefold)\n['a', 'Andrew', 'from', 'is', 'string', 'test', 'This']\n\nThe value of the key parameter should be a function (or other callable) that\ntakes a single argument and returns a key to use for sorting purposes. This\ntechnique is fast because the key function is called exactly once for each\ninput record.\n\nA common pattern is to sort complex objects using some of the object’s indices\nas keys. For example:\n\nCopy\n>>> student_tuples = [\n... ('john', 'A', 15),\n... ('jane', 'B', 12),\n... ('dave', 'B', 10),\n... ]\n>>> sorted(student_tuples, key=lambda student: student[2]) # sort by age\n[('dave', 'B', 10), ('jane', 'B', 12), ('john', 'A', 15)]\n\nThe same technique works for objects with named attributes. For example:\n\nCopy\n>>> class Student:\n... def __init__(self, name, grade, age):\n... self.name = name\n... self.grade = grade\n... self.age = age\n... def __repr__(self):\n... return repr((self.name, self.grade, self.age))\n\n>>> student_objects = [\n... Student('john', 'A', 15),\n... Student('jane', 'B', 12),\n... Student('dave', 'B', 10),\n... ]\n>>> sorted(student_objects, key=lambda student: student.age) # sort by age\n[('dave', 'B', 10), ('jane', 'B', 12), ('john', 'A', 15)]\n\nObjects with named attributes can be made by a regular class as shown\nabove, or they can be instances of dataclass or\na named tuple.\n\nOperator Module Functions and Partial Function Evaluation¶\n\nThe key function patterns shown above are very common, so Python provides\nconvenience functions to make accessor functions easier and faster. The\noperator module has itemgetter(),\nattrgetter(), and a methodcaller() function.\n\nUsing those functions, the above examples become simpler and faster:\n\nCopy\n>>> from operator import itemgetter, attrgetter\n\n>>> sorted(student_tuples, key=itemgetter(2))\n[('dave', 'B', 10), ('jane', 'B', 12), ('john', 'A', 15)]\n\n>>> sorted(student_objects, key=attrgetter('age'))\n[('dave', 'B', 10), ('jane', 'B', 12), ('john', 'A', 15)]\n\nThe operator module functions allow multiple levels of sorting. For example, to\nsort by grade then by age:\n\nCopy\n>>> sorted(student_tuples, key=itemgetter(1,2))\n[('john', 'A', 15), ('dave', 'B', 10), ('jane', 'B', 12)]\n\n>>> sorted(student_objects, key=attrgetter('grade', 'age'))\n[('john', 'A', 15), ('dave', 'B', 10), ('jane', 'B', 12)]\n\nThe functools module provides another helpful tool for making\nkey-functions. The partial() function can reduce the\narity of a multi-argument\nfunction making it suitable for use as a key-function.\n\nCopy\n>>> from functools import partial\n>>> from unicodedata import normalize\n\n>>> names = 'Zoë Åbjørn Núñez Élana Zeke Abe Nubia Eloise'.split()\n\n>>> sorted(names, key=partial(normalize, 'NFD'))\n['Abe', 'Åbjørn', 'Eloise', 'Élana', 'Nubia', 'Núñez', 'Zeke', 'Zoë']\n\n>>> sorted(names, key=partial(normalize, 'NFC'))\n['Abe', 'Eloise', 'Nubia', 'Núñez', 'Zeke', 'Zoë', 'Åbjørn', 'Élana']\n\nAscending and Descending¶\n\nBoth list.sort() and sorted() accept a reverse parameter with a\nboolean value. This is used to flag descending sorts. For example, to get the\nstudent data in reverse age order:\n\nCopy\n>>> sorted(student_tuples, key=itemgetter(2), reverse=True)\n[('john', 'A', 15), ('jane', 'B', 12), ('dave', 'B', 10)]\n\n>>> sorted(student_objects, key=attrgetter('age'), reverse=True)\n[('john', 'A', 15), ('jane', 'B', 12), ('dave', 'B', 10)]\n\nSort Stability and Complex Sorts¶\n\nSorts are guaranteed to be stable. That means that\nwhen multiple records have the same key, their original order is preserved.\n\nCopy\n>>> data = [('red', 1), ('blue', 1), ('red', 2), ('blue', 2)]\n>>> sorted(data, key=itemgetter(0))\n[('blue', 1), ('blue', 2), ('red', 1), ('red', 2)]\n\nNotice how the two records for blue retain their original order so that\n('blue', 1) is guaranteed to precede ('blue', 2).\n\nThis wonderful property lets you build complex sorts in a series of sorting\nsteps. For example, to sort the student data by descending grade and then\nascending age, do the age sort first and then sort again using grade:\n\nCopy\n>>> s = sorted(student_objects, key=attrgetter('age')) # sort on secondary key\n>>> sorted(s, key=attrgetter('grade'), reverse=True) # now sort on primary key, descending\n[('dave', 'B', 10), ('jane', 'B', 12), ('john', 'A', 15)]\n\nThis can be abstracted out into a wrapper function that can take a list and\ntuples of field and order to sort them on multiple passes.\n\nCopy\n>>> def multisort(xs, specs):\n... for key, reverse in reversed(specs):\n... xs.sort(key=attrgetter(key), reverse=reverse)\n... return xs\n\n>>> multisort(list(student_objects), (('grade', True), ('age', False)))\n[('dave', 'B', 10), ('jane', 'B', 12), ('john', 'A', 15)]\n\nThe Timsort algorithm used in Python\ndoes multiple sorts efficiently because it can take advantage of any ordering\nalready present in a dataset.\n\nDecorate-Sort-Undecorate¶\n\nThis idiom is called Decorate-Sort-Undecorate after its three steps:\n\nFirst, the initial list is decorated with new values that control the sort order.\n\nSecond, the decorated list is sorted.\n\nFinally, the decorations are removed, creating a list that contains only the\ninitial values in the new order.\n\nFor example, to sort the student data by grade using the DSU approach:\n\nCopy\n>>> decorated = [(student.grade, i, student) for i, student in enumerate(student_objects)]\n>>> decorated.sort()\n>>> [student for grade, i, student in decorated] # undecorate\n[('john', 'A', 15), ('jane', 'B', 12), ('dave', 'B', 10)]\n\nThis idiom works because tuples are compared lexicographically; the first items\nare compared; if they are the same then the second items are compared, and so\non.\n\nIt is not strictly necessary in all cases to include the index i in the\ndecorated list, but including it gives two benefits:\n\nThe sort is stable – if two items have the same key, their order will be\npreserved in the sorted list.\n\nThe original items do not have to be comparable because the ordering of the\ndecorated tuples will be determined by at most the first two items. So for\nexample the original list could contain complex numbers which cannot be sorted\ndirectly.\n\nAnother name for this idiom is\nSchwartzian transform,\nafter Randal L. Schwartz, who popularized it among Perl programmers.\n\nNow that Python sorting provides key-functions, this technique is not often needed.\n\nComparison Functions¶\n\nUnlike key functions that return an absolute value for sorting, a comparison\nfunction computes the relative ordering for two inputs.\n\nFor example, a balance scale\ncompares two samples giving a relative ordering: lighter, equal, or heavier.\nLikewise, a comparison function such as cmp(a, b) will return a negative\nvalue for less-than, zero if the inputs are equal, or a positive value for\ngreater-than.\n\nIt is common to encounter comparison functions when translating algorithms from\nother languages. Also, some libraries provide comparison functions as part of\ntheir API. For example, locale.strcoll() is a comparison function.\n\nTo accommodate those situations, Python provides\nfunctools.cmp_to_key to wrap the comparison function\nto make it usable as a key function:\n\nCopy\nsorted(words, key=cmp_to_key(strcoll)) # locale-aware sort order\n\nStrategies For Unorderable Types and Values¶\n\nA number of type and value issues can arise when sorting.\nHere are some strategies that can help:\n\nConvert non-comparable input types to strings prior to sorting:\n\nCopy\n>>> data = ['twelve', '11', 10]\n>>> sorted(map(str, data))\n['10', '11', 'twelve']\n\nThis is needed because most cross-type comparisons raise a\nTypeError.\n\nRemove special values prior to sorting:\n\nCopy\n>>> from math import isnan\n>>> from itertools import filterfalse\n>>> data = [3.3, float('nan'), 1.1, 2.2]\n>>> sorted(filterfalse(isnan, data))\n[1.1, 2.2, 3.3]\n\nThis is needed because the IEEE-754 standard specifies that, “Every NaN\nshall compare unordered with everything, including itself.”\n\nLikewise, None can be stripped from datasets as well:\n\nCopy\n>>> data = [3.3, None, 1.1, 2.2]\n>>> sorted(x for x in data if x is not None)\n[1.1, 2.2, 3.3]\n\nThis is needed because None is not comparable to other types.\n\nConvert mapping types into sorted item lists before sorting:\n\nCopy\n>>> data = [{'a': 1}, {'b': 2}]\n>>> sorted(data, key=lambda d: sorted(d.items()))\n[{'a': 1}, {'b': 2}]\n\nThis is needed because dict-to-dict comparisons raise a\nTypeError.\n\nConvert set types into sorted lists before sorting:\n\nCopy\n>>> data = [{'a', 'b', 'c'}, {'b', 'c', 'd'}]\n>>> sorted(map(sorted, data))\n[['a', 'b', 'c'], ['b', 'c', 'd']]\n\nThis is needed because the elements contained in set types do not have a\ndeterministic order. For example, list({'a', 'b'}) may produce\neither ['a', 'b'] or ['b', 'a'].\n\nOdds and Ends¶\n\nFor locale aware sorting, use locale.strxfrm() for a key function or\nlocale.strcoll() for a comparison function. This is necessary\nbecause “alphabetical” sort orderings can vary across cultures even\nif the underlying alphabet is the same.\n\nThe reverse parameter still maintains sort stability (so that records with\nequal keys retain the original order). Interestingly, that effect can be\nsimulated without the parameter by using the builtin reversed() function\ntwice:\n\nCopy\n>>> data = [('red', 1), ('blue', 1), ('red', 2), ('blue', 2)]\n>>> standard_way = sorted(data, key=itemgetter(0), reverse=True)\n>>> double_reversed = list(reversed(sorted(reversed(data), key=itemgetter(0))))\n>>> assert standard_way == double_reversed\n>>> standard_way\n[('red', 1), ('red', 2), ('blue', 1), ('blue', 2)]\n\nThe sort routines use < when making comparisons\nbetween two objects. So, it is easy to add a standard sort order to a class by\ndefining an __lt__() method:\n\nCopy\n>>> Student.__lt__ = lambda self, other: self.age < other.age\n>>> sorted(student_objects)\n[('dave', 'B', 10), ('jane', 'B', 12), ('john', 'A', 15)]\n\nHowever, note that < can fall back to using __gt__() if\n__lt__() is not implemented (see object.__lt__()\nfor details on the mechanics). To avoid surprises, PEP 8\nrecommends that all six comparison methods be implemented.\nThe @total_ordering decorator is provided to make that\ntask easier.\n\nKey functions need not depend directly on the objects being sorted. A key\nfunction can also access external resources. For instance, if the student grades\nare stored in a dictionary, they can be used to sort a separate list of student\nnames:\n\nCopy\n>>> students = ['dave', 'john', 'jane']\n>>> newgrades = {'john': 'F', 'jane':'A', 'dave': 'C'}\n>>> sorted(students, key=newgrades.__getitem__)\n['jane', 'dave', 'john']\n\nPartial Sorts¶\n\nSome applications require only some of the data to be ordered. The standard\nlibrary provides several tools that do less work than a full sort:\n\nmin() and max() return the smallest and largest values,\nrespectively. These functions make a single pass over the input data and\nrequire almost no auxiliary memory.\n\nheapq.nsmallest() and heapq.nlargest() return\nthe n smallest and largest values, respectively. These functions\nmake a single pass over the data keeping only n elements in memory\nat a time. For values of n that are small relative to the number of\ninputs, these functions make far fewer comparisons than a full sort.\n\nheapq.heappush() and heapq.heappop() create and maintain a\npartially sorted arrangement of data that keeps the smallest element\nat position 0. These functions are suitable for implementing\npriority queues which are commonly used for task scheduling.\n\n \n\n \n\n \n\n \n\n \n\n \n\n \n\n \nTable of Contents\n\n \n\nSorting Techniques\n\nSorting Basics\n\nKey Functions\n\nOperator Module Functions and Partial Function Evaluation\n\nAscending and Descending\n\nSort Stability and Complex Sorts\n\nDecorate-Sort-Undecorate\n\nComparison Functions\n\nStrategies For Unorderable Types and Values\n\nOdds and Ends\n\nPartial Sorts\n\n \n\n \n\n \nPrevious topic\n\n \nSocket Programming HOWTO\n\n \n\n \n\n \nNext topic\n\n \nUnicode HOWTO\n\n \n\n \n \n\n \nThis page\n\n \n \nReport a bug\n\n \nImprove this page\n\n \n\n Show source\n \n \n\n \n \n \n\n \n\n«\n\n \n\n \n\n \n \n \n\n \nNavigation\n\n \n \n\n index\n\n \n\n modules |\n\n \n\n next |\n\n \n\n previous |\n\n \n\n \nPython »\n\n \n\n \nGerman | DeutschGreek | ΕλληνικάEnglishSpanish | españolPersian | فارسیFrench | françaisItalian | italianoJapanese | 日本語Korean | 한국어Punjabi | ਪੰਜਾਬੀPolish | polskiBrazilian Portuguese | Português brasileiroRomanian | RomâneșteRussian | РусскийTurkish | TürkçeSimplified Chinese | 简体中文Traditional Chinese | 繁體中文\n\n \ndev (3.16)3.15.33.143.133.123.113.103.93.83.73.63.53.43.33.23.13.02.72.6\n\n \n\n \n\n \n \n\n \n\n 3.15.3 documentation »\n \n\n \nPython HOWTOs »\n\n \nSorting Techniques\n\n \n\n \n\n \n\n \n \n\n |\n \n\n \n\n Theme\n \n Auto\n Light\n Dark\n \n |\n\n \n \n \n \n \n\n © Copyright 2001 Python Software Foundation.\n \n\n This page is licensed under the Python Software Foundation License Version 2.\n \n\n Examples, recipes, and other code in the documentation are additionally licensed under the Zero Clause BSD License.\n \n\n \n See History and License for more information.\n\n \n \n \n\n The Python Software Foundation is a non-profit corporation.\nPlease donate.\n\n \n\n Last updated on Dec 10, 2026 (10:48 UTC).\n \n Found a bug?\n \n \n\n Created using Sphinx 9.1.1.\n \n\n \n\n原文\n\n请对此翻译评分\n\n您的反馈将用于改进 Google 翻译",
+    "links": [
+      [
+        "../contents.html",
+        "Table of Contents"
+      ],
+      [
+        "#",
+        "Sorting Techniques"
+      ],
+      [
+        "#sorting-basics",
+        "Sorting Basics"
+      ],
+      [
+        "#key-functions",
+        "Key Functions"
+      ],
+      [
+        "#operator-module-functions-and-partial-function-evaluation",
+        "Operator Module Functions and Partial Function Evaluation"
+      ],
+      [
+        "#ascending-and-descending",
+        "Ascending and Descending"
+      ],
+      [
+        "#sort-stability-and-complex-sorts",
+        "Sort Stability and Complex Sorts"
+      ],
+      [
+        "#decorate-sort-undecorate",
+        "Decorate-Sort-Undecorate"
+      ],
+      [
+        "#comparison-functions",
+        "Comparison Functions"
+      ],
+      [
+        "#strategies-for-unorderable-types-and-values",
+        "Strategies For Unorderable Types and Values"
+      ],
+      [
+        "#odds-and-ends",
+        "Odds and Ends"
+      ],
+      [
+        "#partial-sorts",
+        "Partial Sorts"
+      ],
+      [
+        "sockets.html",
+        "Socket Programming HOWTO"
+      ],
+      [
+        "unicode.html",
+        "Unicode HOWTO"
+      ],
+      [
+        "../bugs.html",
+        "Report a bug"
+      ],
+      [
+        "https://docs.python.org/3/improve-page.html?pagetitle=Sorting+Techniques&pageurl=https%3A%2F%2Fdocs.python.org%2F3%2Fhowto%2Fsorting.html&pagesource=howto%2Fsorting.rst",
+        "Improve this page"
+      ],
+      [
+        "https://github.com/python/cpython/blob/3.15/Doc/howto/sorting.rst?plain=1",
+        "Show source"
+      ],
+      [
+        "../genindex.html",
+        "index"
+      ],
+      [
+        "../py-modindex.html",
+        "modules"
+      ],
+      [
+        "unicode.html",
+        "next"
+      ],
+      [
+        "sockets.html",
+        "previous"
+      ],
+      [
+        "https://www.python.org/",
+        "Python"
+      ],
+      [
+        "../index.html",
+        "3.15.3 documentation"
+      ],
+      [
+        "index.html",
+        "Python HOWTOs"
+      ],
+      [
+        "#sorting-techniques",
+        "¶"
+      ],
+      [
+        "../builtins/stdtypes.html#list.sort",
+        "list.sort()"
+      ],
+      [
+        "../builtins/functions.html#sorted",
+        "sorted()"
+      ],
+      [
+        "#sorting-basics",
+        "¶"
+      ],
+      [
+        "../builtins/functions.html#sorted",
+        "sorted()"
+      ],
+      [
+        "../builtins/stdtypes.html#list.sort",
+        "list.sort()"
+      ],
+      [
+        "../builtins/functions.html#sorted",
+        "sorted()"
+      ],
+      [
+        "../builtins/stdtypes.html#list.sort",
+        "list.sort()"
+      ],
+      [
+        "../builtins/functions.html#sorted",
+        "sorted()"
+      ],
+      [
+        "#key-functions",
+        "¶"
+      ],
+      [
+        "../builtins/stdtypes.html#list.sort",
+        "list.sort()"
+      ],
+      [
+        "../builtins/functions.html#sorted",
+        "sorted()"
+      ],
+      [
+        "../builtins/functions.html#min",
+        "min()"
+      ],
+      [
+        "../builtins/functions.html#max",
+        "max()"
+      ],
+      [
+        "../library/heapq.html#heapq.nsmallest",
+        "heapq.nsmallest()"
+      ],
+      [
+        "../library/heapq.html#heapq.nlargest",
+        "heapq.nlargest()"
+      ],
+      [
+        "../builtins/stdtypes.html#str.casefold",
+        "str.casefold()"
+      ],
+      [
+        "../library/dataclasses.html#dataclasses.dataclass",
+        "dataclass"
+      ],
+      [
+        "../glossary.html#term-named-tuple",
+        "named tuple"
+      ],
+      [
+        "#operator-module-functions-and-partial-function-evaluation",
+        "¶"
+      ],
+      [
+        "../glossary.html#term-key-function",
+        "key function"
+      ],
+      [
+        "../library/operator.html#module-operator",
+        "operator"
+      ],
+      [
+        "../library/operator.html#operator.itemgetter",
+        "itemgetter()"
+      ],
+      [
+        "../library/operator.html#operator.attrgetter",
+        "attrgetter()"
+      ],
+      [
+        "../library/operator.html#operator.methodcaller",
+        "methodcaller()"
+      ],
+      [
+        "../library/functools.html#module-functools",
+        "functools"
+      ],
+      [
+        "../library/functools.html#functools.partial",
+        "partial()"
+      ],
+      [
+        "https://en.wikipedia.org/wiki/Arity",
+        "arity"
+      ],
+      [
+        "#ascending-and-descending",
+        "¶"
+      ],
+      [
+        "../builtins/stdtypes.html#list.sort",
+        "list.sort()"
+      ],
+      [
+        "../builtins/functions.html#sorted",
+        "sorted()"
+      ],
+      [
+        "#sort-stability-and-complex-sorts",
+        "¶"
+      ],
+      [
+        "https://en.wikipedia.org/wiki/Sorting_algorithm#Stability",
+        "stable"
+      ],
+      [
+        "https://en.wikipedia.org/wiki/Timsort",
+        "Timsort"
+      ],
+      [
+        "#decorate-sort-undecorate",
+        "¶"
+      ],
+      [
+        "https://en.wikipedia.org/wiki/Schwartzian_transform",
+        "Schwartzian transform"
+      ],
+      [
+        "#comparison-functions",
+        "¶"
+      ],
+      [
+        "https://upload.wikimedia.org/wikipedia/commons/1/17/Balance_à_tabac_1850.JPG",
+        "balance scale"
+      ],
+      [
+        "../library/locale.html#locale.strcoll",
+        "locale.strcoll()"
+      ],
+      [
+        "../library/functools.html#functools.cmp_to_key",
+        "functools.cmp_to_key"
+      ],
+      [
+        "#strategies-for-unorderable-types-and-values",
+        "¶"
+      ],
+      [
+        "../builtins/exceptions.html#TypeError",
+        "TypeError"
+      ],
+      [
+        "https://en.wikipedia.org/wiki/IEEE_754",
+        "IEEE-754 standard"
+      ],
+      [
+        "../builtins/exceptions.html#TypeError",
+        "TypeError"
+      ],
+      [
+        "#odds-and-ends",
+        "¶"
+      ],
+      [
+        "../library/locale.html#locale.strxfrm",
+        "locale.strxfrm()"
+      ],
+      [
+        "../library/locale.html#locale.strcoll",
+        "locale.strcoll()"
+      ],
+      [
+        "../builtins/functions.html#reversed",
+        "reversed()"
+      ],
+      [
+        "../reference/datamodel.html#object.__lt__",
+        "__lt__()"
+      ],
+      [
+        "../reference/datamodel.html#object.__gt__",
+        "__gt__()"
+      ],
+      [
+        "../reference/datamodel.html#object.__lt__",
+        "__lt__()"
+      ],
+      [
+        "../reference/datamodel.html#object.__lt__",
+        "object.__lt__()"
+      ],
+      [
+        "https://peps.python.org/pep-0008/",
+        "PEP 8"
+      ],
+      [
+        "../library/functools.html#functools.total_ordering",
+        "@total_ordering"
+      ],
+      [
+        "#partial-sorts",
+        "¶"
+      ],
+      [
+        "../builtins/functions.html#min",
+        "min()"
+      ],
+      [
+        "../builtins/functions.html#max",
+        "max()"
+      ],
+      [
+        "../library/heapq.html#heapq.nsmallest",
+        "heapq.nsmallest()"
+      ],
+      [
+        "../library/heapq.html#heapq.nlargest",
+        "heapq.nlargest()"
+      ],
+      [
+        "../library/heapq.html#heapq.heappush",
+        "heapq.heappush()"
+      ],
+      [
+        "../library/heapq.html#heapq.heappop",
+        "heapq.heappop()"
+      ],
+      [
+        "../contents.html",
+        "Table of Contents"
+      ],
+      [
+        "#",
+        "Sorting Techniques"
+      ],
+      [
+        "#sorting-basics",
+        "Sorting Basics"
+      ],
+      [
+        "#key-functions",
+        "Key Functions"
+      ],
+      [
+        "#operator-module-functions-and-partial-function-evaluation",
+        "Operator Module Functions and Partial Function Evaluation"
+      ],
+      [
+        "#ascending-and-descending",
+        "Ascending and Descending"
+      ],
+      [
+        "#sort-stability-and-complex-sorts",
+        "Sort Stability and Complex Sorts"
+      ],
+      [
+        "#decorate-sort-undecorate",
+        "Decorate-Sort-Undecorate"
+      ],
+      [
+        "#comparison-functions",
+        "Comparison Functions"
+      ],
+      [
+        "#strategies-for-unorderable-types-and-values",
+        "Strategies For Unorderable Types and Values"
+      ],
+      [
+        "#odds-and-ends",
+        "Odds and Ends"
+      ],
+      [
+        "#partial-sorts",
+        "Partial Sorts"
+      ],
+      [
+        "sockets.html",
+        "Socket Programming HOWTO"
+      ],
+      [
+        "unicode.html",
+        "Unicode HOWTO"
+      ],
+      [
+        "../bugs.html",
+        "Report a bug"
+      ],
+      [
+        "https://docs.python.org/3/improve-page.html?pagetitle=Sorting+Techniques&pageurl=https%3A%2F%2Fdocs.python.org%2F3%2Fhowto%2Fsorting.html&pagesource=howto%2Fsorting.rst",
+        "Improve this page"
+      ],
+      [
+        "https://github.com/python/cpython/blob/3.15/Doc/howto/sorting.rst?plain=1",
+        "Show source"
+      ],
+      [
+        "../genindex.html",
+        "index"
+      ],
+      [
+        "../py-modindex.html",
+        "modules"
+      ],
+      [
+        "unicode.html",
+        "next"
+      ],
+      [
+        "sockets.html",
+        "previous"
+      ],
+      [
+        "https://www.python.org/",
+        "Python"
+      ],
+      [
+        "../index.html",
+        "3.15.3 documentation"
+      ],
+      [
+        "index.html",
+        "Python HOWTOs"
+      ],
+      [
+        "../copyright.html",
+        "Copyright"
+      ],
+      [
+        "/license.html",
+        "History and License"
+      ],
+      [
+        "https://www.python.org/psf/donations/",
+        "Please donate."
+      ],
+      [
+        "/bugs.html",
+        "Found a bug"
+      ],
+      [
+        "https://www.sphinx-doc.org/",
+        "Sphinx"
+      ]
+    ]
+  }
+]

@@ -140,6 +140,14 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
         toast.notify("生成期间表单已修改，已保留你的编辑，请根据当前内容重新生成", "error");
         return;
       }
+      if ((draft.application_mode === "update" && (
+        draft.questions.length !== 1 || draft.target_index == null
+        || !Number.isInteger(draft.target_index) || draft.target_index < 0
+        || draft.target_index >= submission.snapshot.questions.length
+      )) || (draft.application_mode !== "append" && draft.questions.length > 50)) {
+        toast.notify("生成结果不符合题目更新范围，当前内容已保留，请重试", "error");
+        return;
+      }
       const replace = draft.application_mode === "replace";
       const update = draft.application_mode === "update" && draft.target_index != null;
       if (!replace && !update && submission.snapshot.questions.length + draft.questions.length > 50) {
@@ -150,7 +158,7 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
       setActive(replace ? 0 : update ? draft.target_index! : submission.snapshot.questions.length);
       setForm((current) => ({
         ...current,
-        guidance: replace ? draft.guidance : current.guidance || draft.guidance,
+        guidance: replace ? draft.guidance : update ? current.guidance : current.guidance || draft.guidance,
         questions: replace ? draft.questions : update
           ? current.questions.map((item, index) => index === draft.target_index ? draft.questions[0]! : item)
           : [...current.questions, ...draft.questions],
