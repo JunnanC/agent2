@@ -166,7 +166,7 @@ def answer_constraints(purpose: str) -> tuple[list[AnswerRule], list[str]]:
         found: list[tuple[int, int, AnswerRule]] = []
 
         set_pattern = (
-            r"(?:" + _SUBJECT + r")\s*(?:均|都)?\s*(?:只能|仅|只)?\s*"
+            r"(?:教师\s*)?(?:" + _SUBJECT + r")\s*(?:均|都)?\s*(?:必须|只能|仅|只)?\s*"
             r"(?:(?:调整|更正|修改)?为|是|选|=|：|:)?\s*(" + _LETTERS + r")"
         )
         for match in re.finditer(set_pattern, clause, re.I):
@@ -362,6 +362,20 @@ def constraint_errors(draft: Any, purpose: str, *,
     errors = errors or requirement_errors(rules, len(draft.questions))
     if errors:
         return errors
+    if re.search(r'保持(?:这些|上述|以下)选项|保持(?:所有)?选项(?:不变|原文)|'
+                 r'选项.{0,12}(?:不要改写|不(?:能|得)改写|保持不变)', purpose):
+        specified = re.findall(
+            r'(?<![A-Za-z])([A-F])\s*(?:选项)?\s*(?:写|为|是|[:：])\s*'
+            r'(.+?)(?=[，,；;。]\s*[A-F]\s*(?:选项)?\s*(?:写|为|是|[:：])|[。；;]|$)',
+            purpose,
+        )
+        if len(specified) < 2 or len(draft.questions) != 1:
+            return ['无法可靠核对教师要求保持不变的选项，请逐项列明固定文本。']
+        for letter, text in specified:
+            index = ord(letter) - ord('A')
+            if (index >= len(draft.questions[0].options)
+                    or draft.questions[0].options[index] != text):
+                return ['教师指定的固定选项不可改写；矛盾要求必须拒绝，不能更换答案或选项。']
     for index, question in enumerate(draft.questions, 1):
         actual = set(question.correct_indices)
         for rule in _applies(rules, index):

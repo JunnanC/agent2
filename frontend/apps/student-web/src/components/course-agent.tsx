@@ -172,25 +172,44 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   const waiting = agentReplyPending(rows);
   const pendingId = waiting ? rows.findLast((message) => message.role === "USER")?.public_id : undefined;
   const [streamed, setStreamed] = useState({ id: "", body: "" });
+  const [loginEnded, setLoginEnded] = useState(false);
+  const refetchSession = session.refetch;
   const log = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
   useEffect(() => {
     if (!sessionId || !pendingId || typeof EventSource === "undefined") return;
+    let active = true;
     const source = new EventSource(`/api/v2/agent-sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(pendingId)}/stream`);
     source.addEventListener("snapshot", (event) => {
+      if (!active) return;
       try {
         const value = JSON.parse((event as MessageEvent).data) as { body: unknown };
         if (typeof value.body === "string") setStreamed({ id: pendingId, body: value.body });
       } catch { /* The persisted message remains available through polling. */ }
     });
-    source.addEventListener("done", () => { source.close(); void client.invalidateQueries({ queryKey: keys.agentMessages(sessionId) }); });
-    source.onerror = () => { source.close(); };
-    return () => source.close();
-  }, [sessionId, pendingId, client]);
+    source.addEventListener("session-ended", () => {
+      if (!active) return;
+      active = false;
+      source.close();
+      setStreamed({ id: "", body: "" });
+      setLoginEnded(true);
+      client.removeQueries({ queryKey: keys.agentMessages(sessionId) });
+      // This authorized request uses the normal 401 hook to clear all account
+      // caches and return to login; no synthetic expiry or shared cache clearing.
+      void refetchSession();
+    });
+    source.addEventListener("done", () => { active = false; source.close(); void client.invalidateQueries({ queryKey: keys.agentMessages(sessionId) }); });
+    source.onerror = () => { active = false; source.close(); };
+    return () => { active = false; source.close(); };
+  }, [sessionId, pendingId, client, refetchSession]);
   const liveBody = pendingId === streamed.id ? streamed.body : "";
   useEffect(() => {
     if (log.current && followLatest.current) log.current.scrollTop = log.current.scrollHeight;
   }, [rows, liveBody]);
+  if (loginEnded || [profile.error, session.error, messages.error].some(error =>
+    error instanceof ApiError && error.kind === "auth")) {
+    return <p role="status">登录已失效，请重新登录。</p>;
+  }
   if (profile.error instanceof ApiError && profile.error.status === 404) return <div>
     <p role="status">当前课程尚未开放实验助手，请联系教师在课程页“开发助手”中开启。</p>
     <Button onClick={() => void profile.refetch()}>重新检查开放状态</Button>

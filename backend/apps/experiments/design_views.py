@@ -525,6 +525,31 @@ def _draft_intent(purpose: str, data: dict[str, Any]) -> dict[str, Any]:
             else int(raw_count)
         )
     option_count = None
+    components: dict[str, int] = {}
+    for raw, kind in re.findall(
+        r'([一二三四五六七八九十\d]+)\s*道\s*'
+        r'(?:(?:Python|Java|C\+\+|C|Go)\s*)?'
+        r'(?:(?:SINGLE_CHOICE|MULTIPLE_CHOICE)\s*)?(单选|多选|选择|编程)题',
+        purpose, re.I,
+    ):
+        value = quantity_words[raw] if raw in quantity_words else int(raw)
+        if kind in components and components[kind] != value:
+            raise StateConflict(detail={'ai': 'contradictory_component_counts'})
+        components[kind] = value
+    named_choice = components.get('选择')
+    split_choice = sum(components.get(kind, 0) for kind in ('单选', '多选'))
+    if named_choice is not None and split_choice and named_choice != split_choice:
+        raise StateConflict(detail={'ai': 'contradictory_choice_counts'})
+    named_counts = {}
+    if named_choice is not None or split_choice:
+        named_counts['choice_count'] = named_choice if named_choice is not None else split_choice
+    if '编程' in components:
+        named_counts['programming_count'] = components['编程']
+    if requested_count is not None and (
+        sum(named_counts.values()) > requested_count
+        or len(named_counts) == 2 and sum(named_counts.values()) != requested_count
+    ):
+        raise StateConflict(detail={'ai': 'contradictory_total_and_component_counts'})
     if mode == "update":
         existing = data.get("existing_questions", [])
         if target_index is not None and target_index < len(existing):
@@ -539,6 +564,7 @@ def _draft_intent(purpose: str, data: dict[str, Any]) -> dict[str, Any]:
         if option_match
         else (option_count if mode == "update" else None),
         "requested_count": requested_count,
+        "named_counts": named_counts,
     }
 
 
@@ -588,7 +614,9 @@ class ExperimentDraftSuggestionView(APIView):
                 data['choice_count'] = int(
                     existing_questions[target_index]['task_type'] != 'PROGRAMMING')
                 data['programming_count'] = 1 - data['choice_count']
-            elif intent['requested_count'] is not None:
+            else:
+                data.update(intent['named_counts'])
+            if not local_update and intent['requested_count'] is not None:
                 # Explicit natural-language quantity wins over both omitted defaults and UI fields.
                 if data['programming_count'] == 0:
                     data['choice_count'] = intent['requested_count']
@@ -597,6 +625,8 @@ class ExperimentDraftSuggestionView(APIView):
                 elif data['choice_count'] + data['programming_count'] != intent['requested_count']:
                     raise ConstraintRequirementError("明确总数量与混合题型数量不一致。")
             total = data['choice_count'] + data['programming_count']
+            if data['programming_count'] and not language:
+                raise ConstraintRequirementError('请选择编程环境。')
             if total > 50 or application_mode == 'append' and len(existing_questions) + total > 50:
                 raise ConstraintRequirementError("题目总数最多为50题，本次请求未应用。")
             if total < 1:

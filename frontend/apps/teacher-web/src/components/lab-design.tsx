@@ -82,15 +82,17 @@ export function LabDesignDialog({ courseId, publicationId, onClose, onSaved }: {
       : publicationId && !initial || environments.isPending ? <p role="status">正在加载实验配置…</p>
       : <LabDesignForm key={publicationId} courseId={courseId}
           initial={initial ?? blankDesign()} environments={environments.data?.rows ?? []}
+          originalTimes={saved.data ? { window_start: saved.data.window_start, window_end: saved.data.window_end } : undefined}
           reportTemplateName={saved.data?.report_template?.file_name}
           target={saved.data ? { id: publicationId, version: saved.data.row_version } : undefined}
           formId={formId} onBusyChange={setBusy} onSaved={onSaved} />}
   </main>;
 }
 
-function LabDesignForm({ courseId, initial, environments, target, formId, onBusyChange, onSaved, reportTemplateName }: {
+function LabDesignForm({ courseId, initial, environments, target, formId, onBusyChange, onSaved, reportTemplateName, originalTimes }: {
   courseId: string;
   initial: LabDesignInput;
+  originalTimes?: { window_start: string; window_end: string };
   environments: LabEnvironment[];
   target?: { id: string; version: number };
   reportTemplateName?: string;
@@ -174,8 +176,10 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
       const result = await labAssessmentApi.saveDesign(courseId, {
         ...form,
         remove_report_template: removeTemplate && !reportFile,
-        window_start: new Date(form.window_start).toISOString(),
-        window_end: new Date(form.window_end).toISOString(),
+        window_start: originalTimes && form.window_start === localDate(originalTimes.window_start)
+          ? originalTimes.window_start : new Date(form.window_start).toISOString(),
+        window_end: originalTimes && form.window_end === localDate(originalTimes.window_end)
+          ? originalTimes.window_end : new Date(form.window_end).toISOString(),
       }, savedTarget);
       setSavedTarget({ id: result.public_id, version: result.row_version });
       if (removeTemplate) setSavedTemplateName(undefined);

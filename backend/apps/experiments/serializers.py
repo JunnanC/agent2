@@ -101,7 +101,7 @@ class PublicationPatchSerializer(serializers.Serializer):
 
 class PublicationPublishSerializer(serializers.Serializer):
     selected_enrollment_ids = serializers.ListField(
-        child=serializers.CharField(max_length=26), required=False, allow_empty=True
+        child=serializers.CharField(max_length=26), required=False, allow_empty=False
     )
 
 

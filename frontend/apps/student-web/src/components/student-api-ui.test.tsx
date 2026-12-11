@@ -369,4 +369,30 @@ describe("课程与实验助手", () => {
     fireEvent.click(screen.getByRole("button", { name: "关闭助手" }));
     expect(close).toHaveBeenCalled();
   });
+
+  it("管理撤销的流事件立即隐藏旧消息、来源和诊断，并忽略迟到快照", async () => {
+    const listeners: Record<string, (event: MessageEvent) => void> = {};
+    const close = vi.fn();
+    vi.stubGlobal("EventSource", class {
+      addEventListener(type: string, handler: (event: MessageEvent) => void) { listeners[type] = handler; }
+      close = close;
+    });
+    const user = message("revoked-user", "USER", "旧登录提问");
+    vi.mocked(agentApi.sendMessage).mockResolvedValue(user);
+    vi.mocked(agentApi.messages).mockResolvedValue(list([user]));
+    show(<CourseAgent courseId="course-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
+    fireEvent.change(await screen.findByLabelText("向助手提问"), { target: { value: user.body } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    await waitFor(() => expect(listeners["session-ended"]).toBeDefined());
+    act(() => listeners.snapshot!(new MessageEvent("snapshot", { data: JSON.stringify({ body: "撤销前正文" }) })));
+    expect(await screen.findByText("撤销前正文")).toBeVisible();
+    act(() => listeners["session-ended"]!(new MessageEvent("session-ended", { data: "{}" })));
+    expect(await screen.findByText("登录已失效，请重新登录。")).toBeVisible();
+    act(() => listeners.snapshot!(new MessageEvent("snapshot", { data: JSON.stringify({ body: "本次回答未能正常生成，请重试。" }) })));
+    expect(screen.queryByText("本次回答未能正常生成，请重试。")).not.toBeInTheDocument();
+    expect(screen.queryByText(user.body)).not.toBeInTheDocument();
+    expect(screen.queryByText("撤销前正文")).not.toBeInTheDocument();
+    expect(close).toHaveBeenCalled();
+  });
 });

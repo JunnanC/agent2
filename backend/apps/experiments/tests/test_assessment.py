@@ -120,7 +120,7 @@ class AssessmentTests(TestCase):
             assert explained["reason"] == "B is correct."
             assert model.call_args.kwargs["data"]["verdict"] == "INCORRECT"
 
-    def test_ai_explains_legacy_workspace_choices_after_release_and_redo(self) -> None:
+    def test_legacy_historical_redo_does_not_reopen_or_delay_released_answers(self) -> None:
         saved = self.save(["a"], self.draft()["row_version"])
         self.submit(saved["row_version"])
         AssessmentSession.objects.create(task=self.task)
@@ -137,14 +137,19 @@ class AssessmentTests(TestCase):
             model.return_value = AnswerExplanation(
                 reason="B is correct.", next_step="Review stacks.",
             )
-            for now in (release_at - timedelta(seconds=1), release_at + timedelta(seconds=1)):
-                with patch("apps.experiments.assessment.timezone.now", return_value=now):
-                    question = assessment_data(**kwargs)["questions"][0]
-                    assert "correct_option_ids" not in question
-                    assert not question["ai_explanation_available"]
-                    with self.assertRaises(StateConflict):
-                        assessment_explanation(**kwargs, question_id=self.question.public_id)
-                    model.assert_not_called()
+            with patch("apps.experiments.assessment.timezone.now",
+                       return_value=release_at - timedelta(seconds=1)):
+                question = assessment_data(**kwargs)["questions"][0]
+                assert "correct_option_ids" not in question
+                assert not question["ai_explanation_available"]
+                with self.assertRaises(StateConflict):
+                    assessment_explanation(**kwargs, question_id=self.question.public_id)
+                model.assert_not_called()
+            # Retired redo rows remain historical; they cannot reopen work or
+            # delay the legal release of an existing submission's answers.
+            with patch("apps.experiments.assessment.timezone.now",
+                       return_value=release_at + timedelta(seconds=1)):
+                assert assessment_data(**kwargs)["questions"][0]["ai_explanation_available"]
             with patch("apps.experiments.assessment.timezone.now", return_value=redo_until):
                 assert assessment_data(**kwargs)["questions"][0]["ai_explanation_available"]
                 assert assessment_explanation(

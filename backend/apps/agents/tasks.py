@@ -100,13 +100,20 @@ def run_agent_message(self: Any, message_id: str, trace_id: str = "") -> str:
     try:
         return process_agent_message(message_id=message_id, trace_id=trace_id).public_id
     except Exception as exc:
-        if self.request.retries < self.max_retries:
-            raise self.retry(exc=exc, countdown=2**self.request.retries) from exc
         from .models import AgentMessage
 
         source = AgentMessage.objects.select_related("session").get(
             public_id=message_id, role=AgentMessage.Role.USER
         )
+        from .login_guard import login_valid
+        from .streaming import clear_snapshot
+
+        if not source.login_snapshot or not login_valid(source.session.student_id,
+                                                        source.login_snapshot):
+            clear_snapshot(message_id)
+            return source.public_id
+        if self.request.retries < self.max_retries:
+            raise self.retry(exc=exc, countdown=2**self.request.retries) from exc
         failure = AgentMessage.objects.filter(
             reply_to=source, role=AgentMessage.Role.ASSISTANT
         ).first()

@@ -44,7 +44,6 @@ from .models import (
     AssessmentSection,
     CodeDraft,
     ExperimentTask,
-    PartRedo,
     ProgrammingSubmission,
     PublicationTask,
     QuestionGrade,
@@ -365,7 +364,6 @@ def assessment_data(*, actor: User, task_id: str) -> dict[str, Any]:
             publication.window_end, task.effective_deadline or publication.window_end,
         ))
         and not any(part["editable"] for part in (parts or sections))
-        and not PartRedo.objects.filter(task=task, redo_until__gt=now).exists()
     )
     report_template = publication.assessment_report_template
     return {

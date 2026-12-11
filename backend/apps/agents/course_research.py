@@ -79,6 +79,7 @@ RESEARCH_TOOLS = [
 
 
 class CourseResearch:
+    authorize: Callable[[], None] = staticmethod(lambda: None)
     max_calls = 8
     max_searches = 3
     max_reads = 5

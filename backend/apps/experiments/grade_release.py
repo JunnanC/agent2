@@ -18,7 +18,6 @@ from .assessment_parts import part_scores, session_for
 from .models import (
     AssessmentRun,
     ExperimentTask,
-    PartRedo,
     PublishedExperimentGrade,
     TaskPublication,
 )
@@ -80,9 +79,7 @@ def release_status(publication: TaskPublication) -> dict[str, Any]:
         )
         .exclude(status="COMPLETED")
         .count(),
-        "open_redos": PartRedo.objects.filter(
-            task__in=tasks, redo_until__gt=timezone.now()
-        ).count(),
+        "open_redos": 0,  # Retired actions cannot hold current grade release open.
     }
 
 

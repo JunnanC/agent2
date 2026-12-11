@@ -151,7 +151,7 @@ class TestDirectExperiment(TestCase):
         draft = response.json()["data"]
         response = self.teacher.post(
             self.course_url + f"/experiments/{draft['public_id']}/publish",
-            {"selected_enrollment_ids": []},
+            {},  # Omission is the explicit ALL_ACTIVE contract; [] is rejected.
             content_type="application/json",
             HTTP_IF_MATCH=f'"{draft["row_version"]}"',
             HTTP_IDEMPOTENCY_KEY="publish-direct",

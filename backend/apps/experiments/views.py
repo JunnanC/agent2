@@ -58,7 +58,6 @@ from .services import (
     allowed_actions,
     close_publication,
     create_publication,
-    create_retake_publication,
     decide_extension,
     prerequisite_blockers_for_publication,
     publish_publication,
@@ -342,32 +341,10 @@ class TeachingPublicationRetakeView(APIView):
     permission_classes = [IsTeachingPortal]
 
     def post(self, request: HttpRequest, course_id: str, publication_id: str) -> Response:
-        serializer = RetakePublicationWriteSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        payload = serializer.validated_data
-
-        def operation() -> StoredResponse:
-            item, status = create_retake_publication(
-                course_id=course_id,
-                publication_id=publication_id,
-                selected_enrollment_ids=list(payload["selected_enrollment_ids"]),
-                window_start=payload["window_start"],
-                window_end=payload["window_end"],
-                actor=request.user,
-                context=_context(request),
-            )
-            item = _refresh_publication(item.public_id)
-            return StoredResponse(
-                status,
-                _body(request, publication_data(item)),
-                {"ETag": etag_for_version(item.row_version)},
-            )
-
-        return _idempotent(
-            request,
-            payload={"publication_id": publication_id, **payload},
-            operation=operation,
+        publication_for_course(
+            actor=request.user, course_id=course_id, publication_id=publication_id,
         )
+        raise StateConflict(detail={"feature": "redo_retired", "replacement": "new_publication"})
 
 
 @extend_schema_view(
