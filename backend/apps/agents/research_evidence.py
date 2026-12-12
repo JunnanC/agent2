@@ -103,6 +103,12 @@ def quote_spans(body: str) -> list[tuple[str, int | None]]:
     for line in body.splitlines():
         if any(text in line for text in metadata.values()):
             continue
+        # Markdown list markers and emphasis are presentation, not part of a
+        # reference or a verbatim sentence. Preserve every quoted word.
+        line = re.sub(r'^\s*(?:[-*+]\s+|\d+[.)]\s+)', '', line)
+        line = re.sub(r'(\*\*|__)\s*(\[\d+\])\s*\1', r'\2', line)
+        line = re.sub(r'(\*\*|__)((?:原文|原句|引文|quote)\s*[:：]?)\1', r'\2', line,
+                      flags=re.I)
         inline = re.match(
             r'^\s*(?:(?:原文|原句|引文|quote)\s*[:：]\s*)?'
             r'(?:[-*]\s+)?\[(\d+)\]\s+([^\n]+)', line,

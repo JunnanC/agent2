@@ -58,6 +58,14 @@ class PublicationWriteSerializer(serializers.Serializer):
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
         if attrs.get("publish_now") and "template_row_version" not in attrs:
             raise serializers.ValidationError({"template_row_version": "发布实验需要模板版本号"})
+        # An omitted recipient field means the existing ALL_ACTIVE contract.
+        # An explicitly supplied empty list is an invalid request and must not
+        # be normalized into the omitted form by the publish view.
+        if attrs.get("publish_now") and "selected_enrollment_ids" in attrs \
+                and not attrs["selected_enrollment_ids"]:
+            raise serializers.ValidationError({
+                "selected_enrollment_ids": "至少选择一名学生，或省略该字段使用全部在读学生",
+            })
         selected_audience = attrs["audience_mode"] == TaskPublication.AudienceMode.SELECTED
         if attrs.get("publish_now") and selected_audience:
             selected = attrs.get("selected_enrollment_ids", [])
@@ -101,7 +109,7 @@ class PublicationPatchSerializer(serializers.Serializer):
 
 class PublicationPublishSerializer(serializers.Serializer):
     selected_enrollment_ids = serializers.ListField(
-        child=serializers.CharField(max_length=26), required=False, allow_empty=True
+        child=serializers.CharField(max_length=26), required=False, allow_empty=False
     )
 
 

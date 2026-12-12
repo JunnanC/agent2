@@ -212,13 +212,53 @@ export const teachingAgentApi = {
   evaluation: (courseId: string, runId: string) => request<AgentEvalRun>(`/teaching/courses/${courseId}/agent-eval-runs/${runId}`).then(r => r.data),
 };
 
+async function completeAgentHistory(sessionId: string): Promise<ListEnvelope<AgentMessage>> {
+  const rows: AgentMessage[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  let traceId: string | undefined;
+  let expectedTotal: number | undefined;
+  do {
+    const response = await request<AgentMessage[]>(`/agent-sessions/${sessionId}/messages`, {
+      query: cursor ? { cursor } : undefined,
+    });
+    if (!Array.isArray(response.data)) throw new Error("助手消息响应格式错误，请重试");
+    const pagination = (response.meta as Record<string, unknown>).pagination as {
+      version: number; has_more: boolean; next_cursor: string | null; snapshot_total: number;
+    } | undefined;
+    traceId = response.meta.trace_id;
+    // Compatibility with the pre-pagination server. New servers always provide
+    // pagination; a paged response losing that contract must fail explicitly.
+    if (!pagination) {
+      if (cursor) throw new Error("助手消息分页契约缺失，请重试");
+      return toList(response);
+    }
+    if (pagination.version !== 1 || typeof pagination.has_more !== "boolean"
+        || !Number.isInteger(pagination.snapshot_total)) throw new Error("助手消息分页契约无效，请重试");
+    expectedTotal ??= pagination.snapshot_total;
+    if (expectedTotal !== pagination.snapshot_total) throw new Error("助手消息历史已变化，请重新读取");
+    for (const row of response.data) {
+      if (seen.has(row.public_id)) throw new Error("助手消息分页重复，请重新读取");
+      seen.add(row.public_id);
+      rows.push(row);
+    }
+    if (!pagination.has_more) break;
+    if (!pagination.next_cursor || pagination.next_cursor === cursor || !response.data.length) {
+      throw new Error("助手消息分页未继续，请重新读取");
+    }
+    cursor = pagination.next_cursor;
+  } while (true);
+  if (rows.length !== expectedTotal) throw new Error("助手消息历史不完整，请重新读取");
+  return { rows, page: 1, pageSize: rows.length, total: rows.length, traceId };
+}
+
 export const agentApi = {
   findSession: (courseId: string, mode: AgentMode, taskId?: string) => request<AgentSession | null>(`/courses/${courseId}/agent-sessions?${new URLSearchParams({ mode, ...(taskId ? { task_id: taskId } : {}) })}`).then(r => r.data),
-  courseProfile: (courseId: string) => request<AgentProfile>(`/courses/${courseId}/agent-profile`).then((r) => r.data),
+  courseProfile: (courseId: string) => request<AgentProfile | null>(`/courses/${courseId}/agent-profile`).then((r) => r.data),
   createCourseSession: (courseId: string, mode: AgentMode, reuseKey?: string) => request<AgentSession>(`/courses/${courseId}/agent-sessions`, { method: "POST", body: { mode }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
   createTaskSession: (taskId: string, mode: AgentMode, reuseKey?: string) => request<AgentSession>(`/tasks/${taskId}/agent-sessions`, { method: "POST", body: { mode }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
   session: (sessionId: string) => request<AgentSession>(`/agent-sessions/${sessionId}`).then((r) => r.data),
-  messages: (sessionId: string) => request<AgentMessage[]>(`/agent-sessions/${sessionId}/messages`).then(toList),
+  messages: completeAgentHistory,
   sendMessage: (sessionId: string, body: string, reuseKey?: string) => request<AgentMessage>(`/agent-sessions/${sessionId}/messages`, { method: "POST", body: { body }, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
   requestToolCall: (sessionId: string, payload: ToolRequest, reuseKey?: string) => request<AgentToolCall>(`/agent-sessions/${sessionId}/tool-calls`, { method: "POST", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
   decideToolCall: (callId: string, payload: ToolDecision, ifMatch: string | number, reuseKey?: string) => request<{ public_id: string; status: string; row_version: number }>(`/agent-tool-calls/${callId}/decide`, { method: "POST", body: payload, ifMatch, idempotencyKey: reuseKey ?? newIdempotencyKey() }).then((r) => r.data),
@@ -550,9 +590,9 @@ export const teachingApi = {
       method: "PATCH", body: payload, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
-  publishPublication: (courseId: string, publicationId: string, ifMatch: string, selectedEnrollmentIds: string[] = [], reuseKey?: string) =>
+  publishPublication: (courseId: string, publicationId: string, ifMatch: string, selectedEnrollmentIds?: string[], reuseKey?: string) =>
     request<Publication>(`/teaching/courses/${courseId}/experiments/${publicationId}/publish`, {
-      method: "POST", body: { selected_enrollment_ids: selectedEnrollmentIds }, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
+      method: "POST", body: selectedEnrollmentIds === undefined ? {} : { selected_enrollment_ids: selectedEnrollmentIds }, idempotencyKey: reuseKey ?? newIdempotencyKey(), ifMatch,
     }).then((r) => r.data),
 
   createRetakePublication: (

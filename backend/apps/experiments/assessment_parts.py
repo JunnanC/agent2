@@ -19,7 +19,6 @@ from .models import (
     PartRedo,
     ProgrammingSubmission,
     PublicationTask,
-    TaskPublication,
 )
 
 INACTIVE_TASKS = {"CANCELLED", "EXPIRED", "FAILED", "ARCHIVING"}
@@ -33,18 +32,13 @@ def questions_for(task: ExperimentTask) -> Any:
 
 
 def part_deadline(task: ExperimentTask, part: str, redo: PartRedo | None = None) -> datetime:
-    redo = redo or PartRedo.objects.filter(task=task, part=part).first()
-    return redo.redo_until if redo else task.effective_deadline or task.publication.window_end
+    return task.effective_deadline or task.publication.window_end
 
 
 def part_open(task: ExperimentTask, deadline: datetime) -> bool:
     publication = task.publication
     session = session_for(task)
-    if publication.direct_assessment and session and session.submitted_at and not (
-        PartRedo.objects.filter(
-            task=task, redo_until=deadline, redo_until__gt=timezone.now(),
-        ).exists()
-    ):
+    if publication.direct_assessment and session and session.submitted_at:
         return False
     return (
         task.status not in INACTIVE_TASKS
@@ -61,9 +55,7 @@ def part_open(task: ExperimentTask, deadline: datetime) -> bool:
 
 def require_part_open(task: ExperimentTask, part: str) -> datetime:
     session = session_for(task)
-    if task.publication.direct_assessment and session and session.submitted_at and not (
-        PartRedo.objects.filter(task=task, part=part, redo_until__gt=timezone.now()).exists()
-    ):
+    if task.publication.direct_assessment and session and session.submitted_at:
         raise StateConflict(detail={"assessment": "already_submitted"})
     deadline = part_deadline(task, part)
     if not part_open(task, deadline):
@@ -224,58 +216,4 @@ def grant_redo(
     redo_until: datetime,
     reason: str,
 ) -> PartRedo:
-    from apps.reports.models import ReportSubmission
-
-    publication = TaskPublication.objects.select_for_update().get(pk=task.publication_id)
-    task = ExperimentTask.objects.select_for_update().get(pk=task.pk)
-    task.publication = publication
-    if not session_for(task):
-        if not can_start_session(task):
-            raise ResourceNotFound()
-        AssessmentSession.objects.create(task=task)
-    now = timezone.now()
-    if (
-        publication.grades_published_at
-        or publication.status not in {"PUBLISHED", "CLOSED"}
-        or task.status in INACTIVE_TASKS
-    ):
-        raise StateConflict(detail={"task": "not_open"})
-    if now < task.publication.window_end or redo_until <= now:
-        raise StateConflict(detail={"redo_until": "after_experiment_and_future_required"})
-    state = next((row for row in part_scores(task) if row["kind"] == part), None)
-    if state is None:
-        raise ResourceNotFound()
-    if part == "PROGRAMMING" and state["passed_questions"] == state["total_questions"]:
-        raise StateConflict(detail={"programming": "all_questions_already_submitted"})
-    fields = {"redo_until": redo_until, "granted_by": actor, "reason": reason}
-    grant = PartRedo.objects.filter(task=task, part=part).first()
-    if grant:
-        grant = compare_and_swap(
-            PartRedo, pk=grant.pk, expected_version=grant.row_version, changes=fields
-        )
-    else:
-        grant = PartRedo.objects.create(task=task, part=part, **fields)
-    if part == "CHOICE":
-        section, created = AssessmentSection.objects.get_or_create(
-            task=task,
-            kind=part,
-            defaults={"status": "RETURNED", "resubmit_until": redo_until},
-        )
-        if not created:
-            compare_and_swap(
-                AssessmentSection,
-                pk=section.pk,
-                expected_version=section.row_version,
-                changes={"status": "RETURNED", "resubmit_until": redo_until},
-            )
-    elif part == "REPORT":
-        report = ReportSubmission.objects.filter(task=task).first()
-        if report:
-            compare_and_swap(
-                ReportSubmission,
-                pk=report.pk,
-                expected_version=report.row_version,
-                changes={"status": "RETURNED", "score": None, "graded_by": None, "feedback": ""},
-            )
-    sync_workspace_progress(task)
-    return grant
+    raise StateConflict(detail={"feature": "redo_retired", "replacement": "new_publication"})

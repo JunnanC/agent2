@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from hashlib import sha256
 from typing import Any
 
 from django.db.models import Count, Q, Sum
@@ -30,7 +31,6 @@ from .selectors import (
     eval_run_for_course,
     feedback_for_course,
     ingestion_for_course,
-    messages_for_user,
     platform_eval_run,
     profile_for_course,
     profiles_for_course,
@@ -141,8 +141,11 @@ def _idempotent(
     request: HttpRequest, *, payload: Any, operation: Callable[[], StoredResponse]
 ) -> Response:
     user: User = request.user  # type: ignore[assignment]
+    # Reusing a browser retry key after logging in again must not replay an
+    # acknowledgment containing the previous login's question or tool context.
+    login_scope = sha256(str(request.session.session_key).encode()).hexdigest()[:32]
     result = execute_idempotent(
-        principal=PrincipalScope(user.public_id, "SESSION", str(request.portal)),
+        principal=PrincipalScope(user.public_id, login_scope, str(request.portal)),
         method=request.method,
         endpoint=request.path,
         key=getattr(request, "idempotency_key", None),
@@ -291,13 +294,15 @@ class UserAgentMessagesView(AgentAPIView):
         operation_id="user_agent_messages_list", tags=["agents"], extensions={"x-portals": ["USER"]}
     )
     def get(self, request: HttpRequest, session_id: str) -> Response:
-        return _response(
-            request,
-            [
-                message_data(item)
-                for item in messages_for_user(actor=request.user, session_id=session_id)
-            ],
-        )
+        from .message_pages import message_page
+
+        page = message_page(actor=request.user, session_id=session_id,
+                            cursor=request.query_params.get("cursor", ""))
+        response = _response(request, page["rows"])
+        response.data["meta"]["pagination"] = page["pagination"]
+        # Avoid disk-backed proxy buffering on this potentially large response.
+        response["X-Accel-Buffering"] = "no"
+        return response
 
     @extend_schema(
         operation_id="user_agent_message_create",
@@ -311,11 +316,14 @@ class UserAgentMessagesView(AgentAPIView):
         serializer.is_valid(raise_exception=True)
 
         def operation() -> StoredResponse:
+            from .login_guard import request_login_snapshot
+
             item = enqueue_agent_message(
                 actor=request.user,
                 session_id=session_id,
                 body=serializer.validated_data["body"],
                 context=_context(request),
+                login_snapshot=request_login_snapshot(request),
             )
             return StoredResponse(
                 202,
@@ -335,6 +343,7 @@ class UserAgentMessageStreamView(AgentAPIView):
     ) -> StreamingHttpResponse:
         from apps.core.errors import ResourceNotFound
 
+        from .login_guard import request_login_snapshot
         from .streaming import message_events
 
         session = session_for_user(actor=request.user, session_id=session_id)
@@ -346,6 +355,7 @@ class UserAgentMessageStreamView(AgentAPIView):
             raise ResourceNotFound()
         response = StreamingHttpResponse(message_events(
             actor=request.user, session_id=session_id, message_id=message_id,
+            login_snapshot=request_login_snapshot(request),
         ), content_type="text/event-stream")
         response["Cache-Control"] = "private, no-store"
         response["X-Accel-Buffering"] = "no"

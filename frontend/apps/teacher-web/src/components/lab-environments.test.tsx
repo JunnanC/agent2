@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { labAssessmentApi, teachingApi } from "@edu/api-client";
-import { LabEnvironments, validateLabEnvironment } from "./lab-environments";
+import { LabEnvironments } from "./lab-environments";
+import { validateLabEnvironment } from "./lab-environment-validation";
 
 vi.mock("@edu/api-client", () => ({ labAssessmentApi: { environments: vi.fn(), saveEnvironment: vi.fn() }, teachingApi: { course: vi.fn() } }));
 vi.mock("react-router-dom", () => ({ Link: ({ children }: { children: unknown }) => children }));

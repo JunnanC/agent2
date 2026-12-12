@@ -11,6 +11,61 @@ vi.mock("@edu/api-client", () => ({ labAssessmentApi: {
 }, teachingApi: { courseResource: vi.fn(async () => ({ rows: [{ public_id: "chapter", title: "排序算法" }], total: 1 })) }, assessmentPartsApi: { uploadTemplate: vi.fn() } }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.mocked(labAssessmentApi.suggest).mockReset(); });
 
+it.each([
+  ["G10", 4, "update", "43.152185"],
+  ["append-default", 4, "append", "43.152185"],
+  ["append4", 4, "append", "43.152185"],
+  ["fifty", 50, "update", "47.230235"],
+] as const)("preserves untouched seconds and microseconds for %s", async (_name, count, mode, seconds) => {
+  const questions = Array.from({ length: count }, (_, i) => ({ ...r12Draft("old").questions[i % 4]!, title: `已有题${i + 1}` }));
+  const originalStart = `2026-12-11T17:28:${seconds}+08:00`;
+  const originalEnd = `2026-12-13T09:29:${seconds}Z`;
+  vi.mocked(labAssessmentApi.design).mockResolvedValue({
+    public_id: "precision-draft", row_version: 2, title: "精度回归", environment_id: null,
+    window_start: originalStart, window_end: originalEnd,
+    design: { guidance: "原指导", report_requirements: "", part_maxima: { CHOICE: "100", PROGRAMMING: "0", REPORT: "0" },
+      questions: questions.map(q => ({ task_type: q.task_type, title: q.title, description: q.description,
+        question_spec: { options: q.options }, marking_spec: { correct_option_ids: q.correct_option_ids, explanation: q.explanation } })),
+    },
+  });
+  vi.mocked(labAssessmentApi.suggest).mockResolvedValue({ ...r12Draft("new"), application_mode: mode,
+    target_index: mode === "update" ? 1 : undefined, questions: [r12Draft("new").questions[1]!] });
+  vi.mocked(labAssessmentApi.saveDesign).mockResolvedValue({ public_id: "precision-draft", row_version: 3 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><LabDesignDialog courseId="course" publicationId="precision-draft" onClose={() => {}} onSaved={() => {}} /></ToastProvider></QueryClientProvider>);
+  fireEvent.change(await screen.findByLabelText("与 AI 对话"), { target: { value: mode === "update" ? "仅第2题改为AD，其余保持" : "追加题目" } });
+  fireEvent.click(screen.getByRole("button", { name: "生成 AI 草稿" }));
+  await screen.findByRole("button", { name: `${mode === "update" ? 2 : count + 1}. 题2-new` });
+  fireEvent.change(screen.getByLabelText("题干"), { target: { value: "保存前的题目编辑" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
+  await waitFor(() => expect(labAssessmentApi.saveDesign).toHaveBeenCalledWith("course", expect.objectContaining({
+    window_start: originalStart, window_end: originalEnd,
+    questions: expect.arrayContaining([expect.objectContaining({ description: "保存前的题目编辑" })]),
+  }), { id: "precision-draft", version: 2 }));
+  const saved = vi.mocked(labAssessmentApi.saveDesign).mock.calls[0]![1];
+  expect(saved.questions).toHaveLength(mode === "update" ? count : count + 1);
+  expect(saved.questions[0]).toMatchObject(questions[0]!);
+  client.clear();
+});
+
+it("converts an actually edited local time while retaining the other original timestamp", async () => {
+  vi.mocked(labAssessmentApi.design).mockResolvedValue({
+    public_id: "time-draft", row_version: 1, title: "报告实验", environment_id: null,
+    report_template: { asset_id: "time-template", file_name: "报告模板.docx" },
+    window_start: "2026-12-11T17:28:43.152185+08:00", window_end: "2026-12-13T09:29:43.152185Z",
+    design: { guidance: "原指导", report_requirements: "", part_maxima: { CHOICE: "0", PROGRAMMING: "0", REPORT: "100" }, questions: [] },
+  });
+  vi.mocked(labAssessmentApi.saveDesign).mockResolvedValue({ public_id: "time-draft", row_version: 2 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><LabDesignDialog courseId="course" publicationId="time-draft" onClose={() => {}} onSaved={() => {}} /></ToastProvider></QueryClientProvider>);
+  fireEvent.change(await screen.findByLabelText("截止时间"), { target: { value: "2026-12-15T19:30" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存实验草稿" }));
+  await waitFor(() => expect(labAssessmentApi.saveDesign).toHaveBeenCalledWith("course", expect.objectContaining({
+    window_start: "2026-12-11T17:28:43.152185+08:00", window_end: new Date("2026-12-15T19:30").toISOString(),
+  }), { id: "time-draft", version: 1 }));
+  client.clear();
+});
+
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><LabDesignDialog courseId="course" publicationId="" onClose={() => {}} onSaved={() => {}} /></ToastProvider></QueryClientProvider>);

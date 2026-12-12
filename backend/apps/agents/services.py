@@ -38,6 +38,7 @@ from .errors import (
     AgentScopeDenied,
     AgentToolDenied,
 )
+from .login_guard import user_login_snapshot
 from .models import (
     AgentApproval,
     AgentDefinition,
@@ -767,7 +768,8 @@ def create_agent_session(
 
 @transaction.atomic
 def enqueue_agent_message(
-    *, actor: User, session_id: str, body: str, context: ActorContext
+    *, actor: User, session_id: str, body: str, context: ActorContext,
+    login_snapshot: dict[str, Any] | None = None,
 ) -> AgentMessage:
     from .selectors import can_start_session, current_messages, session_for_user
 
@@ -820,6 +822,7 @@ def enqueue_agent_message(
         body_digest=_digest(body),
         status=AgentMessage.Status.COMPLETE,
         trace_id=context.trace_id,
+        login_snapshot=login_snapshot if login_snapshot is not None else user_login_snapshot(actor),
     )
     compare_and_swap(
         AgentSession,
@@ -861,6 +864,25 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     session = AgentSession.objects.select_related(
         "course", "enrollment", "student", "task", "profile", "prompt_version", "knowledge_base"
     ).get(pk=session.pk)
+    from .login_guard import LoginEnded, login_valid
+    from .streaming import clear_snapshot
+
+    login = user_message.login_snapshot
+    if not login:
+        # A legacy queued job has no proof of its originating login. Retain its
+        # record, but do not restart it under today's unrelated credentials.
+        clear_snapshot(user_message.public_id)
+        return user_message
+
+    def authorize() -> None:
+        if not login_valid(session.student_id, login):
+            clear_snapshot(user_message.public_id)
+            raise LoginEnded()
+
+    try:
+        authorize()
+    except LoginEnded:
+        return user_message
     if not current_messages(session).filter(pk=user_message.pk).exists():
         return user_message
     if not can_start_session(session=session):
@@ -880,6 +902,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     research = CourseResearch(
         citation_offset=len(safe_candidates), search=baidu_search, read=read_web_page,
     )
+    research.authorize = authorize
     research.authorize_context(safe_candidates)
     research.prompt = user_message.body
     gateway = ApprovedModelGateway()
@@ -890,6 +913,7 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
 
     def on_delta(delta: str) -> None:
         nonlocal streamed, last_snapshot
+        authorize()
         streamed += delta
         if time.monotonic() - last_snapshot >= 0.1:
             write_snapshot(user_message.public_id, streamed)
@@ -899,17 +923,22 @@ def process_agent_message(*, message_id: str, trace_id: str) -> AgentMessage:
     history = list(current_messages(session).filter(
         pk__lt=user_message.pk, role__in=["USER", "ASSISTANT"], status="COMPLETE",
     ).order_by("-pk")[:10])
-    reply = gateway.complete(
-        mode=session.mode,
-        prompt=user_message.body,
-        context=safe_candidates,
-        model_route=session.model_route,
-        token_budget=int(session.budget_snapshot.get("max_tokens", 2048)),
-        on_delta=on_delta,
-        history=[{"role": item.role.lower(), "content": item.body[:4000]}
-                 for item in reversed(history)],
-        research=research,
-    )
+    try:
+        reply = gateway.complete(
+            mode=session.mode,
+            prompt=user_message.body,
+            context=safe_candidates,
+            model_route=session.model_route,
+            token_budget=int(session.budget_snapshot.get("max_tokens", 2048)),
+            on_delta=on_delta,
+            history=[{"role": item.role.lower(), "content": item.body[:4000]}
+                     for item in reversed(history)],
+            research=research,
+        )
+        authorize()
+    except LoginEnded:
+        clear_snapshot(user_message.public_id)
+        return user_message
     session.student.refresh_from_db(fields=["last_login_at"])
     if not current_messages(session).filter(pk=user_message.pk).exists():
         return user_message

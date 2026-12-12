@@ -63,6 +63,7 @@ def research_answer(
     used = 0
     inputs = 0
     for _round in range(6):
+        research.authorize()
         if len(research.calls) >= research.max_calls or max_tokens - used < 384:
             break
         choice = "read_web_page" if research.needs_read else "search_web" if (
@@ -97,6 +98,7 @@ def research_answer(
                        }} for index, call in enumerate(calls)]
         messages.append({"role": "assistant", "content": "", "tool_calls": normalized})
         for call, normalized_call in zip(calls, normalized, strict=True):
+            research.authorize()
             result = research.execute(call["name"], call["args"])
             messages.append({"role": "tool", "tool_call_id": normalized_call["id"],
                              "content": json.dumps(result, ensure_ascii=False)})
@@ -120,6 +122,7 @@ def research_answer(
         output_tokens = 0
         input_tokens = 0
         for chunk in final.stream(messages):
+            research.authorize()
             body += _text(chunk.content)
             usage = getattr(chunk, "usage_metadata", None) or {}
             output_tokens += usage.get("output_tokens", 0)

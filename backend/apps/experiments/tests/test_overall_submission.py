@@ -175,12 +175,15 @@ class TestOverallSubmission(TestCase):
         ended = timezone.now() - timedelta(minutes=1)
         TaskPublication.objects.filter(pk=task.publication_id).update(window_end=ended)
         task.refresh_from_db()
-        grant_redo(task=task, actor=self.owner, part="PROGRAMMING",
-                   redo_until=timezone.now() + timedelta(days=1), reason="补做未通过题目")
+        from apps.core.errors import StateConflict
+        with self.assertRaises(StateConflict):
+            grant_redo(task=task, actor=self.owner, part="PROGRAMMING",
+                       redo_until=timezone.now() + timedelta(days=1), reason="补做未通过题目")
         task.refresh_from_db()
         assert next(part for part in part_scores(task) if part["kind"] == "PROGRAMMING")[
             "status"
-        ] == "RETURNED"
+        ] == "SUBMITTED"
+        assert CodeDraft.objects.get(task=task).files == draft["files"]
 
     def test_graded_report_can_be_ai_reviewed_and_manually_scored_grade_released_early(self):
         from apps.agents.lab_agent import WordReview

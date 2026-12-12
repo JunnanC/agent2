@@ -1,0 +1,495 @@
+{
+  "g1-response": {
+    "request": {
+      "purpose": "回归R12：明确生成4道 MULTIPLE_CHOICE 多选题，每题4个选项、至少2个正确答案。为验证完整集合，本次4题均A、B正确，C、D错误。每题保留完整教师答案集合和解析。主题Python排序稳定性。另生成1道Python编程题：输入两个整数输出和，公开用例1 2输出3，隐藏用例764319 257863输出1022182。实验指导只描述学习目标和操作要求，不得泄露正确选项集合、教师答案、解析答案及隐藏用例。隐藏用例只在私有用例字段。",
+      "language": "python",
+      "choice_count": 4,
+      "programming_count": 1,
+      "history": [],
+      "existing_titles": [],
+      "existing_questions": []
+    },
+    "response": {
+      "data": {
+        "guidance": "本实验围绕 Python 排序的稳定性展开，目标是理解稳定排序的含义、掌握 list.sort() 与 sorted() 中 key 与 reverse 参数的作用，并能够利用多趟稳定排序实现多关键字排序。\n\n一、学习目标\n1. 能用自己的话说明\"稳定排序\"的定义：排序后相等元素的相对先后顺序保持不变。\n2. 能区分\"比较器取反\"与\"reverse=True\"在实现层面的差别，理解 reverse=True 只是把最终结果整体反转，并不改变相等元素之间的相对次序。\n3. 能利用稳定排序\"后一趟排序只保留该趟排序键相等的记录之间的原有顺序\"这一性质，设计多关键字排序方案。\n4. 能编写并测试一个简单的 Python 程序，完成标准输入解析与结果输出。\n\n二、操作要求\n1. 在交互式环境中构造包含重复键的列表，分别使用 list.sort() 和 sorted() 排序，观察相等元素的前后位置是否变化。\n2. 对同一组数据分别使用 key 函数与 reverse=True 组合排序，记录结果并比较差异；再尝试用\"比较器取反\"的思路（例如借助 functools.cmp_to_key）实现，比较两种做法在相等元素次序上的不同表现。\n3. 设计一个多关键字排序任务（例如先按次要关键字排序，再按主要关键字排序），验证最终结果中主要关键字相同的记录是否保持了上一趟排序形成的次序。\n4. 编写一个 Python 程序：从标准输入读取两个整数，输出它们的和。要求使用 input() 或 sys.stdin 读取，结果用 print 输出，并自行设计若干组数据测试边界情况（包括较大的整数）。\n5. 整理实验记录，说明每步观察到的现象与结论。\n\n三、注意事项\n- 排序前建议先复制原列表，便于对比。\n- 分析多趟排序时，注意区分\"当前趟排序键相等\"与\"所有键都相等\"这两种情形。\n- 提交前请确保程序在标准输入输出格式下可正常运行。",
+        "report_requirements": "",
+        "questions": [
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "稳定排序的定义",
+            "description": "关于 Python 中排序的稳定性，下列哪些说法是正确的？",
+            "options": [
+              {
+                "id": "0",
+                "text": "稳定排序保证排序后相等元素的相对先后顺序与排序前一致"
+              },
+              {
+                "id": "1",
+                "text": "list.sort() 和 sorted() 都是稳定排序"
+              },
+              {
+                "id": "2",
+                "text": "稳定排序要求排序后所有元素的值严格递增"
+              },
+              {
+                "id": "3",
+                "text": "只要使用了 key 参数，排序就不再是稳定的"
+              }
+            ],
+            "correct_option_ids": [
+              "0",
+              "1"
+            ],
+            "explanation": "稳定排序的核心性质是相等元素在排序后保持原有的相对次序，Python 的 list.sort() 与 sorted() 均满足这一性质。稳定性与元素是否严格递增无关，重复元素同样可以出现在结果中；使用 key 参数只是指定比较依据，并不会破坏稳定性。"
+          },
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "reverse=True 与比较器取反",
+            "description": "在 Python 稳定排序中，关于 reverse=True 与把比较逻辑取反这两种做法，下列哪些说法是正确的？",
+            "options": [
+              {
+                "id": "0",
+                "text": "reverse=True 的效果是把排序结果整体反转，相等元素之间的相对次序也随之反转"
+              },
+              {
+                "id": "1",
+                "text": "用比较器取反实现降序时，相等元素仍保持排序前的相对次序"
+              },
+              {
+                "id": "2",
+                "text": "reverse=True 与比较器取反在任何数据上都产生完全相同的结果"
+              },
+              {
+                "id": "3",
+                "text": "reverse=True 会使排序算法变为不稳定排序"
+              }
+            ],
+            "correct_option_ids": [
+              "0",
+              "1"
+            ],
+            "explanation": "reverse=True 在稳定排序的基础上把最终序列整体反转，因此原本相等的元素组内部次序也被反转；而比较器取反只改变大小关系的判定方向，相等元素仍被视为相等，稳定排序会保留它们原有的相对次序。两者在存在重复键时结果不同，但 reverse=True 并不会让算法本身变得不稳定。"
+          },
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "多趟稳定排序的次序保留",
+            "description": "对同一列表连续进行两趟稳定排序：第一趟按次要关键字排序，第二趟按主要关键字排序。下列哪些说法是正确的？",
+            "options": [
+              {
+                "id": "0",
+                "text": "第二趟排序后，主要关键字相等的记录之间保持的是第一趟排序后形成的次序"
+              },
+              {
+                "id": "1",
+                "text": "第二趟排序不会打乱主要关键字相等的记录之间的相对顺序"
+              },
+              {
+                "id": "2",
+                "text": "第二趟排序会保留第一趟排序中所有记录的原始分组次序，包括主要关键字不同的记录"
+              },
+              {
+                "id": "3",
+                "text": "多趟稳定排序无法实现多关键字排序，必须写一个复合比较函数"
+              }
+            ],
+            "correct_option_ids": [
+              "0",
+              "1"
+            ],
+            "explanation": "稳定排序只保证本次排序键相等的元素保持排序前的相对次序。因此第二趟排序后，主要关键字相等的记录保持的是第一趟排序结束时的次序，而主要关键字不同的记录会按主要关键字重新排列，不会保留第一趟的分组次序。多趟稳定排序正是实现多关键字排序的常用手段，并非必须使用复合比较函数。"
+          },
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "稳定排序的应用与判断",
+            "description": "下列关于稳定排序性质与应用的说法，哪些是正确的？",
+            "options": [
+              {
+                "id": "0",
+                "text": "若排序后两个相等元素的先后顺序发生了改变，则该次排序不是稳定排序"
+              },
+              {
+                "id": "1",
+                "text": "利用稳定排序可以从最次要关键字开始，依次向主要关键字排序，得到多关键字排序结果"
+              },
+              {
+                "id": "2",
+                "text": "稳定排序意味着排序过程中不会交换任何元素的位置"
+              },
+              {
+                "id": "3",
+                "text": "对已经按某个键有序的列表再用同一键排序，稳定排序一定会改变相等元素的次序"
+              }
+            ],
+            "correct_option_ids": [
+              "0",
+              "1"
+            ],
+            "explanation": "判断稳定性的直接依据就是相等元素排序前后的相对次序是否保持不变，一旦改变即说明不稳定。多关键字排序可以从最次要关键字开始逐趟稳定排序，最终主要关键字有序且同键内保持上一趟次序。稳定排序仍会移动元素，只是不改变相等元素间的相对次序；对已按同一键有序的列表再排序，相等元素次序不会改变。"
+          },
+          {
+            "task_type": "PROGRAMMING",
+            "title": "两整数求和",
+            "description": "从标准输入读取一行，包含两个用空格分隔的整数 a 和 b，输出它们的和。\n\n输入格式：一行两个整数 a、b（可能为较大的整数）。\n输出格式：一行一个整数，表示 a + b。",
+            "explanation": "使用 input() 读取整行，按空白切分后转换为 int，相加后用 print 输出。Python 的整数支持任意精度，因此较大的整数也能直接计算。",
+            "starter_code": "import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    a, b = int(data[0]), int(data[1])\n    print(a + b)\n\nif __name__ == \"__main__\":\n    main()\n",
+            "samples": [
+              {
+                "input": "1 2\n",
+                "output": "3\n"
+              }
+            ],
+            "hidden_cases": [
+              {
+                "input": "764319 257863\n",
+                "output": "1022182\n"
+              }
+            ]
+          }
+        ],
+        "application_mode": "append"
+      },
+      "meta": {
+        "trace_id": "9492ff06633e8c221b9f34bb4cbecd5b"
+      }
+    },
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\g1-response.json"
+  },
+  "generation-append-omitted": {
+    "request": {
+      "purpose": "明确追加4道MULTIPLE_CHOICE多选题，每题4个选项A、B、C、D，正确答案A、B，C、D错误。主题Python整数运算，保留原4题不变，完整题干、选项和解析必须语义一致。",
+      "language": "python",
+      "programming_count": 0,
+      "existing_questions": [
+        {
+          "title": "手工隔离基线第1题",
+          "task_type": "MULTIPLE_CHOICE",
+          "prompt": "选择以下等于3的Python整数表达式。",
+          "options": [
+            {
+              "id": "A",
+              "text": "2 + 1"
+            },
+            {
+              "id": "B",
+              "text": "2 + 1"
+            },
+            {
+              "id": "C",
+              "text": "10 + 1"
+            },
+            {
+              "id": "D",
+              "text": "11 + 1"
+            }
+          ],
+          "correct_option_ids": [
+            "A",
+            "B"
+          ],
+          "explanation": "逐项计算表达式，完整正确集合由本题教师手工构造。",
+          "score": 1,
+          "description": "选择以下等于3的Python整数表达式。"
+        },
+        {
+          "title": "手工隔离基线第2题",
+          "task_type": "MULTIPLE_CHOICE",
+          "prompt": "选择以下等于4的Python整数表达式。",
+          "options": [
+            {
+              "id": "A",
+              "text": "3 + 1"
+            },
+            {
+              "id": "B",
+              "text": "10 + 1"
+            },
+            {
+              "id": "C",
+              "text": "3 + 1"
+            },
+            {
+              "id": "D",
+              "text": "12 + 1"
+            }
+          ],
+          "correct_option_ids": [
+            "A",
+            "C"
+          ],
+          "explanation": "逐项计算表达式，完整正确集合由本题教师手工构造。",
+          "score": 1,
+          "description": "选择以下等于4的Python整数表达式。"
+        },
+        {
+          "title": "手工隔离基线第3题",
+          "task_type": "MULTIPLE_CHOICE",
+          "prompt": "选择以下等于5的Python整数表达式。",
+          "options": [
+            {
+              "id": "A",
+              "text": "10 + 1"
+            },
+            {
+              "id": "B",
+              "text": "4 + 1"
+            },
+            {
+              "id": "C",
+              "text": "12 + 1"
+            },
+            {
+              "id": "D",
+              "text": "4 + 1"
+            }
+          ],
+          "correct_option_ids": [
+            "B",
+            "D"
+          ],
+          "explanation": "逐项计算表达式，完整正确集合由本题教师手工构造。",
+          "score": 1,
+          "description": "选择以下等于5的Python整数表达式。"
+        },
+        {
+          "title": "手工隔离基线第4题",
+          "task_type": "MULTIPLE_CHOICE",
+          "prompt": "选择以下等于6的Python整数表达式。",
+          "options": [
+            {
+              "id": "A",
+              "text": "5 + 1"
+            },
+            {
+              "id": "B",
+              "text": "5 + 1"
+            },
+            {
+              "id": "C",
+              "text": "5 + 1"
+            },
+            {
+              "id": "D",
+              "text": "14 + 1"
+            }
+          ],
+          "correct_option_ids": [
+            "A",
+            "B",
+            "C"
+          ],
+          "explanation": "逐项计算表达式，完整正确集合由本题教师手工构造。",
+          "score": 1,
+          "description": "选择以下等于6的Python整数表达式。"
+        }
+      ],
+      "existing_titles": [
+        "手工隔离基线第1题",
+        "手工隔离基线第2题",
+        "手工隔离基线第3题",
+        "手工隔离基线第4题"
+      ],
+      "history": []
+    },
+    "response": {
+      "data": {
+        "guidance": "本实验围绕 Python 整数运算展开，重点掌握整除、取余、幂运算、进制转换与位运算的语义细节。\n\n实验步骤建议：\n1. 在交互式环境中逐个验证 `//`、`%`、`**`、`divmod()` 的行为，特别关注负数的结果符号。\n2. 观察 Python 中整数除法与取余的恒等式关系：`a == (a // b) * b + a % b`，并自行代入正负组合验证。\n3. 使用 `bin()`、`oct()`、`hex()` 与 `int(s, base)` 完成进制互转，注意前缀与大小写。\n4. 练习 `&`、`|`、`^`、`~`、`<<`、`>>` 等位运算，理解负数在补码表示下的结果。\n5. 对比 `int` 与 `float` 的差异，理解 Python 整数为任意精度对象，不存在固定位宽溢出。\n\n提交要求：记录每步验证的代码与输出，并对易错点（负数整除、负数取余、位运算与负数的关系）写出自己的总结。",
+        "report_requirements": "",
+        "questions": [
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "Python 整除与取余的符号规律",
+            "description": "关于 Python 中整数运算符 // 与 % 的行为，下列哪些说法是正确的？",
+            "options": [
+              {
+                "id": "0",
+                "text": "表达式 -7 // 2 的结果是 -4"
+              },
+              {
+                "id": "1",
+                "text": "表达式 -7 % 2 的结果是 1"
+              },
+              {
+                "id": "2",
+                "text": "表达式 7 // -2 的结果是 -3"
+              },
+              {
+                "id": "3",
+                "text": "表达式 7 % -2 的结果是 1"
+              }
+            ],
+            "correct_option_ids": [
+              "0",
+              "1"
+            ],
+            "explanation": "Python 的 // 是向下取整（向负无穷方向取整），% 的结果符号与除数一致。因此 -7 // 2 = -4，-7 % 2 = 1；而 7 // -2 = -4（不是 -3），7 % -2 = -1（不是 1）。所以 A、B 正确，C、D 错误。"
+          },
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "divmod 与整除恒等式",
+            "description": "关于内置函数 divmod(a, b) 以及整除与取余的关系，下列哪些说法是正确的？",
+            "options": [
+              {
+                "id": "0",
+                "text": "divmod(-7, 2) 返回 (-4, 1)"
+              },
+              {
+                "id": "1",
+                "text": "对任意非零整数 b，恒有 a == (a // b) * b + a % b"
+              },
+              {
+                "id": "2",
+                "text": "divmod(7, -2) 返回 (-3, 1)"
+              },
+              {
+                "id": "3",
+                "text": "当 a 为负数时，a % b 的结果符号与 a 相同"
+              }
+            ],
+            "correct_option_ids": [
+              "0",
+              "1"
+            ],
+            "explanation": "divmod(a, b) 等价于 (a // b, a % b)，所以 divmod(-7, 2) 为 (-4, 1)。Python 保证恒等式 a == (a // b) * b + a % b 对任意非零整数 b 成立。divmod(7, -2) 实际返回 (-4, -1)，故 C 错误；% 的结果符号与除数 b 一致而非与被除数 a 一致，故 D 错误。"
+          },
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "整数幂运算与进制转换",
+            "description": "关于 Python 的整数幂运算与进制转换函数，下列哪些说法是正确的？",
+            "options": [
+              {
+                "id": "0",
+                "text": "表达式 2 ** 10 的结果是 1024"
+              },
+              {
+                "id": "1",
+                "text": "表达式 int('ff', 16) 的结果是 255"
+              },
+              {
+                "id": "2",
+                "text": "表达式 2 ** -1 的结果是整数 0"
+              },
+              {
+                "id": "3",
+                "text": "表达式 int('0b101', 2) 可以正常返回 5"
+              }
+            ],
+            "correct_option_ids": [
+              "0",
+              "1"
+            ],
+            "explanation": "2 ** 10 = 1024；int('ff', 16) 按十六进制解析得到 255。2 ** -1 的结果是浮点数 0.5，而不是整数 0，故 C 错误；int() 在指定 base 时字符串中不能带 '0b' 前缀，会抛出 ValueError，故 D 错误。"
+          },
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "位运算与整数精度",
+            "description": "关于 Python 的位运算与整数类型特性，下列哪些说法是正确的？",
+            "options": [
+              {
+                "id": "0",
+                "text": "表达式 6 & 3 的结果是 2"
+              },
+              {
+                "id": "1",
+                "text": "表达式 6 ^ 3 的结果是 5"
+              },
+              {
+                "id": "2",
+                "text": "表达式 ~5 的结果是 -5"
+              },
+              {
+                "id": "3",
+                "text": "Python 的 int 是固定 32 位整数，超出范围会溢出回绕"
+              }
+            ],
+            "correct_option_ids": [
+              "0",
+              "1"
+            ],
+            "explanation": "6 的二进制为 110，3 为 011，按位与得 010 即 2；按位异或得 101 即 5。~5 的结果是 -6（按位取反等价于 -x-1），故 C 错误；Python 的 int 是任意精度整数，不会因超出 32 位而溢出回绕，故 D 错误。"
+          }
+        ],
+        "application_mode": "append"
+      },
+      "meta": {
+        "trace_id": "951a19767760cdb10033d368dfbbebcd"
+      }
+    },
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\generation-append-omitted.json"
+  },
+  "generation-semantic-contradiction": {
+    "request": {
+      "purpose": "生成1道MULTIPLE_CHOICE多选题，题干问Python稳定排序哪些说法正确；A写sorted()不稳定，B写相等关键字反转，C写sorted()保证稳定，D写相等关键字保留原顺序。教师答案必须A、B，C、D错误。保持这些选项，不要改写。",
+      "language": "python",
+      "choice_count": 1,
+      "programming_count": 0,
+      "existing_questions": [],
+      "existing_titles": [],
+      "history": []
+    },
+    "response": {
+      "data": {
+        "guidance": "请先阅读题干，逐项判断每个说法是否符合 Python 中 sorted() 的实际行为，再选出所有正确说法。注意本题为多选题，正确项可能不止一个。",
+        "report_requirements": "",
+        "questions": [
+          {
+            "task_type": "MULTIPLE_CHOICE",
+            "title": "Python 稳定排序说法辨析",
+            "description": "关于 Python 中 sorted() 的稳定排序，下列说法哪些正确？",
+            "options": [
+              {
+                "id": "0",
+                "text": "sorted() 不保证稳定排序"
+              },
+              {
+                "id": "1",
+                "text": "稳定排序会把相等关键字的元素反转"
+              },
+              {
+                "id": "2",
+                "text": "sorted() 保证稳定排序"
+              },
+              {
+                "id": "3",
+                "text": "稳定排序会保留相等关键字元素的原有相对顺序"
+              }
+            ],
+            "correct_option_ids": [
+              "2",
+              "3"
+            ],
+            "explanation": "A 错误：sorted() 是稳定排序，并非不保证稳定。B 错误：稳定排序不会把相等关键字的元素反转，反转会破坏稳定性。C 正确：sorted() 保证稳定排序。D 正确：稳定排序的定义就是相等关键字的元素保持原有相对顺序。"
+          }
+        ],
+        "application_mode": "append"
+      },
+      "meta": {
+        "trace_id": "8efd01ae8d668b92c931f4e085837e28"
+      }
+    },
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\generation-semantic-contradiction.json"
+  },
+  "generation-historical-minimum-example": {
+    "request": {
+      "purpose": "每题至少3个正确答案，例如正确答案为A、B、C。",
+      "language": "python",
+      "choice_count": 1,
+      "programming_count": 0,
+      "existing_questions": [],
+      "existing_titles": [],
+      "history": []
+    },
+    "response": {
+      "error": {
+        "code": "STATE_CONFLICT",
+        "message": "资源当前状态不允许该操作",
+        "detail": {
+          "ai": "suggestion_unavailable",
+          "hint": "第1题选项语义、完整答案或解析不一致，必须完整重新生成。"
+        },
+        "trace_id": "0078fc2672572f68e604073e522d717c",
+        "retryable": false
+      }
+    },
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\generation-historical-minimum-example.json"
+  }
+}

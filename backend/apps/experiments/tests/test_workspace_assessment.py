@@ -273,7 +273,7 @@ class WorkspaceAssessmentTests(TestCase):
         assert ProgrammingSubmission.objects.filter(task=self.task).count() == 2
         assert not ReportSubmission.objects.exists()
 
-    def test_choice_redo_and_expired_workspace_cleanup(self) -> None:
+    def test_retired_choice_redo_and_expired_workspace_cleanup(self) -> None:
         assert self._post("/workspace", {}, "enter")["status"] == "NOT_REQUIRED"
         assert not StudentWorkspace.objects.exists()
         question = f"{self.path}/questions/{self.question.public_id}/draft"
@@ -319,11 +319,12 @@ class WorkspaceAssessmentTests(TestCase):
                 HTTP_IDEMPOTENCY_KEY="redo-choice",
                 **headers,
             )
-            assert redo.status_code == 200, redo.content
-            result = self._post("/sections/choice/submissions", payload, "submit-redo", 201)
-            assert result["part"]["score"] == "60.00"
+            assert redo.status_code == 409, redo.content
+            assert redo.json()["error"]["detail"]["feature"] == "redo_retired"
+            from apps.experiments.models import PartRedo
+            assert not PartRedo.objects.filter(task=self.task).exists()
 
-    def test_report_upload_replacement_and_teacher_redo_score_cap(self) -> None:
+    def test_report_upload_replacement_and_retired_teacher_redo(self) -> None:
         teacher, headers = self._login("TEACHING", self.owner.email)
         template_url = (
             f"/api/v2/teaching/courses/{self.course.public_id}/experiments/"
@@ -396,22 +397,8 @@ class WorkspaceAssessmentTests(TestCase):
                 HTTP_IDEMPOTENCY_KEY="redo-report",
                 **headers,
             )
-            assert response.status_code == 200, response.content
-            assert ReportSubmission.objects.get(task=self.task).status == "RETURNED"
-            latest = upload(
-                url,
-                "redo.txt",
-                "upload-redo",
-                self.student_client,
-                self.student_headers,
-            )
-            response = teacher.post(
-                self.teaching_path + "/report",
-                {"score": "90"},
-                content_type="application/json",
-                HTTP_IF_MATCH=f'"{latest["row_version"]}"',
-                HTTP_IDEMPOTENCY_KEY="grade",
-                **headers,
-            )
-            assert response.status_code == 200, response.content
-            assert response.json()["data"]["score"] == "60.00"
+            assert response.status_code == 409, response.content
+            assert response.json()["error"]["detail"]["feature"] == "redo_retired"
+            unchanged = ReportSubmission.objects.get(task=self.task)
+            assert unchanged.status == "SUBMITTED"
+            assert unchanged.asset.public_id == second["attachment"]["asset_id"]

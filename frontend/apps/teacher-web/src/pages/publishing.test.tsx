@@ -35,7 +35,7 @@ it("opens student search before publishing and sends only the selected enrollmen
   fireEvent.change(screen.getByRole("textbox", { name: "搜索学生" }), { target: { value: "001202" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "选择李四" }));
   fireEvent.click(screen.getByRole("button", { name: "发布给 1 名学生" }));
-  await waitFor(() => expect(teachingApi.publishPublication).toHaveBeenCalledWith("c1", "p1", "3", ["en-2"]));
+  await waitFor(() => expect(teachingApi.publishPublication).toHaveBeenCalledWith("c1", "p1", "3", ["en-2"], expect.any(String)));
   client.clear();
 });
 it("预检没有阶段记录时仍显示失败状态和原因", async () => {

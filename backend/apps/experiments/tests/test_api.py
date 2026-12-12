@@ -17,6 +17,7 @@ from apps.labtemplates.models import ExperimentImage, TemplateVersion
 from apps.notifications.models import Notification
 from apps.notifications.services import consume_notification_event
 
+from ..errors import PublicationStateConflict
 from ..models import (
     ExperimentRetakeLink,
     ExperimentTask,
@@ -31,7 +32,6 @@ from ..serializers import publication_data
 from ..services import (
     create_retake_publication,
     enrollment_task_blockers,
-    execute_publication_assignment_chunk,
     publish_publication,
 )
 from .helpers import context, create_domain, create_draft_publication, create_enrollment
@@ -262,7 +262,7 @@ class ExperimentApiTests(TestCase):
         )
         self.assertEqual(conflicting.status_code, 400, conflicting.content)
 
-    def test_retake_creation_links_tasks_and_allows_only_one_per_original_task(self) -> None:
+    def test_retired_retake_rejects_retry_and_new_key_without_creating_tasks(self) -> None:
         second_enrollment = create_enrollment(self.course, suffix="retake-second-student")
         source_publication, _ = publish_publication(
             course_id=self.course.public_id,
@@ -293,37 +293,15 @@ class ExperimentApiTests(TestCase):
             **PROXY_HEADERS,
         }
         response = client.post(url, payload, content_type="application/json", **headers)
-        self.assertEqual(response.status_code, 201, response.content)
-        retake_publication_id = response.json()["data"]["public_id"]
-        self.assertEqual(
-            response.json()["data"]["retake_of_publication_id"], source_publication.public_id
-        )
-        link = ExperimentRetakeLink.objects.get(source_task=source_task)
-        self.assertEqual(link.retake_publication.public_id, retake_publication_id)
-        self.assertEqual(link.retake_task.student, source_task.student)
-        self.assertEqual(link.retake_task.publication.public_id, retake_publication_id)
-        self.assertEqual(
-            ExperimentRetakeLink.objects.filter(retake_publication=link.retake_publication).count(),
-            2,
-        )
-
-        replay = client.post(url, payload, content_type="application/json", **headers)
-        self.assertEqual(replay.status_code, 201, replay.content)
-        self.assertEqual(replay["X-Idempotent-Replayed"], "true")
-        self.assertEqual(ExperimentRetakeLink.objects.filter(source_task=source_task).count(), 1)
-        self.assertEqual(TaskPublication.objects.filter(retake_of=source_publication).count(), 1)
-
-        repeat = client.post(
-            url,
-            payload,
-            content_type="application/json",
-            HTTP_X_CSRFTOKEN=csrf,
-            HTTP_X_PORTAL="TEACHING",
-            HTTP_IDEMPOTENCY_KEY="retake-create-twice",
-            **PROXY_HEADERS,
-        )
-        self.assertEqual(repeat.status_code, 422, repeat.content)
-        self.assertEqual(TaskPublication.objects.filter(retake_of=source_publication).count(), 1)
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json()["error"]["detail"]["feature"], "redo_retired")
+        for key in ["retake-create-once", "retake-create-twice"]:
+            denied = client.post(url, payload, content_type="application/json", **{
+                **headers, "HTTP_IDEMPOTENCY_KEY": key,
+            })
+            self.assertEqual(denied.status_code, 409, denied.content)
+        self.assertFalse(ExperimentRetakeLink.objects.filter(source_task=source_task).exists())
+        self.assertFalse(TaskPublication.objects.filter(retake_of=source_publication).exists())
 
     def test_retake_creation_rejects_empty_student_list(self) -> None:
         client, csrf = self._client(portal="TEACHING", identifier=self.owner.email)
@@ -342,7 +320,7 @@ class ExperimentApiTests(TestCase):
             HTTP_IDEMPOTENCY_KEY="retake-empty-list",
             **PROXY_HEADERS,
         )
-        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.status_code, 409, response.content)
         self.assertFalse(TaskPublication.objects.filter(retake_of=self.publication).exists())
 
     def test_retake_creation_rejects_active_student_without_source_task(self) -> None:
@@ -371,10 +349,10 @@ class ExperimentApiTests(TestCase):
             HTTP_IDEMPOTENCY_KEY="retake-without-source-task",
             **PROXY_HEADERS,
         )
-        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(response.status_code, 409, response.content)
         self.assertEqual(
-            response.json()["error"]["detail"]["selected_enrollment_ids"],
-            "所选学生没有对应的原实验任务",
+            response.json()["error"]["detail"]["feature"],
+            "redo_retired",
         )
         self.assertFalse(TaskPublication.objects.filter(retake_of=source_publication).exists())
 
@@ -409,7 +387,7 @@ class ExperimentApiTests(TestCase):
             HTTP_IDEMPOTENCY_KEY="retake-forbidden",
             **PROXY_HEADERS,
         )
-        self.assertEqual(forbidden.status_code, 403, forbidden.content)
+        self.assertEqual(forbidden.status_code, 404, forbidden.content)
         other_course = create_draft_course(outsider, code="RETAKE-OTHER")
         invalid_enrollment = create_enrollment(other_course, suffix="retake-other-student")
         client, csrf = self._client(portal="TEACHING", identifier=self.owner.email)
@@ -428,12 +406,12 @@ class ExperimentApiTests(TestCase):
             HTTP_IDEMPOTENCY_KEY="retake-cross-course",
             **PROXY_HEADERS,
         )
-        self.assertEqual(invalid.status_code, 422, invalid.content)
+        self.assertEqual(invalid.status_code, 409, invalid.content)
         with (
             patch(
                 "apps.experiments.services._copy_publication_snapshots", side_effect=RuntimeError
             ),
-            self.assertRaises(RuntimeError),
+            self.assertRaises(PublicationStateConflict),
         ):
             create_retake_publication(
                 course_id=self.course.public_id,
@@ -447,7 +425,7 @@ class ExperimentApiTests(TestCase):
         self.assertFalse(TaskPublication.objects.filter(retake_of=source).exists())
         self.assertFalse(ExperimentRetakeLink.objects.exists())
 
-    def test_async_retake_assignment_completes_the_task_link(self) -> None:
+    def test_retired_retake_never_dispatches_async_assignment(self) -> None:
         with override_settings(PUBLICATION_SYNC_LIMIT=100):
             source_publication, _ = publish_publication(
                 course_id=self.course.public_id,
@@ -460,28 +438,23 @@ class ExperimentApiTests(TestCase):
         source_task = ExperimentTask.objects.get(
             publication=source_publication, student=self.enrollment.student
         )
-        with override_settings(PUBLICATION_SYNC_LIMIT=0):
-            retake_publication, status = create_retake_publication(
+        from apps.core.models import OutboxEvent
+        before = OutboxEvent.objects.count()
+        with (
+            override_settings(PUBLICATION_SYNC_LIMIT=0),
+            self.assertRaises(PublicationStateConflict),
+        ):
+            create_retake_publication(
                 course_id=self.course.public_id,
                 publication_id=source_publication.public_id,
                 selected_enrollment_ids=[self.enrollment.public_id],
                 window_start=timezone.now() + timezone.timedelta(hours=1),
                 window_end=timezone.now() + timezone.timedelta(days=2),
-                actor=self.owner,
-                context=context(self.owner),
+                actor=self.owner, context=context(self.owner),
             )
-        self.assertEqual(status, 202)
-        link = ExperimentRetakeLink.objects.get(source_task=source_task)
-        self.assertIsNone(link.retake_task_id)
-
-        execute_publication_assignment_chunk(
-            publication_id=retake_publication.public_id,
-            enrollment_ids=[self.enrollment.public_id],
-            context=context(self.owner),
-        )
-        link.refresh_from_db()
-        self.assertIsNotNone(link.retake_task_id)
-        self.assertEqual(link.retake_task.student, source_task.student)
+        self.assertFalse(ExperimentRetakeLink.objects.filter(source_task=source_task).exists())
+        self.assertFalse(TaskPublication.objects.filter(retake_of=source_publication).exists())
+        self.assertEqual(OutboxEvent.objects.count(), before)
 
     def test_student_can_drop_with_pending_task_and_keeps_learning_history(self) -> None:
         register_enrollment_blocker(enrollment_task_blockers)
@@ -623,11 +596,8 @@ class ExperimentApiTests(TestCase):
             HTTP_IDEMPOTENCY_KEY="publications-publish-selected-empty",
             **headers,
         )
-        self.assertEqual(rejected.status_code, 422, rejected.content)
-        self.assertEqual(
-            rejected.json()["error"]["detail"]["selected_enrollment_ids"],
-            "指定学生模式至少选择一名在读学生",
-        )
+        self.assertEqual(rejected.status_code, 400, rejected.content)
+        self.assertIn("selected_enrollment_ids", rejected.json()["error"]["detail"])
         publication.refresh_from_db()
         self.assertEqual(publication.status, TaskPublication.Status.DRAFT)
         self.assertFalse(PublicationAudience.objects.filter(publication=publication).exists())
@@ -676,6 +646,18 @@ class ExperimentApiTests(TestCase):
             "HTTP_X_CSRFTOKEN": csrf,
             "HTTP_IDEMPOTENCY_KEY": "template-publish-once",
         }
+        empty_audience = client.post(
+            endpoint,
+            {**body, "selected_enrollment_ids": []},
+            content_type="application/json",
+            **{**headers, "HTTP_IDEMPOTENCY_KEY": "template-publish-empty-audience"},
+        )
+        self.assertEqual(empty_audience.status_code, 400, empty_audience.content)
+        self.assertFalse(TaskPublication.objects.filter(title=body["title"]).exists())
+        self.assertFalse(ExperimentTask.objects.filter(publication__title=body["title"]).exists())
+        self.assertFalse(PublicationAudience.objects.filter(
+            publication__title=body["title"],
+        ).exists())
         invalid = client.post(endpoint, {**body, "report_required": True},
                               content_type="application/json", **headers)
         self.assertEqual(invalid.status_code, 422, invalid.content)

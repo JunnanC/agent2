@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from apps.agents.lab_agent import DraftChoice, LabDraft, structured_lab_response
 
+from .python_facts import python_fact_errors, reverse_witness
+
 
 class OptionJudgement(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
@@ -104,6 +106,9 @@ def regeneration_errors(previous: LabDraft, regenerated: LabDraft) -> list[str]:
 def semantic_errors(draft: LabDraft) -> list[str]:
     if not draft.questions:
         return []
+    known_errors = python_fact_errors(draft)
+    if known_errors:
+        return known_errors
     # Do not expose the desired answer pattern or generated key to the reviewer.
     # It must solve each option under the actual stem, including negative stems.
     review = structured_lab_response(
@@ -124,7 +129,7 @@ def semantic_errors(draft: LabDraft) -> list[str]:
             '有歧义、条件不足或无法确定时unambiguous=false，不得勉强通过。'
             + SORTING_FACTS
         ),
-        data={'questions': [
+        data={'independent_python_witness': reverse_witness(), 'questions': [
             {'question': i, 'title': q.title, 'description': q.description,
              'options': q.options, 'explanation': q.explanation,
              'explanation_claims': explanation_claims(q.explanation)}

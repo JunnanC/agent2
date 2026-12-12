@@ -92,6 +92,7 @@ services:
         paths:
           - /api/v2/events/stream
           - '~^/api/v2/agent-sessions/[^/]+/messages/[^/]+/stream$'
+          - '~^/api/v2/agent-sessions/[^/]+/messages$'
         response_buffering: false
         request_buffering: false
         strip_path: false

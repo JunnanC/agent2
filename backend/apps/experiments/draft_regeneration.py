@@ -34,6 +34,8 @@ def regenerate_failed_questions(
                 'option_count': contract.get('option_count') or len(old.options),
                 'answer_contract': [row for row in contract.get('choice_questions', [])
                                     if row['question'] == number],
+                'answer_rules': [row for row in contract.get('answer_rules', [])
+                                 if row['questions'] == 'all' or number in row['questions']],
                 'validation_failures': [s for s in failures if f'第{number}题' in s],
             },
         )

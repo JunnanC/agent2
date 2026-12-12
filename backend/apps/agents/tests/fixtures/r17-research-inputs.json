@@ -1,0 +1,34 @@
+{
+  "fresh-no-url": {
+    "prompt": "请真实搜索Python官方sorted()的排序稳定性及先次键后主键两趟排序。发现并读取实际相关正文，给出可核对的英文原句、合法编号、真实标题和URL；我不预设目标URL。",
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\research-fresh-no-url-start.json"
+  },
+  "direct-list": {
+    "prompt": "请实际读取 https://docs.python.org/3/howto/sorting.html 的正文，回答sorted稳定性和先次键后主键的两趟排序。引用英文原句，使用合法[1]编号，并在最后用普通来源列表列出真实标题和URL。",
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\research-direct-list-start.json"
+  },
+  "markdown-list": {
+    "prompt": "实际读取 https://docs.python.org/3/howto/sorting.html ，逐字引用稳定性原句，末尾来源使用Markdown链接[Sorting techniques](https://docs.python.org/3/howto/sorting.html)，编号与正文一致。",
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\research-markdown-list-start.json"
+  },
+  "no-list": {
+    "prompt": "实际读取 https://docs.python.org/3/howto/sorting.html ，正常解释稳定排序并引用已读正文的英文原句和合法编号，不另加来源列表。",
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\research-no-list-start.json"
+  },
+  "quote-before": {
+    "prompt": "实际读取 https://docs.python.org/3/howto/sorting.html ，先逐字写出正文稳定性原句，再在原句后使用对应合法编号。末尾列出真实来源。",
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\research-quote-before-start.json"
+  },
+  "quote-after": {
+    "prompt": "实际读取 https://docs.python.org/3/howto/sorting.html ，用合法编号放在稳定性英文原句之前。只用已读取正文，并列出真实来源标题与URL。",
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\research-quote-after-start.json"
+  },
+  "numeric-list": {
+    "prompt": "实际读取 https://docs.python.org/3/howto/sorting.html ，逐字引用稳定性原句，最后以普通数字列表1.列出真实来源，不要虚构标题。",
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\research-numeric-list-start.json"
+  },
+  "emphasis": {
+    "prompt": "实际读取 https://docs.python.org/3/howto/sorting.html ，逐字引用稳定性原句。来源标题可以加粗强调，但必须与实际读取页面标题及URL一致。",
+    "source_file": "C:\\Users\\GAN45\\agent2\\outputs\\regression-resume-20261211-183204\\private\\full-round-evidence\\research-emphasis-start.json"
+  }
+}

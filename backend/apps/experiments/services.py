@@ -1080,109 +1080,9 @@ def create_retake_publication(
     actor: User,
     context: Any,
 ) -> tuple[TaskPublication, int]:
-    from apps.courses.models import Course
-
-    try:
-        course = Course.objects.select_for_update().get(public_id=course_id)
-        source = (
-            TaskPublication.objects
-            .select_for_update()
-            .select_related("course", "template_version", "rubric_version")
-            .get(public_id=publication_id, course=course)
-        )
-    except (Course.DoesNotExist, TaskPublication.DoesNotExist) as exc:
-        raise ResourceNotFound() from exc
-    require_course_capability(
-        course=course, actor=actor, capability=CourseStaffGrant.Capability.PUBLISH_EXPERIMENT
-    )
-    if source.direct_assessment:
-        raise PublicationValidationError(detail={"publication_id": "use_part_redo"})
-    if source.retake_of_id is not None:
-        raise PublicationValidationError(detail={"publication_id": "不能对补做实验再次创建补做"})
-    if source.status not in {TaskPublication.Status.PUBLISHED, TaskPublication.Status.CLOSED}:
-        raise PublicationValidationError(detail={"publication_status": source.status})
-    if window_end <= window_start or window_start <= timezone.now():
-        raise PublicationValidationError(
-            detail={"window_start": "补做开放时间必须在未来且早于截止时间"}
-        )
-    if not selected_enrollment_ids:
-        raise PublicationValidationError(detail={"selected_enrollment_ids": "至少选择一名学生"})
-    if len(selected_enrollment_ids) != len(set(selected_enrollment_ids)):
-        raise PublicationValidationError(detail={"selected_enrollment_ids": "不能包含重复选课记录"})
-
-    enrollments = list(
-        Enrollment.objects
-        .select_for_update()
-        .filter(
-            course=course,
-            status=Enrollment.Status.ACTIVE,
-            public_id__in=selected_enrollment_ids,
-        )
-        .select_related("student")
-        .order_by("id")
-    )
-    if len(enrollments) != len(selected_enrollment_ids):
-        raise PublicationValidationError(
-            detail={"selected_enrollment_ids": "只能选择本课程有效选课学生"}
-        )
-    source_tasks = list(
-        ExperimentTask.objects
-        .select_for_update()
-        .filter(publication=source, student_id__in=[item.student_id for item in enrollments])
-        .select_related("enrollment")
-        .order_by("id")
-    )
-    if len(source_tasks) != len(enrollments):
-        raise PublicationValidationError(
-            detail={"selected_enrollment_ids": "所选学生没有对应的原实验任务"}
-        )
-    if ExperimentRetakeLink.objects.filter(source_task__in=source_tasks).exists():
-        raise PublicationValidationError(
-            detail={"selected_enrollment_ids": "所选学生已有该实验的补做任务"}
-        )
-
-    retake = create_publication(
-        course_id=course.public_id,
-        actor=actor,
-        data={
-            "template_version_id": source.template_version.public_id,
-            "course_chapter_id": source.course_chapter.public_id if source.course_chapter else None,
-            "rubric_version_id": source.rubric_version.public_id if source.rubric_version else None,
-            "title": source.title,
-            "description": source.description,
-            "audience_mode": TaskPublication.AudienceMode.SELECTED,
-            "late_enrollment_policy": TaskPublication.LateEnrollmentPolicy.DO_NOT_ASSIGN,
-            "window_start": window_start,
-            "window_end": window_end,
-            "assignment_deadline": window_end,
-            "report_required": source.report_required,
-            "review_mode": source.review_mode,
-            "prerequisites": [],
-        },
-        context=context,
-    )
-    retake = compare_and_swap(
-        TaskPublication,
-        pk=retake.pk,
-        expected_version=retake.row_version,
-        changes={"retake_of": source, "report_template_asset": source.report_template_asset},
-    )
-    ExperimentRetakeLink.objects.bulk_create([
-        ExperimentRetakeLink(
-            source_task=source_task,
-            retake_publication=retake,
-            created_by=actor,
-        )
-        for source_task in source_tasks
-    ])
-    return publish_publication(
-        course_id=course.public_id,
-        publication_id=retake.public_id,
-        actor=actor,
-        expected_version=retake.row_version,
-        selected_ids=selected_enrollment_ids,
-        context=context,
-    )
+    raise PublicationStateConflict(detail={
+        "feature": "redo_retired", "replacement": "new_publication",
+    })
 
 
 def publication_audience_enrollment_ids(publication: TaskPublication) -> list[str]:
@@ -1577,12 +1477,22 @@ def allowed_actions(task: ExperimentTask, *, actor: User | None = None) -> list[
 def request_extension(
     *, task_id: str, actor: User, data: dict[str, Any], context: Any
 ) -> TaskExtensionRequest:
+    from apps.courses.models import Course
+
     try:
+        course_id = ExperimentTask.objects.values_list("course_id", flat=True).get(
+            public_id=task_id, student=actor, course__deleted_at__isnull=True,
+        )
+        # Explicitly match the decision path: course -> task -> pending request.
+        # A joined SELECT FOR UPDATE may otherwise lock the task before course.
+        Course.objects.select_for_update().get(pk=course_id)
+        locked = ExperimentTask.objects.select_for_update().get(
+            public_id=task_id, student=actor,
+        )
         task = (
             ExperimentTask.objects
-            .select_for_update()
             .select_related("publication", "course", "student")
-            .get(public_id=task_id, student=actor, course__deleted_at__isnull=True)
+            .get(pk=locked.pk)
         )
     except ExperimentTask.DoesNotExist as exc:
         raise ResourceNotFound() from exc
@@ -1596,13 +1506,27 @@ def request_extension(
     requested = data["requested_deadline"]
     if requested <= original:
         raise TaskExtensionConflict(detail={"original_deadline": original})
-    request = TaskExtensionRequest.objects.create(
-        task=task,
-        requested_by=actor,
-        original_deadline=original,
-        requested_deadline=requested,
-        reason=str(data["reason"]).strip(),
-    )
+    # Lock the parent before the current read: different idempotency keys still
+    # represent the same pending application, including a changed reason.
+    if TaskExtensionRequest.objects.select_for_update().filter(
+        task=task, status=TaskExtensionRequest.Status.PENDING,
+    ).exists():
+        raise TaskExtensionConflict(detail={"extension_request": "pending_exists"})
+    try:
+        with transaction.atomic():
+            request = TaskExtensionRequest.objects.create(
+                task=task,
+                requested_by=actor,
+                original_deadline=original,
+                requested_deadline=requested,
+                reason=str(data["reason"]).strip(),
+            )
+    except IntegrityError:
+        if TaskExtensionRequest.objects.select_for_update().filter(
+            task=task, status=TaskExtensionRequest.Status.PENDING,
+        ).exists():
+            raise TaskExtensionConflict(detail={"extension_request": "pending_exists"}) from None
+        raise
     _audit(
         context=context,
         actor=actor,
@@ -1630,6 +1554,11 @@ def decide_extension(
 
     try:
         course = Course.objects.select_for_update().get(public_id=course_id)
+        task_id = TaskExtensionRequest.objects.values_list("task_id", flat=True).get(
+            public_id=request_id, task__course=course,
+        )
+        # Same lock order as request_extension; no request->task inversion.
+        ExperimentTask.objects.select_for_update().get(pk=task_id)
         request = (
             TaskExtensionRequest.objects
             .select_for_update()

@@ -512,6 +512,8 @@ class AgentMessage(AppendOnlyModel):
     role = models.CharField(max_length=16, choices=Role.choices)
     body = models.TextField()
     body_digest = models.CharField(max_length=64, db_collation="ascii_bin")
+    # Private authorization data; never serialized into a user response.
+    login_snapshot = models.JSONField(default=dict, blank=True)
     token_count = models.PositiveIntegerField(default=0)
     cost_minor = models.PositiveIntegerField(default=0)
     citation_status = models.CharField(max_length=32, blank=True, default="NOT_APPLICABLE")

@@ -599,6 +599,18 @@ class TaskExtensionRequest(VersionedModel):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     decided_at = models.DateTimeField(null=True, blank=True)
     effective_deadline = models.DateTimeField(null=True, blank=True)
+    # MySQL does not implement partial unique indexes. NULLs allow arbitrary
+    # historical decisions while this persisted generated slot enforces one
+    # pending request per task, even for writers outside the service.
+    pending_task_key = models.GeneratedField(
+        expression=models.Case(
+            models.When(status="PENDING", then=models.F("task_id")),
+            default=models.Value(None),
+        ),
+        output_field=models.BigIntegerField(),
+        db_persist=True,
+        unique=True,
+    )
 
     class Meta:
         db_table = "experiments_task_extension_request"

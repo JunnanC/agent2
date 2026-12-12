@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { assessmentPartLabel, assessmentPartsApi, fileApi } from "@edu/api-client";
-import type { AssessmentPart, ReportComment } from "@edu/api-client";
-import { EmptyState, Panel, StatusBadge, useToast } from "@edu/ui";
+import type { ReportComment } from "@edu/api-client";
+import { EmptyState, Panel, useToast } from "@edu/ui";
 import { formatDateTime } from "@/lib/format";
 import { partStatus } from "@/lib/assessment-status";
 import "./assessment-reviews.css";
@@ -77,31 +77,21 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
   const [score, setScore] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [comments, setComments] = useState<ReportComment[] | null>(null);
-  const [part, setPart] = useState<AssessmentPart["kind"] | "">("");
-  const [deadline, setDeadline] = useState("");
-  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const data = report.data;
   const displayedScore = score ?? data?.score ?? data?.ai_review?.score ?? "";
   const displayedFeedback = feedback ?? (data?.status === "GRADED" ? data.feedback : data?.ai_review?.feedback) ?? "";
   const displayedComments = comments ?? (data?.status === "GRADED" ? data.comments : data?.ai_review?.comments) ?? [];
-  const eligible = (parts.data?.parts ?? []).filter((item) =>
-    item.kind !== "PROGRAMMING" || (item.total_questions != null
-      ? item.passed_questions !== item.total_questions : item.status !== "SUBMITTED"),
-  );
-
-  async function save(action: "grade" | "redo") {
+  async function save() {
     setBusy(true);
     try {
-      if (action === "grade" && data?.row_version != null) {
+      if (data?.row_version != null) {
         await assessmentPartsApi.gradeReport(
           courseId, taskId, displayedScore, displayedFeedback, data.row_version,
           direct ? displayedComments : undefined,
         );
         setScore(null); setFeedback(null); setComments(null);
-      } else if (action === "redo" && part && deadline) {
-        await assessmentPartsApi.redo(courseId, taskId, part, new Date(deadline).toISOString(), reason);
-        setDeadline(""); setReason("");
+
       }
       await Promise.all([
         parts.refetch(),
@@ -110,7 +100,7 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
         client.invalidateQueries({ queryKey: ["lab-grade-release", courseId] }),
         client.invalidateQueries({ queryKey: ["course-grade-analysis", courseId] }),
       ]);
-      toast.notify(action === "grade" ? "报告评分已保存" : "补做已开放");
+      toast.notify("报告评分已保存");
     } catch (error) {
       toast.notify(error instanceof Error ? error.message : "保存失败", "error");
     } finally {
@@ -165,7 +155,7 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
         onClick={() => { setScore(data.ai_review!.score ?? ""); setFeedback(data.ai_review!.feedback ?? ""); setComments(data.ai_review!.comments ?? []); }}>采用 AI 建议填入评分</button>}
       {data.released_at && <p>已发布 · {data.signer} · {formatDateTime(data.released_at)}</p>}
       {data.released_at && data.comments?.map((comment, index) => <p key={index}>第 {comment.paragraph} 段 · {comment.text}</p>)}
-      {data.status !== "RETURNED" && !data.released_at && <form className="assessment-review-fields" onSubmit={(event) => { event.preventDefault(); void save("grade"); }}>
+      {data.status !== "RETURNED" && !data.released_at && <form className="assessment-review-fields" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <label>报告评分（上限 {data.score_cap} 分）
           <input className="field" type="number" min="0" max={data.score_cap} step="0.01"
             required value={displayedScore} onChange={(event) => setScore(event.target.value)} />
@@ -203,21 +193,7 @@ function ReportDetail({ courseId, taskId, direct }: { courseId: string; taskId: 
         {direct && data.status === "GRADED" && <p role="status">评分已保存。请在上方“整次实验成绩”中发布，学生才能看到成绩与批阅结果。</p>}
       </form>}
     </section>}
-    {parts.data?.redo_available && eligible.length > 0 && <form className="assessment-review-fields section"
-      onSubmit={(event) => { event.preventDefault(); void save("redo"); }}>
-      <h3>开放补做</h3>
-      <label>补做部分<select className="field" required value={part}
-        onChange={(event) => setPart(event.target.value as AssessmentPart["kind"] | "")}>
-        <option value="">请选择</option>
-        {eligible.map((item) => <option key={item.kind} value={item.kind}>{assessmentPartLabel[item.kind]}</option>)}
-      </select></label>
-      <label>补做截止<input className="field" type="datetime-local" value={deadline} required
-        onChange={(event) => setDeadline(event.target.value)} /></label>
-      <label>补做说明<input className="field" value={reason} maxLength={500}
-        onChange={(event) => setReason(event.target.value)} /></label>
-      {part && <StatusBadge tone="warn">补做成绩上限为该部分满分的 60%</StatusBadge>}
-      <button className="btn" type="submit" disabled={busy}>{part === "REPORT" ? "退回报告并开放补做" : "开放补做"}</button>
-    </form>}
+
     </div>
     </Panel>
   </section>;

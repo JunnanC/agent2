@@ -19,7 +19,7 @@ from apps.core.errors import ResourceNotFound, StateConflict
 from apps.core.idempotency import StoredResponse
 from apps.courses.models import CourseStaffGrant
 from apps.experiments.assessment import _task
-from apps.experiments.assessment_parts import can_start_session, grant_redo, part_scores
+from apps.experiments.assessment_parts import can_start_session, part_scores
 from apps.experiments.assessment_views import AssessmentResponseSerializer
 from apps.experiments.models import ExperimentTask, PartRedo
 from apps.experiments.selectors import publication_for_course, teaching_course
@@ -235,9 +235,7 @@ class AssessmentPartsView(APIView):
             request,
             {
                 "parts": part_scores(task) if can_start_session(task) else [],
-                "redo_available": not task.publication.grades_published_at
-                and task.publication.status in {"PUBLISHED", "CLOSED"}
-                and timezone.now() >= task.publication.window_end,
+                "redo_available": False,
             },
         )
 
@@ -247,16 +245,8 @@ class AssessmentPartsView(APIView):
         parameters=[IDEMPOTENCY_KEY],
     )
     def post(self, request: HttpRequest, course_id: str, task_id: str) -> Response:
-        task = _teaching_task(request, course_id, task_id)
-        serializer = RedoSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        def operation() -> StoredResponse:
-            grant_redo(task=task, actor=request.user, **serializer.validated_data)
-            data = {"parts": part_scores(ExperimentTask.objects.get(pk=task.pk))}
-            return StoredResponse(200, _body(request, data), {})
-
-        return _idempotent(request, payload=serializer.validated_data, operation=operation)
+        _teaching_task(request, course_id, task_id)
+        raise StateConflict(detail={"feature": "redo_retired", "replacement": "new_publication"})
 
 
 class StudentReviewedReportDownloadView(APIView):
