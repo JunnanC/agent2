@@ -237,31 +237,69 @@ it("tracks answers across the choice question list and flushes them before submi
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   fireEvent.click(await screen.findByRole("radio", { name: "后进先出" }));
   await waitFor(() => expect(assessmentApi.saveChoice).toHaveBeenCalledWith("task", "q", ["b"], 1));
-  const scrollToFirst = vi.fn();
-  const scrollToSecond = vi.fn();
-  document.getElementById("choice-q")!.scrollIntoView = scrollToFirst;
-  document.getElementById("choice-q2")!.scrollIntoView = scrollToSecond;
   expect(screen.queryByText(/正确选项/)).toBeNull();
   expect(screen.queryByRole("navigation", { name: "选择题列表" })).not.toBeInTheDocument();
   expect(screen.queryByText("题目导航")).not.toBeInTheDocument();
-  const collapse = screen.getByRole("button", { name: "收起实验指导" });
-  expect(collapse).toHaveAttribute("aria-expanded", "true");
-  fireEvent.click(collapse);
-  expect(document.getElementById("assessment-guidance-content")).not.toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "展开实验指导" }));
-  expect(document.getElementById("assessment-guidance-content")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "第 2 题 · 未作答" }));
-  expect(scrollToSecond).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
-  expect(document.getElementById("choice-q2")).toHaveAttribute("data-current", "true");
+  expect(screen.queryByRole("complementary", { name: "实验指导" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /实验指导|AI 解析/ })).not.toBeInTheDocument();
+  expect(screen.queryByText("答题结果")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "选择题（2 题）", level: 2 })).toBeVisible();
+  expect(screen.getAllByRole("article").map(article => within(article).getByRole("heading", { level: 3 }).textContent))
+    .toEqual(["1.栈 5 分", "2.队列 5 分"]);
   fireEvent.click(screen.getByRole("radio", { name: "随机访问" }));
-  fireEvent.click(screen.getByRole("button", { name: "第 1 题 · 已作答" }));
   expect(screen.getByRole("radio", { name: "后进先出" })).toBeChecked();
   expect(screen.getByText("已作答 2 / 2 题")).toBeInTheDocument();
-  expect(screen.getByText("第 2 题 · 已作答")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "提交选择题卷" }));
   fireEvent.click(await screen.findByRole("button", { name: "确认交卷" }));
   await waitFor(() => expect(assessmentApi.submitChoices).toHaveBeenCalled());
   expect(assessmentApi.submitChoices).toHaveBeenCalledWith("task", { q: 1, q2: 1 }, expect.any(String));
+  client.clear();
+});
+
+it("restores and changes multiple-choice drafts without exposing answers or AI explanations while answering", async () => {
+  const paper = await assessmentApi.get("task");
+  vi.mocked(assessmentApi.get).mockResolvedValueOnce({ ...paper,
+    guidance: "本段指导不应出现在选择题作答页。",
+    questions: [{ ...paper.questions[0], task_type: "MULTI_CHOICE", correct_option_ids: ["b"],
+      explanation: "不能在作答中显示的题解", ai_explanation_available: true }],
+    sections: paper.sections.map(section => ({ ...section, editable: true,
+      questions: [{ id: "q", score: "5", max_score: "5" }] })),
+  } as never);
+  vi.mocked(assessmentApi.choiceDraft).mockResolvedValueOnce({ selected_option_ids: ["a"], row_version: 3 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const first = await screen.findByRole("checkbox", { name: "先进先出" });
+  await waitFor(() => expect(first).toBeChecked());
+  const second = screen.getByRole("checkbox", { name: "后进先出" });
+  fireEvent.click(second);
+  expect(first).toBeChecked();
+  expect(second).toBeChecked();
+  fireEvent.click(first);
+  expect(first).not.toBeChecked();
+  expect(second).toBeChecked();
+  await waitFor(() => expect(assessmentApi.saveChoice).toHaveBeenCalledWith("task", "q", ["b"], 3));
+  expect(screen.getByText("已作答 1 / 1 题")).toBeInTheDocument();
+  expect(screen.queryByText(/本题得分|正确选项|不能在作答中|本段指导/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /解析|实验指导/ })).not.toBeInTheDocument();
+  expect(assessmentApi.explainAnswer).not.toHaveBeenCalled();
+  client.clear();
+});
+
+it("keeps selected answers available for retry after an autosave failure", async () => {
+  vi.mocked(assessmentApi.saveChoice).mockRejectedValueOnce(new Error("保存失败"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const answer = await screen.findByRole("radio", { name: "后进先出" });
+  await waitFor(() => expect(answer).toBeEnabled());
+  fireEvent.click(answer);
+  fireEvent.click(await screen.findByRole("button", { name: "重试保存" }));
+  await waitFor(() => expect(screen.getByText("自动保存：已保存")).toBeInTheDocument());
+  expect(answer).toBeChecked();
+  expect(assessmentApi.saveChoice).toHaveBeenCalledTimes(2);
   client.clear();
 });
 
