@@ -291,6 +291,10 @@ export const timetableApi = {
     request<import("./types").EditableCourseSchedule[]>(`/teaching/courses/${courseId}/timetable`, {
       method: "POST", body: { schedules }, idempotencyKey: newIdempotencyKey(),
     }).then((r) => r.data),
+  deleteCourseSchedule: (courseId: string, scheduleId: string, rowVersion: number) =>
+    request<void>(`/teaching/courses/${courseId}/timetable/${scheduleId}`, {
+      method: "DELETE", ifMatch: rowVersion,
+    }).then((r) => r.data),
   teaching: (query?: { term_id?: string }) => request<TimetableData>("/teaching/timetable", { query }).then((r) => r.data),
   imports: () => request<TimetableImport[]>("/teaching/timetable-imports").then(toList),
   importJob: (jobId: string) => request<TimetableImport>(`/teaching/timetable-imports/${jobId}`).then((r) => r.data),

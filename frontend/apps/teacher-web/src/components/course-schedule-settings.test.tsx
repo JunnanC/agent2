@@ -10,7 +10,7 @@ import { CourseLayout } from "@/app/course-layout";
 import { CourseScheduleSettings } from "./course-schedule-settings";
 
 vi.mock("@edu/api-client", () => ({
-  timetableApi: { teachingCourse: vi.fn(), setCourseScheduleWeeks: vi.fn() },
+  timetableApi: { teachingCourse: vi.fn(), setCourseScheduleWeeks: vi.fn(), addCourseSchedules: vi.fn(), deleteCourseSchedule: vi.fn() },
   teachingApi: { course: vi.fn(), publications: vi.fn() },
 }));
 
@@ -28,6 +28,14 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () { this.open = false; };
   data = { term, can_edit: true, schedules: [first, second] };
   vi.mocked(timetableApi.teachingCourse).mockImplementation(async () => data);
+  vi.mocked(timetableApi.deleteCourseSchedule).mockImplementation(async (_, id) => {
+    data = { ...data, schedules: data.schedules.filter(slot => slot.public_id !== id) };
+  });
+  vi.mocked(timetableApi.addCourseSchedules).mockImplementation(async (_, slots) => {
+    const created = slots.map((slot, index) => ({ ...first, ...slot, public_id: `new-${index}`, row_version: 1 }));
+    data = { ...data, schedules: [...data.schedules, ...created] };
+    return created;
+  });
   vi.mocked(timetableApi.setCourseScheduleWeeks).mockImplementation(async (_, id, weeks) => {
     const saved = { ...data.schedules.find(slot => slot.public_id === id)!, ...weeks, row_version: 4 };
     data = { ...data, schedules: data.schedules.map(slot => slot.public_id === id ? saved : slot) };
@@ -99,10 +107,117 @@ it("shows read-only schedules and an honest empty state", async () => {
   expect(await screen.findByText(/仅课程负责人可修改排课/)).toBeInTheDocument();
   expect(screen.getAllByLabelText("开始周")[0]).toBeDisabled();
   expect(screen.queryByRole("button", { name: "保存此时段" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "删除此时段" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "添加上课时间段" })).not.toBeInTheDocument();
   cleanup();
   client.clear();
   data = { ...data, schedules: [] };
   const emptyClient = setup();
   expect(await screen.findByText(/这门课程还没有上课时段/)).toBeInTheDocument();
   emptyClient.clear();
+});
+
+it("opens the add form above the rows, cancels without posting and creates a slot", async () => {
+  const client = setup();
+  const addButton = await screen.findByRole("button", { name: "添加上课时间段" });
+  fireEvent.click(addButton);
+  let form = within(screen.getByRole("form", { name: "添加上课时间段" }));
+  expect(form.getByLabelText("星期")).toHaveFocus();
+  fireEvent.click(form.getByRole("button", { name: "取消添加" }));
+  expect(timetableApi.addCourseSchedules).not.toHaveBeenCalled();
+  expect(screen.queryByRole("form", { name: "添加上课时间段" })).not.toBeInTheDocument();
+  fireEvent.click(addButton);
+  form = within(screen.getByRole("form", { name: "添加上课时间段" }));
+  fireEvent.change(form.getByLabelText("星期"), { target: { value: "2" } });
+  fireEvent.change(form.getByLabelText("教室"), { target: { value: "教2-301" } });
+  fireEvent.click(form.getByRole("button", { name: "确认添加" }));
+  expect(await screen.findByText("上课时间段已添加，课表已同步更新")).toBeInTheDocument();
+  expect(timetableApi.addCourseSchedules).toHaveBeenCalledWith("course", [{
+    weekday: 2, start_period: 1, end_period: 2, week_start: 1, week_end: 16, week_parity: "ALL", classroom: "教2-301",
+  }]);
+  expect(screen.getByRole("region", { name: "周二第1至2节" })).toBeInTheDocument();
+  expect(screen.queryByRole("form", { name: "添加上课时间段" })).not.toBeInTheDocument();
+  expect(client.getQueryState(keys.teachingTimetable("fall"))?.isInvalidated).toBe(true);
+  client.clear();
+});
+
+it("preserves the add form on conflicts and rejects fractional periods", async () => {
+  vi.mocked(timetableApi.addCourseSchedules).mockRejectedValue(new ApiError({
+    status: 409, url: "/timetable", method: "POST", kind: "conflict",
+    payload: { code: "CONTENT_STATE_CONFLICT", message: "排课重复", detail: { schedule: "上课时间段与已有排课重复" } },
+  }));
+  const client = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "添加上课时间段" }));
+  const form = within(screen.getByRole("form", { name: "添加上课时间段" }));
+  fireEvent.change(form.getByLabelText("开始节次"), { target: { value: "1.5" } });
+  expect(form.getByRole("button", { name: "确认添加" })).toBeDisabled();
+  fireEvent.change(form.getByLabelText("开始节次"), { target: { value: "1" } });
+  fireEvent.change(form.getByLabelText("教室"), { target: { value: "教1-302" } });
+  fireEvent.click(form.getByRole("button", { name: "确认添加" }));
+  expect(await form.findByRole("alert")).toHaveTextContent("上课时间段与已有排课重复");
+  expect(form.getByLabelText("教室")).toHaveValue("教1-302");
+  expect(screen.getAllByRole("region")).toHaveLength(2);
+  client.clear();
+});
+
+it("confirms the exact duplicate slot and deletes only it with its version", async () => {
+  const duplicate = { ...first, public_id: "duplicate", classroom: "", week_parity: "ODD" as const };
+  data = { ...data, schedules: [first, duplicate, second] };
+  const client = setup();
+  const rows = await screen.findAllByRole("region", { name: "周一第1至2节" });
+  fireEvent.click(within(rows[1]!).getByRole("button", { name: "删除此时段" }));
+  let dialog = within(screen.getByRole("dialog", { name: "删除上课时间段" }));
+  expect(dialog.getByText(/教室待定/)).toBeInTheDocument();
+  expect(dialog.getByText(/单周/)).toBeInTheDocument();
+  fireEvent.click(dialog.getByRole("button", { name: "取消" }));
+  expect(timetableApi.deleteCourseSchedule).not.toHaveBeenCalled();
+  fireEvent.click(within(rows[1]!).getByRole("button", { name: "删除此时段" }));
+  dialog = within(screen.getByRole("dialog", { name: "删除上课时间段" }));
+  fireEvent.click(dialog.getByRole("button", { name: "确认删除" }));
+  expect(await screen.findByText("上课时间段已删除，课表已同步更新")).toBeInTheDocument();
+  expect(timetableApi.deleteCourseSchedule).toHaveBeenCalledExactlyOnceWith("course", "duplicate", 3);
+  expect(screen.getAllByRole("region", { name: "周一第1至2节" })).toHaveLength(1);
+  expect(client.getQueryData<CourseTimetableData>(keys.teachingCourseTimetable("course"))?.schedules.map(slot => slot.public_id)).toEqual(["slot-mon", "slot-thu"]);
+  expect(client.getQueryState(keys.teachingTimetable("fall"))?.isInvalidated).toBe(true);
+  client.clear();
+});
+
+it("retains failed deletions and reloads an outdated schedule", async () => {
+  vi.mocked(timetableApi.deleteCourseSchedule).mockRejectedValue(new ApiError({
+    status: 412, url: "/timetable/slot-mon", method: "DELETE", kind: "conflict",
+    payload: { code: "ROW_VERSION_CONFLICT", message: "排课已被修改" },
+  }));
+  const client = setup();
+  const row = within(await screen.findByRole("region", { name: "周一第1至2节" }));
+  fireEvent.change(row.getByLabelText("开始周"), { target: { value: "2" } });
+  fireEvent.click(row.getByRole("button", { name: "删除此时段" }));
+  const dialog = within(screen.getByRole("dialog", { name: "删除上课时间段" }));
+  fireEvent.click(dialog.getByRole("button", { name: "确认删除" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("排课已被修改");
+  expect(row.getByLabelText("开始周")).toHaveValue(2);
+  expect(client.getQueryData<CourseTimetableData>(keys.teachingCourseTimetable("course"))?.schedules).toHaveLength(2);
+  data = { ...data, schedules: [{ ...first, row_version: 4 }, second] };
+  fireEvent.click(dialog.getByRole("button", { name: "重新读取排课" }));
+  await waitFor(() => expect(timetableApi.teachingCourse).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  client.clear();
+});
+
+it("blocks duplicate deletes while pending and allows adding after deleting the last slot", async () => {
+  let finishDelete!: () => void;
+  vi.mocked(timetableApi.deleteCourseSchedule).mockImplementation(() => new Promise<void>(resolve => {
+    finishDelete = () => { data = { ...data, schedules: [] }; resolve(); };
+  }));
+  data = { ...data, schedules: [first] };
+  const client = setup();
+  fireEvent.click(within(await screen.findByRole("region")).getByRole("button", { name: "删除此时段" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "确认删除" }));
+  expect(await dialog.findByRole("button", { name: "处理中…" })).toBeDisabled();
+  expect(dialog.getByRole("button", { name: "取消" })).toBeDisabled();
+  expect(timetableApi.deleteCourseSchedule).toHaveBeenCalledTimes(1);
+  finishDelete();
+  expect(await screen.findByText(/这门课程还没有上课时段/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "添加上课时间段" })).toBeEnabled();
+  client.clear();
 });

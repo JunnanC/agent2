@@ -3,7 +3,6 @@ import { AttachmentReport } from "@/components/attachment-report";
 import { AssetActions } from "@/components/asset-actions";
 import { AnswerExplanation } from "@/components/answer-explanation";
 import { RunPanelToggle } from "@/components/run-panel-toggle";
-import { CourseAgent } from "@/components/course-agent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -739,13 +738,13 @@ function AssessmentPage({ taskId }: { taskId: string }) {
       <p className="assessment-confirmation-message">{confirmation?.message}</p><p>{workspaceFlow ? "提交后锁定本次答案。" : "提交后本次内容不能再修改，已提交的版本会保留在交卷历史里。"}</p>
     </Modal>
     <header className="assessment-header">
-      <div>
-        <p className="assessment-brand">实验教学平台</p>
+      <div className="assessment-header-identity">
+        <h1 className="assessment-brand">实验教学平台</h1>
         {(data.course_title || data.chapter_title) && <p className="assessment-course">
-          {[data.course_title, data.chapter_title].filter(Boolean).join(" / ")}
+          {[data.course_title, data.chapter_title].filter(Boolean).map((title, index) => <span key={index} title={title}>
+            {index > 0 && <span className="assessment-course-separator" aria-hidden="true">/</span>}{title}
+          </span>)}
         </p>}
-        <h1>{data.title || "实验答题"}</h1>
-        {sectionState?.deadline && <p className="assessment-deadline"><Icon name="clock" size={15} /> 本部分截止 {formatDateTime(sectionState.deadline)}</p>}
       </div>
       <div className="assessment-header-actions">
         <Link className="btn assessment-back" to="/experiments" onClick={(event) => {
@@ -755,7 +754,6 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         }}>
           <Icon name="arrow-left" size={16} /> 返回实验列表
         </Link>
-        {data.course_id && <CourseAgent courseId={data.course_id} taskId={taskId} placement="header" />}
       </div>
     </header>
     {receipt && <p role="status" className="assessment-receipt">
