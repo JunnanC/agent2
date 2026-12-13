@@ -136,9 +136,8 @@ class ReleasedGradeExportTests(TestCase):
                 "学号",
                 "学生姓名",
                 "排名",
-                "总评(%)",
-                "实得分",
-                "满分",
+                "学生总分",
+                "总满分",
                 "完成度(%)",
             ]
             self.assertEqual([cell.value for cell in summary[4]], student_header)
@@ -146,8 +145,14 @@ class ReleasedGradeExportTests(TestCase):
                 dict(zip(student_header, values, strict=True))
                 for values in summary.iter_rows(min_row=5, max_row=6, values_only=True)
             ]
-            self.assertEqual(students[0]["满分"], first_max)
-            self.assertEqual({student["学生ID"] for student in students}, {"A", "B"})
+            self.assertEqual(students[0]["总满分"], first_max)
+            self.assertEqual([student["排名"] for student in students], [1, 2])
+            expected_scores = [40, 0] if ids == "P2" else [60, 0]
+            self.assertEqual([student["学生总分"] for student in students], expected_scores)
+            self.assertEqual([student["学生ID"] for student in students], ["A", "B"])
+            self.assertNotIn("总评(%)", [cell.value for row in summary for cell in row])
+            for sheet in workbook:
+                self.assertIsNone(sheet.auto_filter.ref)
             for student in students:
                 sid = student["学生ID"]
                 self.assertEqual(student["学号"], self.student_numbers[sid])
