@@ -471,6 +471,7 @@ body:has(dialog.teacher-dialog-wide[open]) { overflow: hidden; }
 /* Three equal fields plus two 12px gaps fill the form's available width. */
 .teacher-b .course-schedule-form fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border: 0; padding: 0; min-width: 0; }
 .teacher-b .course-schedule-form label { display: grid; gap: 8px; min-width: 0; font-size: 14px; }
+.teacher-b .course-schedule-classroom { grid-column: 1 / -1; }
 .teacher-b .course-schedule-form .field { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
 .teacher-b .course-schedule-save { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; }
 .teacher-b .course-schedule-save .btn.danger { background: transparent; border-color: var(--control); color: #9b3f3f; }

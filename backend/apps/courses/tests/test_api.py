@@ -196,7 +196,9 @@ class CourseApiTests(TestCase):
         data = client.get(path, **headers).json()["data"]
         assert data["can_edit"] is True
         assert data["schedules"][0]["public_id"] == slot.public_id
-        payload = {"week_start": 2, "week_end": 14, "week_parity": "EVEN"}
+        payload = {
+            "week_start": 2, "week_end": 14, "week_parity": "EVEN", "classroom": "实验楼-205",
+        }
         assert client.put(
             f"{path}/{slot.public_id}", payload, content_type="application/json", **headers,
         ).status_code == 428
@@ -223,6 +225,51 @@ class CourseApiTests(TestCase):
         assert response.status_code == 200, response.content
         changed = response.json()["data"]["schedules"][0]
         assert all(changed[key] == value for key, value in payload.items())
+
+    def test_schedule_classroom_edit_clear_and_legacy_week_updates(self) -> None:
+        from .helpers import create_draft_course
+
+        course = create_draft_course(self.teacher)
+        slot = CourseSchedule.objects.create(
+            course=course, weekday=1, start_period=1, end_period=2, week_start=1, week_end=16,
+        )
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        headers = {"HTTP_X_CSRFTOKEN": csrf, "HTTP_X_PORTAL": "TEACHING", **PROXY_HEADERS}
+        path = f"/api/v2/teaching/courses/{course.public_id}/timetable/{slot.public_id}"
+        weeks = {"week_start": 1, "week_end": 16, "week_parity": "ALL"}
+        for classroom, expected in (("  实验楼-205  ", "实验楼-205"), ("教1-303", "教1-303")):
+            response = client.put(
+                path, {**weeks, "classroom": classroom}, content_type="application/json",
+                HTTP_IF_MATCH=f'"{slot.row_version}"', **headers,
+            )
+            assert response.status_code == 200, response.content
+            slot.refresh_from_db()
+            assert slot.classroom == expected
+            assert response.json()["data"]["classroom"] == expected
+        response = client.put(
+            path, {**weeks, "week_end": 15}, content_type="application/json",
+            HTTP_IF_MATCH=f'"{slot.row_version}"', **headers,
+        )
+        assert response.status_code == 200, response.content
+        slot.refresh_from_db()
+        assert slot.classroom == "教1-303" and slot.week_end == 15
+        version = slot.row_version
+        for classroom in ("室" * 129, None):
+            response = client.put(
+                path, {**weeks, "classroom": classroom}, content_type="application/json",
+                HTTP_IF_MATCH=f'"{version}"', **headers,
+            )
+            assert response.status_code == 400, response.content
+        slot.refresh_from_db()
+        assert slot.classroom == "教1-303" and slot.row_version == version
+        response = client.put(
+            path, {**weeks, "classroom": ""}, content_type="application/json",
+            HTTP_IF_MATCH=f'"{version}"', **headers,
+        )
+        assert response.status_code == 200, response.content
+        slot.refresh_from_db()
+        assert slot.classroom == ""
 
     def test_schedule_weeks_validation_permissions_and_duplicate_rollback(self) -> None:
         from .helpers import create_draft_course, create_teacher

@@ -153,6 +153,10 @@ export interface CourseScheduleWeeks {
   week_parity: "ALL" | "ODD" | "EVEN";
 }
 
+export interface CourseScheduleUpdate extends CourseScheduleWeeks {
+  classroom?: string;
+}
+
 export interface CourseScheduleCreate extends CourseScheduleWeeks {
   weekday: number;
   start_period: number;

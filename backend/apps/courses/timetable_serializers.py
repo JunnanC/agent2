@@ -72,6 +72,7 @@ class CourseScheduleWeeksSerializer(serializers.Serializer):
     week_start = serializers.IntegerField(min_value=1, max_value=60)
     week_end = serializers.IntegerField(min_value=1, max_value=60)
     week_parity = serializers.ChoiceField(choices=["ALL", "ODD", "EVEN"])
+    classroom = serializers.CharField(max_length=128, allow_blank=True, required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         start, end, parity = attrs["week_start"], attrs["week_end"], attrs["week_parity"]

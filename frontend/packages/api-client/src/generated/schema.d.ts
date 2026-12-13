@@ -7722,6 +7722,7 @@ export interface components {
          */
         SemesterEnum: "第一学期" | "第二学期" | "短学期";
         CourseScheduleWeeks: {
+            classroom?: string;
             week_start: number;
             week_end: number;
             week_parity: components["schemas"]["WeekParityEnum"];
