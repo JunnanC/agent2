@@ -5,6 +5,7 @@ import { keys } from "@edu/query-keys";
 import { DataTable, FilterBar, PageHeader, Panel, RequestStateView, StatusBadge } from "@edu/ui";
 import { formatDateTime, studentTaskAccess, studentTaskStatus, taskStatusTone } from "@/lib/task-format";
 import { listStudentTasks } from "@/lib/student-tasks";
+import { TaskExtension } from "@/components/task-extension";
 
 const STATUS_FILTERS = [
   { value: "all", label: "全部状态" },
@@ -88,9 +89,12 @@ export function Experiments() {
                   <StatusBadge tone={taskStatusTone(task.status)}>{studentTaskStatus(task)}</StatusBadge>
                 ) },
                 {
-                  key: "actions", header: "", align: "right", width: 150, render: (task) => {
+                  key: "actions", header: "", align: "right", width: 280, render: (task) => {
                     const action = studentTaskAccess(task);
-                    return <Link className={`btn sm${action.taking ? " primary" : ""}`} to={action.href}>{action.label}</Link>;
+                    return <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 8 }}>
+                      <TaskExtension task={task} />
+                      <Link className={`btn sm${action.taking ? " primary" : ""}`} to={action.href}>{action.label}</Link>
+                    </div>;
                   },
                 },
               ]}

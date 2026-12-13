@@ -4835,7 +4835,7 @@ export interface paths {
         get?: never;
         put: operations["api_v2_teaching_courses_timetable_update"];
         post?: never;
-        delete?: never;
+        delete: operations["api_v2_teaching_courses_timetable_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -17204,6 +17204,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimetableScheduleResponse"];
                 };
+            };
+        };
+    };
+    api_v2_teaching_courses_timetable_destroy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                course_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

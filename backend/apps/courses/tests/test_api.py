@@ -21,6 +21,111 @@ PROXY_HEADERS = {
 class CourseApiTests(TestCase):
     password = "ValidPassword!234"
 
+    def test_delete_schedule_syncs_both_timetables_and_preserves_course_members(self) -> None:
+        from apps.core.models import AuditLog
+
+        from .helpers import create_draft_course
+
+        course = create_draft_course(self.teacher)
+        slot = CourseSchedule.objects.create(
+            course=course, weekday=1, start_period=1, end_period=2, week_start=1, week_end=16,
+        )
+        remaining = CourseSchedule.objects.create(
+            course=course, weekday=1, start_period=1, end_period=2, week_start=1, week_end=16,
+            week_parity="ODD", classroom="教2-301",
+        )
+        enrollment = Enrollment.objects.create(
+            course=course, student=self.student, cycle_no=1, status="ACTIVE",
+            applied_at=timezone.now(),
+        )
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        headers = {"HTTP_X_CSRFTOKEN": csrf, "HTTP_X_PORTAL": "TEACHING", **PROXY_HEADERS}
+        base = f"/api/v2/teaching/courses/{course.public_id}/timetable"
+        response = client.delete(
+            f"{base}/{slot.public_id}", HTTP_IF_MATCH=f'"{slot.row_version}"', **headers,
+        )
+        assert response.status_code == 204, response.content
+        slot.refresh_from_db()
+        assert slot.deleted_at is not None and slot.deletion_key == slot.public_id
+        assert slot.row_version == 2
+        assert Course.objects.filter(pk=course.pk, deleted_at__isnull=True).exists()
+        assert Enrollment.objects.filter(pk=enrollment.pk, status="ACTIVE").exists()
+        assert AuditLog.objects.filter(
+            action="course.schedule.delete", target_ref=slot.public_id,
+        ).exists()
+        for path in (base, "/api/v2/teaching/timetable"):
+            response = client.get(path, {"term_id": course.term.public_id}, **headers)
+            assert response.status_code == 200, response.content
+            assert [item["public_id"] for item in response.json()["data"]["schedules"]] == [
+                remaining.public_id,
+            ]
+        student = Client()
+        self._login(student, portal="USER", identifier=self.student.email)
+        response = student.get(
+            "/api/v2/me/timetable", {"term_id": course.term.public_id},
+            HTTP_X_PORTAL="USER", **PROXY_HEADERS,
+        )
+        assert [item["public_id"] for item in response.json()["data"]["schedules"]] == [
+            remaining.public_id,
+        ]
+        assert client.delete(
+            f"{base}/{remaining.public_id}", HTTP_IF_MATCH=f'"{remaining.row_version}"', **headers,
+        ).status_code == 204
+        assert client.get(base, **headers).json()["data"]["schedules"] == []
+        # Deleting does not reserve the slot forever, even across repeated add/delete cycles.
+        for index in range(2):
+            response = client.post(
+                base, {"schedules": [{"weekday": 1, "start_period": 1, "end_period": 2,
+                                      "week_start": 1, "week_end": 16}]},
+                content_type="application/json", HTTP_IDEMPOTENCY_KEY=f"re-add-slot-{index}",
+                **headers,
+            )
+            assert response.status_code == 201, response.content
+            created = response.json()["data"][0]
+            assert client.delete(
+                f'{base}/{created["public_id"]}',
+                HTTP_IF_MATCH=f'"{created["row_version"]}"', **headers,
+            ).status_code == 204
+        assert client.delete(
+            f"{base}/{slot.public_id}", HTTP_IF_MATCH='"2"', **headers,
+        ).status_code == 404
+        assert client.put(
+            f"{base}/{slot.public_id}", {"week_start": 1, "week_end": 10, "week_parity": "ALL"},
+            content_type="application/json", HTTP_IF_MATCH='"2"', **headers,
+        ).status_code == 404
+
+    def test_delete_schedule_rejects_missing_stale_versions_and_wrong_course(self) -> None:
+        from .helpers import create_draft_course, create_teacher
+
+        course = create_draft_course(self.teacher)
+        slot = CourseSchedule.objects.create(course=course, weekday=1, start_period=1, end_period=2)
+        other = create_draft_course(create_teacher(suffix="delete-other"), code="DELETE-OTHER")
+        other_slot = CourseSchedule.objects.create(
+            course=other, weekday=1, start_period=1, end_period=2,
+        )
+        client = Client(enforce_csrf_checks=True)
+        csrf = self._login(client, portal="TEACHING", identifier=self.teacher.email)
+        headers = {"HTTP_X_CSRFTOKEN": csrf, "HTTP_X_PORTAL": "TEACHING", **PROXY_HEADERS}
+        base = f"/api/v2/teaching/courses/{course.public_id}/timetable"
+        path = f"{base}/{slot.public_id}"
+        assert client.delete(path, **headers).status_code == 428
+        assert client.delete(path, HTTP_IF_MATCH="invalid", **headers).status_code == 400
+        assert client.delete(path, HTTP_IF_MATCH='"999"', **headers).status_code == 412
+        assert client.delete(
+            f"{base}/{other_slot.public_id}", HTTP_IF_MATCH='"1"', **headers,
+        ).status_code == 404
+        assert client.delete(
+            f"/api/v2/teaching/courses/{other.public_id}/timetable/{other_slot.public_id}",
+            HTTP_IF_MATCH='"1"', **headers,
+        ).status_code == 403
+        for status in ("CLOSED", "ARCHIVED"):
+            Course.objects.filter(pk=course.pk).update(status=status)
+            assert client.delete(path, HTTP_IF_MATCH='"1"', **headers).status_code == 409
+        slot.refresh_from_db()
+        assert slot.row_version == 1
+        assert CourseSchedule.objects.filter(pk=other_slot.pk).exists()
+
     def test_add_schedules_replays_syncs_students_and_rolls_back_duplicate_batch(self) -> None:
         from .helpers import create_draft_course, create_teacher
 

@@ -24,6 +24,7 @@ from ..timetable_services import (
     assign_administrative_class_member,
     create_administrative_class,
     create_timetable_import_job,
+    delete_course_schedule,
     execute_timetable_import,
     start_timetable_import,
     update_timetable_import_mapping,
@@ -42,6 +43,42 @@ def workbook_bytes(headers: list[str], values: list[str]) -> bytes:
 
 
 class TimetableImportTests(TestCase):
+    def test_deleted_teacher_slot_can_be_reimported_without_reusing_history(self) -> None:
+        context = ActorContext(self.teacher.public_id, "TEACHING", "d" * 32)
+        original_id = ""
+        for attempt in range(2):
+            job = self._job(
+                kind=TimetableImportJob.Kind.TEACHER,
+                filename=f"reimport-{attempt}.xlsx",
+                headers=[
+                    "教务教学班编号", "课程名称", "星期", "开始节次", "结束节次",
+                    "开始周", "结束周",
+                ],
+                values=["REIMPORT-1", "程序设计", "周一", "1", "2", "1", "16"],
+            )
+            job = update_timetable_import_mapping(
+                job_id=job.public_id, actor=self.teacher, kind=job.kind, mapping=job.mapping,
+            )
+            job = start_timetable_import(job_id=job.public_id, actor=self.teacher, kind=job.kind)
+            execute_timetable_import(
+                job_id=job.public_id, actor=self.teacher, kind=job.kind, context=context,
+            )
+            schedule = CourseSchedule.objects.get(
+                course__timetable_code="REIMPORT-1", deleted_at__isnull=True,
+            )
+            if attempt == 0:
+                original_id = schedule.public_id
+                delete_course_schedule(
+                    course_id=schedule.course.public_id, schedule_id=schedule.public_id,
+                    actor=self.teacher, expected_version=schedule.row_version, context=context,
+                )
+        assert schedule.public_id != original_id
+        assert CourseSchedule.objects.filter(course=schedule.course).count() == 2
+        assert CourseSchedule.objects.filter(
+            public_id=original_id, deleted_at__isnull=False,
+        ).exists()
+        assert Course.objects.filter(timetable_code="REIMPORT-1").count() == 1
+
     def test_mapping_can_update_calendar_before_confirming_an_uploaded_workbook(self) -> None:
         from ..academic_calendar import AcademicCalendarSerializer
 

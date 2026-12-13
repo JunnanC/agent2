@@ -5,7 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { assessmentApi } from "@edu/api-client";
 import { ToastProvider } from "@edu/ui";
 import { AssessmentWorkbench } from "./assessment";
-vi.mock("@/components/course-agent", () => ({ CourseAgent: ({ courseId, taskId }: { courseId: string; taskId: string }) => <button type="button" aria-label="实验助手">{courseId}:{taskId}</button> }));
+import { CourseAgent } from "@/components/course-agent";
+vi.mock("@/components/course-agent", () => ({ CourseAgent: vi.fn(() => <button type="button" aria-label="实验助手">实验助手</button>) }));
 
 vi.mock("@edu/ui", async original => ({
   ...await original<typeof import("@edu/ui")>(),
@@ -41,15 +42,57 @@ vi.mock("@edu/api-client", () => ({ labAssessmentApi: { publishedGrade: vi.fn(as
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("keeps the experiment assistant available in the answering workbench", async () => {
+it.each(["choice", "programming", "report"])("does not mount an assistant and returns to the experiment list in the %s answering workbench", async (content) => {
+  const choice = content === "choice";
+  vi.mocked(assessmentApi.get).mockResolvedValueOnce({
+    task_id: "task", course_id: "course-1", report_required: content === "report",
+    questions: choice ? [{ id: "q", title: "栈", description: "访问顺序", task_type: "SINGLE_CHOICE",
+      options: [{ id: "a", text: "先进先出" }, { id: "b", text: "后进先出" }] }]
+      : [{ id: "p", title: "编程题", task_type: "PROGRAMMING", description: "实现栈", instructions: "",
+          allowed_languages: ["python"], selected_language: "python", starter_files: {}, limits: {}, samples: [] }],
+    sections: [{ kind: choice ? "CHOICE" : "PROGRAMMING", status: "NOT_SUBMITTED", editable: true,
+      deadline: "2099-01-01T00:00:00Z" }],
+    server_time: new Date().toISOString(), all_submitted: false,
+  } as never);
+  if (!choice) vi.mocked(assessmentApi.codeDraft).mockResolvedValueOnce({
+    files: { "main.py": "print(1)" }, row_version: 1, language: "python",
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
-    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /><Route path="/experiments" element={<h1>我的实验</h1>} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
-  expect(await screen.findByRole("button", { name: "实验助手" })).toHaveTextContent("course-1:task");
-  const actions = screen.getByRole("link", { name: "返回实验详情" }).closest(".assessment-header-actions");
+  const back = await screen.findByRole("link", { name: "返回实验列表" });
+  expect(back).toHaveAttribute("href", "/experiments");
+  if (!choice) await screen.findByRole("textbox", { name: "代码 main.py" });
+  if (content === "report") await screen.findByRole("heading", { name: "实验总报告" });
+  const actions = back.closest(".assessment-header-actions");
   expect(actions).not.toBeNull();
-  expect(within(actions as HTMLElement).getByRole("button", { name: "实验助手" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /课程助手|实验助手|学习助手/ })).not.toBeInTheDocument();
+  expect(CourseAgent).not.toHaveBeenCalled();
+  fireEvent.click(back);
+  expect(await screen.findByRole("heading", { name: "我的实验" })).toBeVisible();
+  client.clear();
+});
+
+it("返回实验列表前保存作答，保存失败时留在答题页面", async () => {
+  const originalSave = vi.mocked(assessmentApi.saveChoice).getMockImplementation()!;
+  vi.mocked(assessmentApi.saveChoice).mockRejectedValue(new Error("offline"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} />
+      <Route path="/experiments" element={<h1>我的实验</h1>} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const option = await screen.findByRole("radio", { name: /后进先出/ });
+  await waitFor(() => expect(option).toBeEnabled());
+  fireEvent.click(option);
+  fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
+  expect(await screen.findByText("请先处理未保存内容或版本冲突")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "我的实验" })).not.toBeInTheDocument();
+  expect(option).toBeChecked();
+  vi.mocked(assessmentApi.saveChoice).mockImplementation(originalSave);
+  fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
+  expect(await screen.findByRole("heading", { name: "我的实验" })).toBeVisible();
+  expect(assessmentApi.saveChoice).toHaveBeenLastCalledWith("task", "q", ["b"], 1);
   client.clear();
 });
 
@@ -218,31 +261,69 @@ it("tracks answers across the choice question list and flushes them before submi
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   fireEvent.click(await screen.findByRole("radio", { name: "后进先出" }));
   await waitFor(() => expect(assessmentApi.saveChoice).toHaveBeenCalledWith("task", "q", ["b"], 1));
-  const scrollToFirst = vi.fn();
-  const scrollToSecond = vi.fn();
-  document.getElementById("choice-q")!.scrollIntoView = scrollToFirst;
-  document.getElementById("choice-q2")!.scrollIntoView = scrollToSecond;
   expect(screen.queryByText(/正确选项/)).toBeNull();
   expect(screen.queryByRole("navigation", { name: "选择题列表" })).not.toBeInTheDocument();
   expect(screen.queryByText("题目导航")).not.toBeInTheDocument();
-  const collapse = screen.getByRole("button", { name: "收起实验指导" });
-  expect(collapse).toHaveAttribute("aria-expanded", "true");
-  fireEvent.click(collapse);
-  expect(document.getElementById("assessment-guidance-content")).not.toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "展开实验指导" }));
-  expect(document.getElementById("assessment-guidance-content")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "第 2 题 · 未作答" }));
-  expect(scrollToSecond).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
-  expect(document.getElementById("choice-q2")).toHaveAttribute("data-current", "true");
+  expect(screen.queryByRole("complementary", { name: "实验指导" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /实验指导|AI 解析/ })).not.toBeInTheDocument();
+  expect(screen.queryByText("答题结果")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "选择题（2 题）", level: 2 })).toBeVisible();
+  expect(screen.getAllByRole("article").map(article => within(article).getByRole("heading", { level: 3 }).textContent))
+    .toEqual(["1.栈 5 分", "2.队列 5 分"]);
   fireEvent.click(screen.getByRole("radio", { name: "随机访问" }));
-  fireEvent.click(screen.getByRole("button", { name: "第 1 题 · 已作答" }));
   expect(screen.getByRole("radio", { name: "后进先出" })).toBeChecked();
   expect(screen.getByText("已作答 2 / 2 题")).toBeInTheDocument();
-  expect(screen.getByText("第 2 题 · 已作答")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "提交选择题卷" }));
   fireEvent.click(await screen.findByRole("button", { name: "确认交卷" }));
   await waitFor(() => expect(assessmentApi.submitChoices).toHaveBeenCalled());
   expect(assessmentApi.submitChoices).toHaveBeenCalledWith("task", { q: 1, q2: 1 }, expect.any(String));
+  client.clear();
+});
+
+it("restores and changes multiple-choice drafts without exposing answers or AI explanations while answering", async () => {
+  const paper = await assessmentApi.get("task");
+  vi.mocked(assessmentApi.get).mockResolvedValueOnce({ ...paper,
+    guidance: "本段指导不应出现在选择题作答页。",
+    questions: [{ ...paper.questions[0], task_type: "MULTI_CHOICE", correct_option_ids: ["b"],
+      explanation: "不能在作答中显示的题解", ai_explanation_available: true }],
+    sections: paper.sections.map(section => ({ ...section, editable: true,
+      questions: [{ id: "q", score: "5", max_score: "5" }] })),
+  } as never);
+  vi.mocked(assessmentApi.choiceDraft).mockResolvedValueOnce({ selected_option_ids: ["a"], row_version: 3 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const first = await screen.findByRole("checkbox", { name: "先进先出" });
+  await waitFor(() => expect(first).toBeChecked());
+  const second = screen.getByRole("checkbox", { name: "后进先出" });
+  fireEvent.click(second);
+  expect(first).toBeChecked();
+  expect(second).toBeChecked();
+  fireEvent.click(first);
+  expect(first).not.toBeChecked();
+  expect(second).toBeChecked();
+  await waitFor(() => expect(assessmentApi.saveChoice).toHaveBeenCalledWith("task", "q", ["b"], 3));
+  expect(screen.getByText("已作答 1 / 1 题")).toBeInTheDocument();
+  expect(screen.queryByText(/本题得分|正确选项|不能在作答中|本段指导/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /解析|实验指导/ })).not.toBeInTheDocument();
+  expect(assessmentApi.explainAnswer).not.toHaveBeenCalled();
+  client.clear();
+});
+
+it("keeps selected answers available for retry after an autosave failure", async () => {
+  vi.mocked(assessmentApi.saveChoice).mockRejectedValueOnce(new Error("保存失败"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const answer = await screen.findByRole("radio", { name: "后进先出" });
+  await waitFor(() => expect(answer).toBeEnabled());
+  fireEvent.click(answer);
+  fireEvent.click(await screen.findByRole("button", { name: "重试保存" }));
+  await waitFor(() => expect(screen.getByText("自动保存：已保存")).toBeInTheDocument());
+  expect(answer).toBeChecked();
+  expect(assessmentApi.saveChoice).toHaveBeenCalledTimes(2);
   client.clear();
 });
 

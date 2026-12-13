@@ -66,11 +66,14 @@ export function TestLabEnvironment({ courseId, environmentId, publicationId }: {
   </div>;
 }
 
-export function LabEnvironments({ courseId, onClose }: { courseId: string; onClose: () => void }) {
+export function LabEnvironments({ courseId, onClose, createOnly = false, onCreated }: {
+  courseId: string; onClose: () => void; createOnly?: boolean;
+  onCreated?: (environment: LabEnvironmentInput & { public_id: string }) => void;
+}) {
   const toast = useToast();
   const course = useQuery({ queryKey: keys.teachingCourse(courseId), queryFn: () => teachingApi.course(courseId) });
   const [target, setTarget] = useState<LabEnvironment | undefined>();
-  const [form, setForm] = useState<LabEnvironmentInput | null>(null);
+  const [draft, setForm] = useState<LabEnvironmentInput | null>(null);
   const [fieldErrors, setFieldErrors] = useState<LabEnvironmentFieldErrors>({});
   const environments = useQuery({
     queryKey: ["lab-environments", courseId],
@@ -79,16 +82,23 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
   });
   const save = useMutation({
     mutationFn: (input: LabEnvironmentInput) => labAssessmentApi.saveEnvironment(courseId, input, target),
-    onSuccess: () => {
+    onSuccess: (saved, input) => {
       toast.notify("实验环境已保存");
       setForm(null);
       setTarget(undefined);
       setFieldErrors({});
+      if (!target) onCreated?.({ ...input, public_id: saved.public_id });
       void environments.refetch();
+      if (createOnly) onClose();
     },
     onError: (error) => { setFieldErrors(serverFieldErrors(error)); toast.notify(apiErrorMessage(error), "error"); },
   });
   const data = environments.data;
+  const form = draft ?? (createOnly && data ? {
+    ...baseline, runtime_adapter_id: data.adapters[0]?.public_id ?? "",
+    image_id: data.images[0]?.public_id ?? "",
+  } : null);
+  const close = () => { if (!save.isPending) onClose(); };
 
   function open(item?: LabEnvironment, copy = false) {
     setTarget(copy ? undefined : item);
@@ -102,26 +112,30 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
   }
   const field = <K extends keyof LabEnvironmentInput>(key: K, value: LabEnvironmentInput[K]) => {
     setFieldErrors((current) => { const next = { ...current }; delete next[key as LabEnvironmentField]; return next; });
-    setForm((current) => current ? { ...current, [key]: value } : current);
+    setForm((current) => {
+      const previous = current ?? form;
+      return previous ? { ...previous, [key]: value } : current;
+    });
   };
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!form) return;
+    if (!form || save.isPending) return;
     const errors = validateLabEnvironment(form);
     setFieldErrors(errors);
     if (!Object.keys(errors).length) save.mutate(form);
   }
 
-  return <Modal open wide title={course.data?.title ? `${course.data.title} · 实验环境` : "实验环境"} onClose={onClose}
-    actions={<button className="btn" type="button" onClick={onClose}>关闭</button>}>
+  return <Modal open wide title={createOnly ? "创建实验环境" : course.data?.title ? `${course.data.title} · 实验环境` : "实验环境"} onClose={close}
+    actions={createOnly ? !form && <button className="btn" type="button" onClick={close}>取消</button>
+      : <button className="btn" type="button" disabled={save.isPending} onClick={close}>关闭</button>}>
     <div className="lab-form">
-      {!form && <div className="page-actions"><button className="btn primary" type="button" onClick={() => open()}>新建环境</button></div>}
+      {!form && !createOnly && <div className="page-actions"><button className="btn primary" type="button" onClick={() => open()}>新建环境</button></div>}
       {environments.isPending && <p role="status">正在读取实验环境…</p>}
       {environments.isError && <p role="alert">无法读取实验环境。 <button type="button" className="btn" onClick={() => void environments.refetch()}>重试</button></p>}
       {form && <Panel title={<h3>{target ? "编辑环境" : "新建环境"}</h3>}>
         <form className="lab-form" onSubmit={submit} noValidate>
-          <div className="lab-fields">
+          <fieldset className="lab-fields lab-environment-fields" aria-label="实验环境配置" disabled={save.isPending}>
             <label htmlFor="lab-environment-name">环境名称<input id="lab-environment-name" className="field" value={form.name} maxLength={120}
               aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "lab-environment-name-error" : undefined}
               onChange={(event) => field("name", event.target.value)} /></label>
@@ -152,14 +166,14 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
               aria-invalid={Boolean(fieldErrors.memory_mb)} aria-describedby={fieldErrors.memory_mb ? "lab-memory-error" : undefined}
               value={form.memory_mb} onChange={(event) => field("memory_mb", Number(event.target.value))} /></label>
             {fieldErrors.memory_mb && <p id="lab-memory-error" className="field-error" role="alert">{fieldErrors.memory_mb}</p>}
-          </div>
+          </fieldset>
           <div className="page-actions">
-            <button type="button" className="btn" onClick={() => setForm(null)}>取消</button>
-            <button type="submit" className="btn primary" disabled={save.isPending}>保存环境</button>
+            <button type="button" className="btn" disabled={save.isPending} onClick={() => createOnly ? close() : setForm(null)}>取消</button>
+            <button type="submit" className="btn primary" disabled={save.isPending}>{save.isPending ? "保存中…" : "保存环境"}</button>
           </div>
         </form>
       </Panel>}
-      {data && <div className="table-wrap">
+      {data && !createOnly && <div className="table-wrap">
         <table className="table">
           <thead><tr><th>环境</th><th>实际用量</th><th>教学班实验</th><th>操作</th></tr></thead>
           <tbody>
@@ -178,8 +192,8 @@ export function LabEnvironments({ courseId, onClose }: { courseId: string; onClo
               <td data-wrap>{item.experiments.map((experiment) => <div key={experiment.publication_id}>
                 <Link to={`/courses/${experiment.course_id}/publishing/${experiment.publication_id}/reviews?direct=1`} onClick={onClose}>{experiment.title}</Link>
               </div>)}{!item.experiments.length && "—"}</td>
-              <td className="table-actions"><button className="btn sm" type="button" onClick={() => open(item)}>编辑</button>
-                <button className="btn sm" type="button" onClick={() => open(item, true)}>复制</button>
+              <td className="table-actions"><button className="btn sm" type="button" disabled={save.isPending} onClick={() => open(item)}>编辑</button>
+                <button className="btn sm" type="button" disabled={save.isPending} onClick={() => open(item, true)}>复制</button>
                 <TestLabEnvironment courseId={courseId} environmentId={item.public_id} />
               </td>
             </tr>)}
