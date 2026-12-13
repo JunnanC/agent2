@@ -5744,7 +5744,7 @@ export interface components {
         };
         GradeExportData: {
             filename: string;
-            csv: string;
+            content_base64: string;
         };
         GradeExportResponse: {
             data: components["schemas"]["GradeExportData"];
