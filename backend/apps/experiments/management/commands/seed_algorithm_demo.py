@@ -378,7 +378,7 @@ class Command(BaseCommand):
 
         for weekday, start_period, end_period, classroom in content.COURSE_SCHEDULES:
             if not CourseSchedule.objects.filter(
-                course=course, weekday=weekday, start_period=start_period
+                course=course, weekday=weekday, start_period=start_period, deleted_at__isnull=True,
             ).exists():
                 CourseSchedule.objects.create(
                     course=course,

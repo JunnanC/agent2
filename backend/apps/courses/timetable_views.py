@@ -53,6 +53,7 @@ from .timetable_services import (
     assign_administrative_class_member,
     create_administrative_class,
     create_timetable_import_job,
+    delete_course_schedule,
     end_administrative_class_membership,
     start_timetable_import,
     timetable_import_data,
@@ -239,7 +240,9 @@ def _term_timetable(
     total = courses.count() if page else None
     class_rows = list(courses[page.offset : page.offset + page.page_size] if page else courses)
     schedules = (
-        CourseSchedule.objects.filter(course_id__in=[course.pk for course in class_rows])
+        CourseSchedule.objects.filter(
+            course_id__in=[course.pk for course in class_rows], deleted_at__isnull=True,
+        )
         .select_related("course__term", "course__owner")
         .order_by("weekday", "start_period", "course__title", "pk")
     )
@@ -366,7 +369,9 @@ class TeachingCourseTimetableView(APIView):
     def get(self, request: HttpRequest, course_id: str) -> Response:
         course = visible_course(actor=request.user, portal="TEACHING", course_id=course_id)
         require_course_capability(course=course, actor=request.user, capability="VIEW_PROGRESS")
-        schedules = CourseSchedule.objects.filter(course=course).order_by("weekday", "start_period")
+        schedules = CourseSchedule.objects.filter(
+            course=course, deleted_at__isnull=True,
+        ).order_by("weekday", "start_period")
         return _response(
             request,
             {
@@ -406,6 +411,20 @@ class TeachingCourseTimetableView(APIView):
 
 class TeachingCourseScheduleWeeksView(APIView):
     permission_classes = [IsTeachingPortal]
+
+    @extend_schema(
+        request=None, responses={204: None},
+        parameters=[OpenApiParameter("If-Match", str, location="header", required=True)],
+    )
+    def delete(self, request: HttpRequest, course_id: str, schedule_id: str) -> Response:
+        from .views import _context
+
+        delete_course_schedule(
+            course_id=course_id, schedule_id=schedule_id, actor=request.user,
+            expected_version=parse_if_match(request.headers.get("If-Match")),
+            context=_context(request),
+        )
+        return Response(status=204)
 
     @extend_schema(
         request=CourseScheduleWeeksSerializer, responses={200: TimetableScheduleResponseSerializer},

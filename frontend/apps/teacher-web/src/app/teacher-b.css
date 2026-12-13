@@ -455,6 +455,10 @@ body:has(dialog.teacher-dialog-wide[open]) { overflow: hidden; }
 }
 
 .teacher-b .course-schedule-settings { display: grid; gap: 12px; }
+.teacher-b .course-schedule-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.teacher-b .course-schedule-toolbar p { margin: 0; }
+.teacher-b .course-schedule-toolbar .btn { flex-shrink: 0; }
+.teacher-b .course-schedule-add fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .teacher-b .course-schedule-add, .teacher-b .course-schedule-editor-list { display: grid; gap: 12px; }
 .teacher-b .course-schedule-add { padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
 .teacher-b .course-schedule-add h3 { margin: 0; }
@@ -468,8 +472,12 @@ body:has(dialog.teacher-dialog-wide[open]) { overflow: hidden; }
 .teacher-b .course-schedule-form fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border: 0; padding: 0; min-width: 0; }
 .teacher-b .course-schedule-form label { display: grid; gap: 8px; min-width: 0; font-size: 14px; }
 .teacher-b .course-schedule-form .field { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
-.teacher-b .course-schedule-save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.teacher-b .course-schedule-save { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; }
+.teacher-b .course-schedule-save .btn.danger { background: transparent; border-color: var(--control); color: #9b3f3f; }
+.teacher-b .course-schedule-save .btn.danger:hover:not(:disabled) { background: #f9eeee; border-color: #9b3f3f; }
 @media (width <= 640px) {
+  .teacher-b .course-schedule-toolbar { flex-direction: column; align-items: flex-start; }
+  .teacher-b :is(.course-schedule-toolbar, .course-schedule-add) :is(input, select, button) { min-height: 44px; }
   .teacher-b .course-schedule-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .teacher-b .course-schedule-form :is(input, select, button) { min-height: 44px; }
 }
