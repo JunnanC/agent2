@@ -3,7 +3,6 @@ import { AttachmentReport } from "@/components/attachment-report";
 import { AssetActions } from "@/components/asset-actions";
 import { AnswerExplanation } from "@/components/answer-explanation";
 import { RunPanelToggle } from "@/components/run-panel-toggle";
-import { CourseAgent } from "@/components/course-agent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -755,7 +754,6 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         }}>
           <Icon name="arrow-left" size={16} /> 返回实验详情
         </Link>
-        {data.course_id && <CourseAgent courseId={data.course_id} taskId={taskId} placement="header" />}
       </div>
     </header>
     {receipt && <p role="status" className="assessment-receipt">

@@ -5,7 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { assessmentApi } from "@edu/api-client";
 import { ToastProvider } from "@edu/ui";
 import { AssessmentWorkbench } from "./assessment";
-vi.mock("@/components/course-agent", () => ({ CourseAgent: ({ courseId, taskId }: { courseId: string; taskId: string }) => <button type="button" aria-label="实验助手">{courseId}:{taskId}</button> }));
+import { CourseAgent } from "@/components/course-agent";
+vi.mock("@/components/course-agent", () => ({ CourseAgent: vi.fn(() => <button type="button" aria-label="实验助手">实验助手</button>) }));
 
 vi.mock("@edu/ui", async original => ({
   ...await original<typeof import("@edu/ui")>(),
@@ -41,15 +42,33 @@ vi.mock("@edu/api-client", () => ({ labAssessmentApi: { publishedGrade: vi.fn(as
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("keeps the experiment assistant available in the answering workbench", async () => {
+it.each(["choice", "programming", "report"])("does not mount an assistant in the %s answering workbench", async (content) => {
+  const choice = content === "choice";
+  vi.mocked(assessmentApi.get).mockResolvedValueOnce({
+    task_id: "task", course_id: "course-1", report_required: content === "report",
+    questions: choice ? [{ id: "q", title: "栈", description: "访问顺序", task_type: "SINGLE_CHOICE",
+      options: [{ id: "a", text: "先进先出" }, { id: "b", text: "后进先出" }] }]
+      : [{ id: "p", title: "编程题", task_type: "PROGRAMMING", description: "实现栈", instructions: "",
+          allowed_languages: ["python"], selected_language: "python", starter_files: {}, limits: {}, samples: [] }],
+    sections: [{ kind: choice ? "CHOICE" : "PROGRAMMING", status: "NOT_SUBMITTED", editable: true,
+      deadline: "2099-01-01T00:00:00Z" }],
+    server_time: new Date().toISOString(), all_submitted: false,
+  } as never);
+  if (!choice) vi.mocked(assessmentApi.codeDraft).mockResolvedValueOnce({
+    files: { "main.py": "print(1)" }, row_version: 1, language: "python",
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
     <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
-  expect(await screen.findByRole("button", { name: "实验助手" })).toHaveTextContent("course-1:task");
-  const actions = screen.getByRole("link", { name: "返回实验详情" }).closest(".assessment-header-actions");
+  const back = await screen.findByRole("link", { name: "返回实验详情" });
+  expect(back).toHaveAttribute("href", "/experiments/task");
+  if (!choice) await screen.findByRole("textbox", { name: "代码 main.py" });
+  if (content === "report") await screen.findByRole("heading", { name: "实验总报告" });
+  const actions = back.closest(".assessment-header-actions");
   expect(actions).not.toBeNull();
-  expect(within(actions as HTMLElement).getByRole("button", { name: "实验助手" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /课程助手|实验助手|学习助手/ })).not.toBeInTheDocument();
+  expect(CourseAgent).not.toHaveBeenCalled();
   client.clear();
 });
 
