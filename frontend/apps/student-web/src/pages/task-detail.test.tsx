@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { assessmentApi, taskApi } from "@edu/api-client";
@@ -35,6 +35,8 @@ it("提供轻量答题入口", async () => {
   expect(screen.getByRole("heading", { name: fixture.title, level: 1 })).toBeVisible();
   expect(screen.queryByText("学生门户")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "返回教学班" })).toHaveAttribute("href", "/courses/course-1");
+  expect(screen.queryByRole("button", { name: "申请延期" })).not.toBeInTheDocument();
+  expect(taskApi.extensions).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
   expect(await screen.findByRole("heading", { name: "我的实验" })).toBeVisible();
 });
@@ -67,68 +69,4 @@ it("旧格式任务提示重新发布", async () => {
   show();
   expect(await screen.findByText(/此任务使用已停用的工作区格式/)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "进入实验答题" })).not.toBeInTheDocument();
-});
-it("保留版本检查的延期申请", async () => {
-  vi.mocked(taskApi.requestExtension).mockResolvedValue({});
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "申请延期" }));
-  fireEvent.change(screen.getByLabelText("申请原因"), { target: { value: "需要更多时间" } });
-  expect(screen.getByRole("button", { name: "提交延期申请" })).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("申请延期至"), { target: { value: "2099-01-02T12:00" } });
-  fireEvent.click(screen.getByRole("button", { name: "提交延期申请" }));
-  await waitFor(() => expect(taskApi.requestExtension).toHaveBeenCalledWith("task-1", {
-    reason: "需要更多时间", requested_deadline: new Date("2099-01-02T12:00").toISOString(),
-  }, "2"));
-});
-
-it("显示已有待审核延期并阻止重复申请", async () => {
-  vi.mocked(taskApi.extensions).mockResolvedValue([{
-    public_id: "extension-1", task_id: "task-1", student_name: "学生", student_number: "",
-    publication_title: "算法实验", created_at: "2026-01-01T00:00:00Z", requested_by: "student",
-    original_deadline: "2026-01-02T00:00:00Z", requested_deadline: "2099-01-02T12:00:00Z",
-    reason: "需要更多时间", status: "PENDING", effective_deadline: null, row_version: 1, decisions: [],
-  }] as never);
-  show();
-  expect(await screen.findByText(/延期申请待审核/)).toBeVisible();
-  expect(screen.getByText(/申请至/)).toHaveTextContent("1 月 2 日");
-  expect(screen.getByText(/原因：需要更多时间/)).toBeVisible();
-  expect(screen.queryByRole("button", { name: "申请延期" })).not.toBeInTheDocument();
-});
-
-it("保留批准和拒绝历史、申请原因及教师备注", async () => {
-  const record = {
-    public_id: "approved", status: "APPROVED", requested_deadline: "2099-01-10T12:00:00Z",
-    effective_deadline: "2099-01-08T12:00:00Z", original_deadline: "2099-01-02T12:00:00Z",
-    created_at: "2026-12-07T10:00:00Z", reason: "补充实验结果",
-    decisions: [{ public_id: "approval", decision: "APPROVE", reason: "同意延长至周五", created_at: "2026-12-07T11:00:00Z" }],
-  };
-  vi.mocked(taskApi.extensions).mockResolvedValue([
-    record,
-    { ...record, public_id: "rejected", status: "REJECTED", reason: "再次申请", effective_deadline: null,
-      decisions: [{ public_id: "rejection", decision: "REJECT", reason: "请按已延长期限完成", created_at: "2026-12-07T12:00:00Z" }] },
-    { ...record, public_id: "cancelled", status: "CANCELLED", decisions: [] },
-  ] as never);
-  vi.mocked(taskApi.detail).mockResolvedValue({ ...fixture, effective_deadline: "2099-01-08T12:00:00Z" } as never);
-  show();
-  const history = within(await screen.findByRole("region", { name: "延期申请记录" }));
-  expect(history.getByText("延期申请已批准")).toBeVisible();
-  expect(history.getByText("延期申请已拒绝")).toBeVisible();
-  expect(history.getByText("延期申请已取消")).toBeVisible();
-  expect(history.getAllByRole("listitem")).toHaveLength(3);
-  expect(within(history.getAllByRole("listitem")[0]!).getByText(/申请原因：补充实验结果/)).toBeVisible();
-  expect(history.getByText(/教师备注：同意延长至周五/)).toBeVisible();
-  expect(history.getByText(/教师备注：请按已延长期限完成/)).toBeVisible();
-  expect(history.getByText(/本次批准至/)).toHaveTextContent("1 月 8 日");
-  expect(screen.getByText(/^开放/)).toHaveTextContent("截止 1 月 8 日");
-  expect(screen.getByRole("button", { name: "申请延期" })).toBeEnabled();
-});
-
-it("延期记录加载失败时可重试，加载成功前不能重复申请", async () => {
-  vi.mocked(taskApi.extensions).mockRejectedValueOnce(new Error("记录读取失败"));
-  show();
-  expect(await screen.findByText("无法读取延期申请")).toBeVisible();
-  expect(screen.getByRole("button", { name: "申请延期" })).toBeDisabled();
-  vi.mocked(taskApi.extensions).mockResolvedValue([]);
-  fireEvent.click(screen.getByRole("button", { name: "重试" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "申请延期" })).toBeEnabled());
 });

@@ -42,7 +42,7 @@ vi.mock("@edu/api-client", () => ({ labAssessmentApi: { publishedGrade: vi.fn(as
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it.each(["choice", "programming", "report"])("does not mount an assistant in the %s answering workbench", async (content) => {
+it.each(["choice", "programming", "report"])("does not mount an assistant and returns to the experiment list in the %s answering workbench", async (content) => {
   const choice = content === "choice";
   vi.mocked(assessmentApi.get).mockResolvedValueOnce({
     task_id: "task", course_id: "course-1", report_required: content === "report",
@@ -59,16 +59,40 @@ it.each(["choice", "programming", "report"])("does not mount an assistant in the
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
-    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /><Route path="/experiments" element={<h1>我的实验</h1>} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
-  const back = await screen.findByRole("link", { name: "返回实验详情" });
-  expect(back).toHaveAttribute("href", "/experiments/task");
+  const back = await screen.findByRole("link", { name: "返回实验列表" });
+  expect(back).toHaveAttribute("href", "/experiments");
   if (!choice) await screen.findByRole("textbox", { name: "代码 main.py" });
   if (content === "report") await screen.findByRole("heading", { name: "实验总报告" });
   const actions = back.closest(".assessment-header-actions");
   expect(actions).not.toBeNull();
   expect(screen.queryByRole("button", { name: /课程助手|实验助手|学习助手/ })).not.toBeInTheDocument();
   expect(CourseAgent).not.toHaveBeenCalled();
+  fireEvent.click(back);
+  expect(await screen.findByRole("heading", { name: "我的实验" })).toBeVisible();
+  client.clear();
+});
+
+it("返回实验列表前保存作答，保存失败时留在答题页面", async () => {
+  const originalSave = vi.mocked(assessmentApi.saveChoice).getMockImplementation()!;
+  vi.mocked(assessmentApi.saveChoice).mockRejectedValue(new Error("offline"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} />
+      <Route path="/experiments" element={<h1>我的实验</h1>} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const option = await screen.findByRole("radio", { name: /后进先出/ });
+  await waitFor(() => expect(option).toBeEnabled());
+  fireEvent.click(option);
+  fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
+  expect(await screen.findByText("请先处理未保存内容或版本冲突")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "我的实验" })).not.toBeInTheDocument();
+  expect(option).toBeChecked();
+  vi.mocked(assessmentApi.saveChoice).mockImplementation(originalSave);
+  fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
+  expect(await screen.findByRole("heading", { name: "我的实验" })).toBeVisible();
+  expect(assessmentApi.saveChoice).toHaveBeenLastCalledWith("task", "q", ["b"], 1);
   client.clear();
 });
 

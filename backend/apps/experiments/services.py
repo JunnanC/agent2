@@ -1464,7 +1464,7 @@ def allowed_actions(task: ExperimentTask, *, actor: User | None = None) -> list[
         or task.enrollment.status != Enrollment.Status.ACTIVE
     ):
         return actions
-    if task.status not in {
+    if not task.submitted_at and task.status not in {
         ExperimentTask.Status.COMPLETED,
         ExperimentTask.Status.CANCELLED,
         ExperimentTask.Status.EXPIRED,
@@ -1496,15 +1496,11 @@ def request_extension(
         )
     except ExperimentTask.DoesNotExist as exc:
         raise ResourceNotFound() from exc
-    if task.status in {
-        ExperimentTask.Status.COMPLETED,
-        ExperimentTask.Status.CANCELLED,
-        ExperimentTask.Status.EXPIRED,
-    }:
+    if "REQUEST_EXTENSION" not in allowed_actions(task, actor=actor):
         raise TaskExtensionConflict(detail={"status": task.status})
     original = task.effective_deadline or task.publication.window_end
     requested = data["requested_deadline"]
-    if requested <= original:
+    if requested <= max(original, timezone.now()):
         raise TaskExtensionConflict(detail={"original_deadline": original})
     # Lock the parent before the current read: different idempotency keys still
     # represent the same pending application, including a changed reason.
