@@ -125,10 +125,10 @@ function useAutosave<T>({ load, save, register, draftKey, immediate = false, sav
   return { value, change, status, touched, failed: /保存失败|版本冲突/.test(status), flush };
 }
 
-function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected, result, direct, current, number, onAnswered }: {
+function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected, result, direct, number, onAnswered }: {
   taskId: string; question: ChoiceQuestion; register: Register; disabled: boolean;
   submittedSelected?: string[]; result?: { score: string | null; max_score: string };
-  direct?: boolean; current: boolean; number: number;
+  direct?: boolean; number: number;
   onAnswered: (questionId: string, answered: boolean) => void;
 }) {
   const draft = useAutosave<string[]>({
@@ -145,16 +145,17 @@ function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected,
       ? "漏答"
       : sameOptions(submittedSelected, question.correct_option_ids) ? "正确" : "错误";
   }
-  return <article id={`choice-${question.id}`} className="panel assessment-choice" data-current={current}>
+  return <article id={`choice-${question.id}`} className="panel assessment-choice">
     <header className="assessment-choice-prompt">
-      <h2 className="assessment-question-title">
+      <h3 className="assessment-question-title">
         <span className="assessment-choice-number" aria-hidden="true">{number}.</span>
         {question.title} {!direct && <small>{question.max_score} 分</small>}
-      </h2>
+      </h3>
+      <p className="subtle assessment-choice-type">{question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题（完全正确才得分）"}</p>
       <p className="assessment-question-text">{question.description}</p>
+      {question.instructions && question.instructions !== question.description && <p className="assessment-question-text">{question.instructions}</p>}
     </header>
-    <fieldset disabled={disabled || draft.value === null}>
-      <legend>{question.task_type === "SINGLE_CHOICE" ? "单选题" : "多选题（完全正确才得分）"}</legend>
+    <fieldset aria-label={`第 ${number} 题选项`} disabled={disabled || draft.value === null}>
       {question.options.map((option, index) => <label className="item choice-option" key={option.id}>
         <input type={question.task_type === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={question.id}
           checked={selected?.includes(option.id) ?? false} onChange={(event) => {
@@ -165,15 +166,13 @@ function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected,
         {option.text}
       </label>)}
     </fieldset>
-    {result && <p>本题得分：{result.score ?? "0"} / {result.max_score}{verdict ? ` · ${verdict}` : ""}</p>}
+    {disabled && result && <p>本题得分：{result.score ?? "0"} / {result.max_score}{verdict ? ` · ${verdict}` : ""}</p>}
     {!disabled && draft.touched && <p role="status" className="subtle">自动保存：{draft.status}
       {draft.failed && <button className="btn sm" onClick={() => void draft.flush()}>重试保存</button>}
     </p>}
-    {question.correct_option_ids && <div className="section">
+    {disabled && question.correct_option_ids && <div className="section">
       <p>正确选项：{question.options.filter((o) => question.correct_option_ids!.includes(o.id)).map((o) => o.text).join("；")}</p>
     </div>}
-    <AnswerExplanation taskId={taskId} questionId={question.id}
-      unavailable={question.ai_explanation_available ? undefined : "答案公开后可查看 AI 解析。"} />
   </article>;
 }
 
@@ -515,17 +514,11 @@ function AssessmentPage({ taskId }: { taskId: string }) {
   const toast = useToast();
   const [section, setSection] = useState<"CHOICE" | "PROGRAMMING" | "REPORT" | null>(null);
   const [active, setActive] = useState("");
-  const [activeChoice, setActiveChoice] = useState("");
   const [guidanceCollapsed, setGuidanceCollapsed] = useState(false);
   const [answeredChoices, setAnsweredChoices] = useState<Record<string, boolean>>({});
   const updateAnsweredChoice = useCallback((questionId: string, answered: boolean) => {
     setAnsweredChoices((current) => Boolean(current[questionId]) === answered ? current : { ...current, [questionId]: answered });
   }, []);
-  const jumpToChoice = (questionId: string) => {
-    const question = document.getElementById(`choice-${questionId}`);
-    question?.scrollIntoView({ block: "start", behavior: "smooth" });
-    setActiveChoice(questionId);
-  };
   const selectionQueue = useRef<Promise<void>>(Promise.resolve());
   const [selectedLanguages, setSelectedLanguages] = useState<Record<string, AssessmentLanguage>>({});
   const [busy, setBusy] = useState(false);
@@ -714,11 +707,10 @@ function AssessmentPage({ taskId }: { taskId: string }) {
   </nav>;
   const programming = selectedSection === "PROGRAMMING" && Boolean(selectedQuestion);
   const choosing = selectedSection === "CHOICE" && choices.length > 0;
-  const currentChoice = choices.find((question) => question.id === activeChoice)?.id ?? choices[0]?.id;
   const answeredChoiceCount = choices.filter((question) => answeredChoices[question.id]).length;
-  const separateGuidance = data.direct_assessment && !programming;
+  const separateGuidance = data.direct_assessment && !programming && !choosing;
   const guidance = data.guidance ? <div className="assessment-guidance-text">{data.guidance}</div> : <p className="subtle">暂无实验指导。</p>;
-  const guidancePanel = (separateGuidance || choosing) && <aside
+  const guidancePanel = separateGuidance && <aside
     className="panel assessment-guidance" aria-label="实验指导" data-collapsed={guidanceCollapsed}>
     <header className="assessment-guidance-header">
       <h2>实验指导</h2>
@@ -793,8 +785,8 @@ function AssessmentPage({ taskId }: { taskId: string }) {
     <div data-guidance-collapsed={guidanceCollapsed} className={[programming && "assessment-program-view", separateGuidance && "assessment-guided-workspace", choosing && "assessment-choice-view"].filter(Boolean).join(" ")}>
       {guidancePanel}
       <div className="assessment-choice-workspace">
-        {choosing && <header className="assessment-choice-toolbar assessment-choice-desktop">
-          <h2>题目</h2>
+        {choosing && <header className="assessment-choice-toolbar">
+          <h2>选择题（{choices.length} 题）</h2>
           <p role="status">已作答 {answeredChoiceCount} / {choices.length} 题</p>
         </header>}
       <div className={[
@@ -804,7 +796,7 @@ function AssessmentPage({ taskId }: { taskId: string }) {
       ? data.workspace_flow ? <AttachmentReport taskId={taskId} requirements={data.report_requirements} readOnly={Boolean(data.submitted_at && !data.parts?.find(part => part.kind === "REPORT")?.editable)} onChange={() => void assessment.refetch()} />
         : data.direct_assessment && entered ? <p>报告未提交。</p> : <LoadingState label="正在准备实验报告" />
       : selectedSection === "CHOICE" ? choices.map((question, index) => <ChoiceAnswer key={question.id} taskId={taskId} question={question} register={register} disabled={disabled}
-      direct={data.direct_assessment} current={question.id === currentChoice} number={index + 1} onAnswered={updateAnsweredChoice}
+      direct={data.direct_assessment} number={index + 1} onAnswered={updateAnsweredChoice}
       submittedSelected={disabled && (!workspaceFlow || choiceState?.status === "SUBMITTED")
         ? choiceSubmission?.answers.find((answer) => answer.question_id === question.id)?.selected_option_ids : undefined}
       result={disabled && !workspaceFlow ? sectionState?.questions?.find((item) => item.id === question.id) : undefined} />) : <>
@@ -834,17 +826,6 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         }} />}
     </>}
       </div>
-        {choosing && <details className="assessment-choice-results assessment-choice-desktop">
-          <summary>答题结果</summary>
-          <p>{choiceState?.score != null ? `选择题成绩 ${choiceState.score} / ${choiceState.max_score}`
-            : choiceState?.status === "SUBMITTED" ? "已交卷。" : "交卷后可查看成绩。"}</p>
-          <div className="assessment-choice-result-list">
-            {choices.map((question, index) => <button key={question.id} type="button" className="btn sm"
-              aria-controls={`choice-${question.id}`} onClick={() => jumpToChoice(question.id)}>
-              第 {index + 1} 题 · {answeredChoices[question.id] ? "已作答" : "未作答"}
-            </button>)}
-          </div>
-        </details>}
       </div>
     </div>
     {selectedSection === "PROGRAMMING" && !workspaceFlow && data.report_required !== false && <>
