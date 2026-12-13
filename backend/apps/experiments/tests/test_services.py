@@ -329,6 +329,56 @@ class ExperimentServiceTests(TestCase):
             task.refresh_from_db()
             self.assertEqual(allowed_actions(task, actor=task.student), ["REQUEST_EXTENSION"])
 
+    def test_extension_allows_unsubmitted_task_after_deadline_and_rejects_duplicates(self) -> None:
+        published = self._publish()
+        task = ExperimentTask.objects.get(publication=published)
+        task.effective_deadline = timezone.now() - timezone.timedelta(hours=1)
+        ExperimentTask.objects.filter(pk=task.pk).update(effective_deadline=task.effective_deadline)
+        self.assertIn("REQUEST_EXTENSION", allowed_actions(task, actor=task.student))
+        data = {
+            "requested_deadline": timezone.now() + timezone.timedelta(days=1),
+            "reason": "补充结果",
+        }
+        request_extension(
+            task_id=task.public_id, actor=task.student, data=data,
+            context=context(task.student, "USER"),
+        )
+        with self.assertRaises(TaskExtensionConflict):
+            request_extension(
+                task_id=task.public_id, actor=task.student, data=data,
+                context=context(task.student, "USER"),
+            )
+        self.assertEqual(task.extension_requests.count(), 1)
+
+    def test_submitted_task_cannot_request_extension_even_with_stale_status(self) -> None:
+        published = self._publish()
+        task = ExperimentTask.objects.get(publication=published)
+        task.submitted_at = timezone.now()
+        ExperimentTask.objects.filter(pk=task.pk).update(submitted_at=task.submitted_at)
+        self.assertNotIn("REQUEST_EXTENSION", allowed_actions(task, actor=task.student))
+        with self.assertRaises(TaskExtensionConflict):
+            request_extension(
+                task_id=task.public_id, actor=task.student,
+                data={"requested_deadline": published.window_end + timezone.timedelta(days=1),
+                      "reason": "已经交卷"},
+                context=context(task.student, "USER"),
+            )
+        self.assertFalse(task.extension_requests.exists())
+
+    def test_extension_date_must_be_in_future_and_after_current_deadline(self) -> None:
+        published = self._publish()
+        task = ExperimentTask.objects.get(publication=published)
+        task.effective_deadline = timezone.now() - timezone.timedelta(hours=2)
+        ExperimentTask.objects.filter(pk=task.pk).update(effective_deadline=task.effective_deadline)
+        for requested in [task.effective_deadline, timezone.now() - timezone.timedelta(hours=1)]:
+            with self.subTest(requested=requested), self.assertRaises(TaskExtensionConflict):
+                request_extension(
+                    task_id=task.public_id, actor=task.student,
+                    data={"requested_deadline": requested, "reason": "补充结果"},
+                    context=context(task.student, "USER"),
+                )
+        self.assertFalse(task.extension_requests.exists())
+
     def test_extension_decision_is_single_and_does_not_change_publication_window(self) -> None:
         published = self._publish()
         task = ExperimentTask.objects.get(publication=published)

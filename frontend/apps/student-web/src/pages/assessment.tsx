@@ -748,12 +748,12 @@ function AssessmentPage({ taskId }: { taskId: string }) {
         {sectionState?.deadline && <p className="assessment-deadline"><Icon name="clock" size={15} /> 本部分截止 {formatDateTime(sectionState.deadline)}</p>}
       </div>
       <div className="assessment-header-actions">
-        <Link className="btn assessment-back" to={`/experiments/${taskId}`} onClick={(event) => {
+        <Link className="btn assessment-back" to="/experiments" onClick={(event) => {
           if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
           event.preventDefault();
-          void switchView(() => navigate(`/experiments/${taskId}`));
+          void switchView(() => navigate("/experiments"));
         }}>
-          <Icon name="arrow-left" size={16} /> 返回实验详情
+          <Icon name="arrow-left" size={16} /> 返回实验列表
         </Link>
         {data.course_id && <CourseAgent courseId={data.course_id} taskId={taskId} placement="header" />}
       </div>

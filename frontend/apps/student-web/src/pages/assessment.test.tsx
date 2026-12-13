@@ -44,12 +44,37 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 it("keeps the experiment assistant available in the answering workbench", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
-    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /></Routes>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} /><Route path="/experiments" element={<h1>我的实验</h1>} /></Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
   expect(await screen.findByRole("button", { name: "实验助手" })).toHaveTextContent("course-1:task");
-  const actions = screen.getByRole("link", { name: "返回实验详情" }).closest(".assessment-header-actions");
+  const actions = screen.getByRole("link", { name: "返回实验列表" }).closest(".assessment-header-actions");
   expect(actions).not.toBeNull();
   expect(within(actions as HTMLElement).getByRole("button", { name: "实验助手" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "返回实验列表" })).toHaveAttribute("href", "/experiments");
+  fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
+  expect(await screen.findByRole("heading", { name: "我的实验" })).toBeVisible();
+  client.clear();
+});
+
+it("返回实验列表前保存作答，保存失败时留在答题页面", async () => {
+  const originalSave = vi.mocked(assessmentApi.saveChoice).getMockImplementation()!;
+  vi.mocked(assessmentApi.saveChoice).mockRejectedValue(new Error("offline"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={["/experiments/task/assessment"]}>
+    <Routes><Route path="/experiments/:taskId/assessment" element={<AssessmentWorkbench />} />
+      <Route path="/experiments" element={<h1>我的实验</h1>} /></Routes>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const option = await screen.findByRole("radio", { name: /后进先出/ });
+  await waitFor(() => expect(option).toBeEnabled());
+  fireEvent.click(option);
+  fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
+  expect(await screen.findByText("请先处理未保存内容或版本冲突")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "我的实验" })).not.toBeInTheDocument();
+  expect(option).toBeChecked();
+  vi.mocked(assessmentApi.saveChoice).mockImplementation(originalSave);
+  fireEvent.click(screen.getByRole("link", { name: "返回实验列表" }));
+  expect(await screen.findByRole("heading", { name: "我的实验" })).toBeVisible();
+  expect(assessmentApi.saveChoice).toHaveBeenLastCalledWith("task", "q", ["b"], 1);
   client.clear();
 });
 
