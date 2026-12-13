@@ -520,6 +520,9 @@ class AdministrativeClassMembership(VersionedModel):
 
 class CourseSchedule(VersionedModel):
     public_id = public_id_field()
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    # Active rows share an empty key; deleted rows use their public ID so a slot can be re-added.
+    deletion_key = models.CharField(max_length=26, blank=True, default="", editable=False)
     course = models.ForeignKey(Course, on_delete=models.PROTECT, related_name="weekly_schedules")
     weekday = models.PositiveSmallIntegerField()
     start_period = models.PositiveSmallIntegerField()
@@ -562,8 +565,10 @@ class CourseSchedule(VersionedModel):
                     "week_start",
                     "week_end",
                     "week_parity",
+                    "deletion_key",
                 ),
                 name="courses_schedule_slot_uniq",
+                # MySQL does not support partial unique constraints for active rows.
             ),
         ]
         indexes = [
