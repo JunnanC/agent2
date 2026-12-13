@@ -18,7 +18,11 @@ function show() {
 it("saves, checks and opens a course assistant then allows retiring it", async () => {
   let rows: TeachingAgentProfile[] = [];
   vi.mocked(teachingAgentApi.profiles).mockImplementation(async () => rows);
-  vi.mocked(teachingAgentApi.options).mockResolvedValue({ model_routes: [{ public_id: "route", key: "approved", provider: "OPENAI", model_name: "课程模型" }] });
+  vi.mocked(teachingAgentApi.options).mockResolvedValue({ model_routes: [
+    { public_id: "route", key: "approved", provider: "OPENAI_COMPATIBLE", model_name: "deepseek-flash" },
+    { public_id: "duplicate", key: "platform-configured-ai", provider: "DEEPSEEK", model_name: "deepseek-flash" },
+    { public_id: "other", key: "other", provider: "OPENAI", model_name: "other-model" },
+  ] });
   vi.mocked(teachingAgentApi.create).mockImplementation(async () => { rows = [profile]; return profile; });
   vi.mocked(teachingAgentApi.evaluate).mockImplementation(async () => {
     rows = [{ ...profile, status: "EVALUATING", row_version: 2, evaluation_run_ids: ["eval"] }];
@@ -30,6 +34,8 @@ it("saves, checks and opens a course assistant then allows retiring it", async (
     return rows[0]!;
   });
   const client = show();
+  expect(await screen.findAllByRole("option", { name: "deepseek-flash" })).toHaveLength(1);
+  expect(screen.getByRole("option", { name: "other-model" })).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "保存助手配置" }));
   await waitFor(() => expect(teachingAgentApi.create).toHaveBeenCalledWith("c", expect.objectContaining({ model_route: "route", modes: expect.arrayContaining(["KNOWLEDGE_QA", "CODE_ASSIST"]) }), expect.any(String)));
   fireEvent.click(await screen.findByRole("button", { name: "检查配置" }));

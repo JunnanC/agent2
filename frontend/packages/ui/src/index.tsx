@@ -34,3 +34,4 @@ export { LoginForm } from "./login-form";
 export { Markdown } from "./markdown";
 
 export { ClassTimetable, ScheduleSlots } from "./class-timetable";
+export { formatChoiceOptionLetters } from "./choice-options";

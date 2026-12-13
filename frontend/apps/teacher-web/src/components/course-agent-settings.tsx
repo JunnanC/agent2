@@ -27,7 +27,14 @@ export function CourseAgentSettings({ courseId }: { courseId: string }) {
     if (retry.current?.command !== command) retry.current = { command, key: newIdempotencyKey() };
     return retry.current.key;
   };
-  const available = (options.data?.model_routes ?? []).filter(item => ["OPENAI_COMPATIBLE", "OPENAI", "DEEPSEEK"].includes(item.provider));
+  const modelNames = new Set<string>();
+  const available = (options.data?.model_routes ?? []).filter(item => {
+    if (!["OPENAI_COMPATIBLE", "OPENAI", "DEEPSEEK"].includes(item.provider)) return false;
+    const name = item.model_name.trim().toLowerCase();
+    if (modelNames.has(name)) return false;
+    modelNames.add(name);
+    return true;
+  });
   const selectedRoute = route || available[0]?.public_id || "";
   const active = profiles.data?.find(item => item.status === "ACTIVE");
   const candidate = profiles.data?.find(item => ["DRAFT", "EVALUATING"].includes(item.status));

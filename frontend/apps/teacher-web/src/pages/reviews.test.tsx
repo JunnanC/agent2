@@ -87,7 +87,11 @@ it("opens a report-only new experiment from the student submission queue", async
   expect(screen.getByRole("link", { name: "查看实验报告与批阅" })).toHaveAttribute("href", "/courses/course/publishing/pub/reviews?task=task&tab=reports");
 });
 
-it("shows a read-only answer sheet for choice submissions", async () => {
+it.each([
+  { selected: ["second"], expected: "B" },
+  { selected: ["third", "first"], expected: "A、C" },
+  { selected: [], expected: "未作答" },
+])("shows option letters in the read-only answer sheet: $expected", async ({ selected, expected }) => {
   vi.mocked(assessmentTeachingApi.reviews).mockResolvedValue([{
     task_id: "choice-task", student_name: "李四", title: "选择题", kind: "CHOICE",
     version_no: 1, status: "SUBMITTED",
@@ -102,8 +106,8 @@ it("shows a read-only answer sheet for choice submissions", async () => {
     sources: [], report: null, report_criteria: [],
     choice_answers: [{
       question_id: "q1", title: "栈", description: "栈顶元素最先出栈。", task_type: "SINGLE_CHOICE",
-      options: [{ id: "a", text: "先进先出" }, { id: "b", text: "后进先出" }],
-      selected_option_ids: ["b"], correct_option_ids: ["b"], score: "5", max_score: "5",
+      options: [{ id: "first", text: "先进先出" }, { id: "second", text: "后进先出" }, { id: "third", text: "随机访问" }],
+      selected_option_ids: selected, correct_option_ids: ["second"], score: "5", max_score: "5",
     }],
   } as never);
 
@@ -117,7 +121,8 @@ it("shows a read-only answer sheet for choice submissions", async () => {
   expect(screen.getByText("32.00 / 40.00")).toBeInTheDocument();
   expect(screen.getByText("自动判分 · 本卷 32.00 / 40.00 分")).toBeInTheDocument();
   expect(screen.queryByText(/32\.00 \/ 100/)).toBeNull();
-  expect(screen.getAllByText("后进先出").length).toBeGreaterThan(0);
+  expect(screen.getByText("学生作答").parentElement).toHaveTextContent(`学生作答${expected}`);
+  expect(screen.getAllByText("后进先出")).toHaveLength(1);
   expect(screen.getByText("栈顶元素最先出栈。")).toBeInTheDocument();
   client.clear();
 });
