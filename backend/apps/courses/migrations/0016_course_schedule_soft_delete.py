@@ -4,28 +4,39 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('courses', '0015_course_deleted_at'),
+        ("courses", "0015_course_deleted_at"),
     ]
 
     operations = [
         migrations.RemoveConstraint(
-            model_name='courseschedule',
-            name='courses_schedule_slot_uniq',
+            model_name="courseschedule",
+            name="courses_schedule_slot_uniq",
         ),
         migrations.AddField(
-            model_name='courseschedule',
-            name='deleted_at',
+            model_name="courseschedule",
+            name="deleted_at",
             field=models.DateTimeField(blank=True, null=True),
         ),
         migrations.AddField(
-            model_name='courseschedule',
-            name='deletion_key',
-            field=models.CharField(blank=True, default='', editable=False, max_length=26),
+            model_name="courseschedule",
+            name="deletion_key",
+            field=models.CharField(blank=True, default="", editable=False, max_length=26),
         ),
         migrations.AddConstraint(
-            model_name='courseschedule',
-            constraint=models.UniqueConstraint(fields=('course', 'weekday', 'start_period', 'end_period', 'week_start', 'week_end', 'week_parity', 'deletion_key'), name='courses_schedule_slot_uniq'),
+            model_name="courseschedule",
+            constraint=models.UniqueConstraint(
+                fields=(
+                    "course",
+                    "weekday",
+                    "start_period",
+                    "end_period",
+                    "week_start",
+                    "week_end",
+                    "week_parity",
+                    "deletion_key",
+                ),
+                name="courses_schedule_slot_uniq",
+            ),
         ),
     ]
