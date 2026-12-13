@@ -580,7 +580,14 @@ class TestDirectExperiment(TestCase):
             **self.teacher_headers,
         )
         assert exported.status_code == 200, exported.content
-        assert self.student.display_name in exported.json()["data"]["csv"]
+        from base64 import b64decode
+
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(BytesIO(b64decode(exported.json()["data"]["content_base64"])))
+        assert workbook.sheetnames == ["成绩汇总", "课程实验", "学生实验明细"]
+        assert workbook["学生实验明细"]["E2"].value == self.student.display_name
+        assert workbook["学生实验明细"]["D2"].value == self.student.student_number
 
         with patch("apps.reports.assessment_views.asset_bytes", return_value=content):
             preview = client.get(path + "/report/reviewed?preview=1", **headers)

@@ -373,7 +373,7 @@ export const teachingApi = {
   releasedGrades: (courseId: string, publications: string[] = []) => request<ReleasedGradeReport>(
     `/teaching/courses/${courseId}/analytics/grades`, { query: { publication_ids: publications.join(",") } },
   ).then((r) => r.data),
-  exportReleasedGrades: (courseId: string, publications: string[] = []) => request<{ filename: string; csv: string }>(
+  exportReleasedGrades: (courseId: string, publications: string[] = []) => request<{ filename: string; content_base64: string }>(
     `/teaching/courses/${courseId}/analytics/grades/export`, { query: { publication_ids: publications.join(",") } },
   ).then((r) => r.data),
   courses: (query?: { page?: number; page_size?: number }) =>

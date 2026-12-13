@@ -23,8 +23,9 @@ export function ReleasedGradeBoard({ courseId }: { courseId: string }) {
   const average = assessed.length ? assessed.reduce((sum, value) => sum + value, 0) / assessed.length : null;
   const exportReport = useMutation({
     mutationFn: (ids: string[]) => teachingApi.exportReleasedGrades(courseId, ids),
-    onSuccess: ({ filename, csv }) => {
-      const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    onSuccess: ({ filename, content_base64 }) => {
+      const bytes = Uint8Array.from(atob(content_base64), (character) => character.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const link = document.createElement("a");
       link.href = url;
       link.download = filename;
@@ -86,8 +87,8 @@ export function ReleasedGradeBoard({ courseId }: { courseId: string }) {
       actions={<Button variant="primary" disabled={exportReport.isPending} onClick={() => {
         if (exportIds.length === 0) { setEmptyExport(true); return; }
         exportReport.mutate(exportIds);
-      }}>{exportReport.isPending ? "正在导出…" : "下载 CSV"}</Button>}>
-      <p>选择要导出的已发布实验。</p>
+      }}>{exportReport.isPending ? "正在导出…" : "下载 Excel"}</Button>}>
+      <p>选择要导出的已发布实验。Excel 包含成绩汇总、课程实验、学生实验明细三个工作表。</p>
       <div className="fields">{all.data?.experiments.map((experiment) => <label key={experiment.publication_id} className="check">
         <input type="checkbox" checked={exportIds.includes(experiment.publication_id)} disabled={exportReport.isPending} onChange={(event) => {
           setEmptyExport(false);

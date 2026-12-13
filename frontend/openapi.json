@@ -21361,12 +21361,12 @@
                     "filename": {
                         "type": "string"
                     },
-                    "csv": {
+                    "content_base64": {
                         "type": "string"
                     }
                 },
                 "required": [
-                    "csv",
+                    "content_base64",
                     "filename"
                 ]
             },

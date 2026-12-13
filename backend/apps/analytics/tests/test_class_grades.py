@@ -1,8 +1,13 @@
+from base64 import b64decode
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase
+from openpyxl import load_workbook
 from rest_framework.test import APIRequestFactory
 
 from apps.accounts.models import User
@@ -85,13 +90,10 @@ class ReleasedGradeTests(SimpleTestCase):
 
 
 class ReleasedGradeExportTests(TestCase):
-    def test_exports_one_multiple_and_all_against_same_aggregation(self):
-        import csv
-        from io import StringIO
-        from unittest.mock import MagicMock
-
-        student_numbers = {"A": "00123456789012345678", "B": None}
-        for student_id, student_number in student_numbers.items():
+    @classmethod
+    def setUpTestData(cls):
+        cls.student_numbers = {"A": "00123456789012345678", "B": None}
+        for student_id, student_number in cls.student_numbers.items():
             User.objects.create(
                 public_id=student_id,
                 email=f"{student_id}@example.test",
@@ -99,61 +101,118 @@ class ReleasedGradeExportTests(TestCase):
                 display_name=f"虚构学生 {student_id}",
                 student_number=student_number,
             )
+
+    def export(self, ids="", *, experiments=EXPERIMENTS, results=RESULTS, course_title="实验课程"):
         view = TeachingClassGradesExportView()
+        request = view.initialize_request(APIRequestFactory().get("/", {"publication_ids": ids}))
+        request.user = object()
+        course = SimpleNamespace(public_id="class-A", title=course_title, code="COURSE-A")
+        with (
+            patch("apps.analytics.class_grade_views.teaching_course", return_value=course),
+            patch(
+                "apps.analytics.class_grade_views.current_released_results",
+                return_value=(experiments, results, []),
+            ),
+        ):
+            response = view.get(request, "class-A")
+        payload = response.data["data"]
+        self.assertEqual(payload["filename"], "class-class-A-grades.xlsx")
+        return load_workbook(BytesIO(b64decode(payload["content_base64"]))), payload
+
+    def test_exports_one_multiple_and_all_against_same_aggregation(self):
         for ids, expected_experiments, first_max in [
             ("P2", 1, 80),
             ("P1,P2", 2, 100),
             ("", 3, 100),
         ]:
-            request = view.initialize_request(
-                APIRequestFactory().get("/", {"publication_ids": ids})
-            )
-            request.user = MagicMock()
-            with (
-                patch("apps.analytics.class_grade_views.teaching_course", return_value=MagicMock()),
-                patch(
-                    "apps.analytics.class_grade_views.current_released_results",
-                    return_value=(EXPERIMENTS, RESULTS, []),
-                ),
-                self.assertNumQueries(1),
-            ):
-                csv_output = view.get(request, "class-A").data["data"]["csv"]
-            rows = list(csv.reader(StringIO(csv_output)))
-            self.assertEqual(
-                len([
-                    r
-                    for r in rows
-                    if len(r) == 5
-                    and r[0] in {"P1", "P2", "P3"}
-                    and r[1] in {e.title for e in EXPERIMENTS}
-                ]),
-                expected_experiments,
-            )
+            with self.subTest(ids=ids), self.assertNumQueries(1):
+                workbook, _ = self.export(ids)
+            self.assertEqual(workbook.sheetnames, ["成绩汇总", "课程实验", "学生实验明细"])
+            summary, course, details = workbook.worksheets
+            self.assertEqual(course.max_row - 4, expected_experiments)
+            self.assertEqual(list(course.values)[1][:3], ("class-A", "实验课程", "COURSE-A"))
             student_header = [
                 "学生ID",
                 "学号",
-                "学生",
+                "学生姓名",
                 "排名",
                 "总评(%)",
                 "实得分",
                 "满分",
                 "完成度(%)",
             ]
-            result_header = ["实验ID", "学生ID", "学号", "提交状态", "实得分", "满分"]
-            student_start = rows.index(student_header) + 1
-            result_start = rows.index(result_header) + 1
+            self.assertEqual([cell.value for cell in summary[4]], student_header)
             students = [
-                dict(zip(student_header, r, strict=True))
-                for r in rows[student_start : result_start - 1]
+                dict(zip(student_header, values, strict=True))
+                for values in summary.iter_rows(min_row=5, max_row=6, values_only=True)
             ]
-            self.assertEqual(float(students[0]["满分"]), first_max)
+            self.assertEqual(students[0]["满分"], first_max)
             self.assertEqual({student["学生ID"] for student in students}, {"A", "B"})
             for student in students:
-                student_id = student["学生ID"]
-                self.assertEqual(student["学号"], student_numbers[student_id] or "")
-                self.assertEqual(student["学生"], f"虚构学生 {student_id}")
-            result_end = next(i for i in range(result_start, len(rows)) if rows[i][0] == "分项")
-            for result in rows[result_start:result_end]:
-                record = dict(zip(result_header, result, strict=True))
-                self.assertEqual(record["学号"], student_numbers[record["学生ID"]] or "")
-            self.assertIn("未提交", csv_output)
+                sid = student["学生ID"]
+                self.assertEqual(student["学号"], self.student_numbers[sid])
+                self.assertEqual(student["学生姓名"], f"虚构学生 {sid}")
+            self.assertEqual(summary["B5"].data_type, "s")
+            self.assertEqual(summary["B5"].number_format, "@")
+            headers = [cell.value for cell in details[1]]
+            self.assertEqual(
+                headers,
+                ["实验ID", "实验名称", "学生ID", "学号", "学生姓名", "提交状态", "实得分", "满分"],
+            )
+            expected_rows = analyze_released_grades(
+                EXPERIMENTS, RESULTS, set(filter(None, ids.split(","))), []
+            )["results"]
+            self.assertEqual(details.max_row - 1, len(expected_rows))
+            for values, expected in zip(
+                details.iter_rows(min_row=2, values_only=True), expected_rows, strict=True
+            ):
+                record = dict(zip(headers, values, strict=True))
+                sid = record["学生ID"]
+                self.assertEqual(record["学号"], self.student_numbers[sid])
+                self.assertEqual(record["学生姓名"], f"虚构学生 {sid}")
+                self.assertEqual(record["实得分"], expected["score"])
+                self.assertEqual(record["满分"], expected["max_score"])
+                self.assertIn(
+                    record["实验ID"],
+                    [
+                        e.publication_id
+                        for e in EXPERIMENTS
+                        if not ids or e.publication_id in ids.split(",")
+                    ],
+                )
+                self.assertEqual(
+                    record["实验名称"],
+                    next(e.title for e in EXPERIMENTS if e.publication_id == record["实验ID"]),
+                )
+            self.assertIn(
+                "未提交", [row[5] for row in details.iter_rows(min_row=2, values_only=True)]
+            )
+            self.assertEqual(details.freeze_panes, "A2")
+            self.assertEqual(summary.freeze_panes, "A5")
+            self.assertEqual(course.freeze_panes, "A5")
+            if not ids:
+                self.assertIn("P1-X", [cell.value for row in summary for cell in row])
+
+    def test_empty_export_keeps_three_named_sheets_and_headers(self):
+        with self.assertNumQueries(0):
+            workbook, _ = self.export(experiments=[], results=[])
+        self.assertEqual(workbook.sheetnames, ["成绩汇总", "课程实验", "学生实验明细"])
+        self.assertEqual(workbook["学生实验明细"].max_row, 1)
+        self.assertIsNone(workbook["成绩汇总"]["A2"].value)
+        self.assertEqual(workbook["成绩汇总"]["C2"].value, 0)
+
+    def test_formula_like_names_are_literal_text_in_every_sheet(self):
+        formula = '=HYPERLINK("https://example.test","text")'
+        experiment = replace(EXPERIMENTS[0], title=formula)
+        result = replace(RESULTS[0], student_name=formula)
+        workbook, _ = self.export(experiments=[experiment], results=[result], course_title=formula)
+        for sheet, address in [
+            ("成绩汇总", "C5"),
+            ("课程实验", "B2"),
+            ("课程实验", "B5"),
+            ("学生实验明细", "B2"),
+            ("学生实验明细", "E2"),
+        ]:
+            self.assertEqual(workbook[sheet][address].value, formula)
+            self.assertEqual(workbook[sheet][address].data_type, "s")
+        self.assertEqual(workbook["学生实验明细"]["D2"].value, self.student_numbers["A"])

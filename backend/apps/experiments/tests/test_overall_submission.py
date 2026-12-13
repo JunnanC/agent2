@@ -1,10 +1,13 @@
+from base64 import b64decode
 from datetime import timedelta
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
+from openpyxl import load_workbook
 
 from apps.core.models import ObjectAsset
 from apps.experiments.grade_release import _snapshot
@@ -241,7 +244,17 @@ class TestOverallSubmission(TestCase):
             **self.teacher_headers,
         )
         assert exported.status_code == 200
-        assert publication.title in exported.json()["data"]["csv"]
+        data = exported.json()["data"]
+        assert data["filename"].endswith(".xlsx")
+        workbook = load_workbook(BytesIO(b64decode(data["content_base64"])))
+        assert workbook.sheetnames == ["成绩汇总", "课程实验", "学生实验明细"]
+        assert workbook["课程实验"]["B5"].value == publication.title
+        detail = workbook["学生实验明细"]
+        assert detail["B2"].value == publication.title
+        assert detail["C2"].value == self.student.public_id
+        assert detail["D2"].value == self.student.student_number
+        assert detail["E2"].value == self.student.display_name
+        assert detail["G2"].value == 12
 
     def test_hidden_case_details_are_in_the_frozen_teacher_answer_only(self):
         from apps.experiments.assessment_review_views import teacher_case_results

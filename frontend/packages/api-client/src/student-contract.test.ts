@@ -31,6 +31,15 @@ describe("student API contracts", () => {
 
   afterEach(() => { document.cookie = "csrftoken=; Max-Age=0; Path=/"; vi.unstubAllGlobals(); });
 
+  it("requests the selected grade workbook and preserves its base64 payload", async () => {
+    const workbook = { filename: "grades.xlsx", content_base64: "UEsDBAD/" };
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(envelope(workbook)), { status: 200, headers: { "Content-Type": "application/json" } }));
+    expect(await teachingApi.exportReleasedGrades("course-1", ["P1", "P2"])).toEqual(workbook);
+    const url = new URL(String(vi.mocked(fetch).mock.calls[0]?.[0]), "https://teacher.localhost");
+    expect(url.pathname).toBe("/api/v2/teaching/courses/course-1/analytics/grades/export");
+    expect(url.searchParams.get("publication_ids")).toBe("P1,P2");
+  });
+
   it("uses the course calendar resource and maps backend date fields", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(envelope([{ starts_at: "2026-11-01T00:00:00Z", ends_at: null, title: "实验" }])), { status: 200, headers: { "Content-Type": "application/json" } }));
     const result = await studentApi.courseCalendarEvents("course-1");
