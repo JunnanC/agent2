@@ -283,7 +283,7 @@ export const timetableApi = {
   teachingCourse: (courseId: string) => request<import("./types").CourseTimetableData>(
     `/teaching/courses/${courseId}/timetable`,
   ).then((r) => r.data),
-  setCourseScheduleWeeks: (courseId: string, scheduleId: string, weeks: import("./types").CourseScheduleWeeks, rowVersion: number) =>
+  setCourseScheduleWeeks: (courseId: string, scheduleId: string, weeks: import("./types").CourseScheduleUpdate, rowVersion: number) =>
     request<import("./types").EditableCourseSchedule>(`/teaching/courses/${courseId}/timetable/${scheduleId}`, {
       method: "PUT", body: weeks, ifMatch: rowVersion,
     }).then((r) => r.data),

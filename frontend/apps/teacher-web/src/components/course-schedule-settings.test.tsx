@@ -36,8 +36,8 @@ beforeEach(() => {
     data = { ...data, schedules: [...data.schedules, ...created] };
     return created;
   });
-  vi.mocked(timetableApi.setCourseScheduleWeeks).mockImplementation(async (_, id, weeks) => {
-    const saved = { ...data.schedules.find(slot => slot.public_id === id)!, ...weeks, row_version: 4 };
+  vi.mocked(timetableApi.setCourseScheduleWeeks).mockImplementation(async (_, id, weeks, version) => {
+    const saved = { ...data.schedules.find(slot => slot.public_id === id)!, ...weeks, row_version: version + 1 };
     data = { ...data, schedules: data.schedules.map(slot => slot.public_id === id ? saved : slot) };
     return saved;
   });
@@ -67,7 +67,7 @@ it("opens week settings from course management and saves one slot with its versi
   fireEvent.change(monday.getByLabelText("授课周"), { target: { value: "EVEN" } });
   fireEvent.click(monday.getByRole("button", { name: "保存此时段" }));
   await waitFor(() => expect(timetableApi.setCourseScheduleWeeks).toHaveBeenCalledWith("course", "slot-mon", {
-    week_start: 2, week_end: 14, week_parity: "EVEN",
+    week_start: 2, week_end: 14, week_parity: "EVEN", classroom: "教1-302",
   }, 3));
   expect(await screen.findByText("上课时间已保存，课表已同步更新")).toBeInTheDocument();
   expect(thursday.getByLabelText("开始周")).toHaveValue(1);
@@ -75,6 +75,26 @@ it("opens week settings from course management and saves one slot with its versi
   expect(client.getQueryData<CourseTimetableData>(keys.teachingCourseTimetable("course"))?.schedules[0]).toMatchObject({
     week_start: 2, week_end: 14, week_parity: "EVEN", row_version: 4,
   });
+  client.clear();
+});
+
+it("fills a pending classroom, changes it and clears it without changing the weeks", async () => {
+  data = { ...data, schedules: [{ ...first, classroom: "" }, second] };
+  const client = setup();
+  const row = () => within(screen.getByRole("region", { name: "周一第1至2节" }));
+  await screen.findByText(/教室待定/);
+  expect(row().getByRole("button", { name: "保存此时段" })).toBeDisabled();
+  for (const [value, expected, version] of [["  实验楼-205  ", "实验楼-205", 3], ["教1-303", "教1-303", 4], ["", "", 5]] as const) {
+    fireEvent.change(row().getByLabelText("教室"), { target: { value } });
+    fireEvent.click(row().getByRole("button", { name: "保存此时段" }));
+    await waitFor(() => expect(timetableApi.setCourseScheduleWeeks).toHaveBeenLastCalledWith("course", "slot-mon", {
+      week_start: 1, week_end: 16, week_parity: "ALL", classroom: expected,
+    }, version));
+    await waitFor(() => expect(row().getByRole("button", { name: "保存此时段" })).toBeDisabled());
+    expect(row().getByText(new RegExp(`${expected || "教室待定"} · 王老师`))).toBeInTheDocument();
+    expect(client.getQueryData<CourseTimetableData>(keys.teachingCourseTimetable("course"))?.schedules[0]?.classroom).toBe(expected);
+  }
+  expect(within(screen.getByRole("region", { name: "周四第3至4节" })).getByLabelText("教室")).toHaveValue(second.classroom);
   client.clear();
 });
 
@@ -93,11 +113,13 @@ it("rejects invalid ranges and parity and preserves edits on a failed save", asy
   expect(row.getByText("周次范围内没有符合单双周的教学周。")).toBeInTheDocument();
   expect(row.getByRole("button", { name: "保存此时段" })).toBeDisabled();
   fireEvent.change(row.getByLabelText("结束周"), { target: { value: "15" } });
+  fireEvent.change(row.getByLabelText("教室"), { target: { value: "实验楼-205" } });
   fireEvent.click(row.getByRole("button", { name: "保存此时段" }));
   expect(await row.findByRole("alert")).toHaveTextContent("排课已被修改");
   expect(row.getByLabelText("开始周")).toHaveValue(4);
   expect(row.getByLabelText("结束周")).toHaveValue(15);
   expect(row.getByLabelText("授课周")).toHaveValue("ODD");
+  expect(row.getByLabelText("教室")).toHaveValue("实验楼-205");
   client.clear();
 });
 
@@ -106,6 +128,7 @@ it("shows read-only schedules and an honest empty state", async () => {
   const client = setup();
   expect(await screen.findByText(/仅课程负责人可修改排课/)).toBeInTheDocument();
   expect(screen.getAllByLabelText("开始周")[0]).toBeDisabled();
+  expect(screen.getAllByLabelText("教室")[0]).toBeDisabled();
   expect(screen.queryByRole("button", { name: "保存此时段" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "删除此时段" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "添加上课时间段" })).not.toBeInTheDocument();

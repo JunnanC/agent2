@@ -32,6 +32,7 @@ from .services import ActorContext, _audit, create_course, publish_course
 def update_course_schedule_weeks(
     *, course_id: str, schedule_id: str, actor: User, expected_version: int,
     week_start: int, week_end: int, week_parity: str, context: ActorContext,
+    classroom: str | None = None,
 ) -> CourseSchedule:
     try:
         course = Course.objects.select_for_update().get(
@@ -49,6 +50,8 @@ def update_course_schedule_weeks(
     except CourseSchedule.DoesNotExist as exc:
         raise ResourceNotFound() from exc
     changes = {"week_start": week_start, "week_end": week_end, "week_parity": week_parity}
+    if classroom is not None:
+        changes["classroom"] = classroom
     before = {key: getattr(schedule, key) for key in changes}
     try:
         with transaction.atomic():

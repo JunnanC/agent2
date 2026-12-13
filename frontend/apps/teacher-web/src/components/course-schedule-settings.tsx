@@ -28,13 +28,14 @@ function ScheduleWeeksRow({ courseId, schedule, canEdit, termWeeks, reload }: {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [weeks, setWeeks] = useState<CourseScheduleWeeks>({ week_start: schedule.week_start ?? 1,
     week_end: schedule.week_end ?? termWeeks ?? 16, week_parity: schedule.week_parity });
+  const [classroom, setClassroom] = useState(schedule.classroom);
   const validRange = Number.isInteger(weeks.week_start) && Number.isInteger(weeks.week_end) &&
     weeks.week_start >= 1 && weeks.week_end >= weeks.week_start && weeks.week_end <= 60;
   const validParity = weeks.week_parity === "ALL" || weeks.week_start !== weeks.week_end ||
     (weeks.week_start % 2 === 1) === (weeks.week_parity === "ODD");
-  const changed = weeks.week_start !== schedule.week_start || weeks.week_end !== schedule.week_end || weeks.week_parity !== schedule.week_parity;
+  const changed = weeks.week_start !== schedule.week_start || weeks.week_end !== schedule.week_end || weeks.week_parity !== schedule.week_parity || classroom.trim() !== schedule.classroom;
   const save = useMutation({
-    mutationFn: () => timetableApi.setCourseScheduleWeeks(courseId, schedule.public_id, weeks, schedule.row_version),
+    mutationFn: () => timetableApi.setCourseScheduleWeeks(courseId, schedule.public_id, { ...weeks, classroom: classroom.trim() }, schedule.row_version),
     onSuccess: (saved) => {
       client.setQueryData<CourseTimetableData>(keys.teachingCourseTimetable(courseId), (old) => old && {
         ...old, schedules: old.schedules.map((slot) => slot.public_id === saved.public_id ? saved : slot),
@@ -62,7 +63,10 @@ function ScheduleWeeksRow({ courseId, schedule, canEdit, termWeeks, reload }: {
         {schedule.week_end == null ? "不限结束周" : `第 ${schedule.week_end} 周止`} · {parityLabels[schedule.week_parity]}</p>
     </div>
     <form className="course-schedule-form" onSubmit={(event) => { event.preventDefault(); if (canEdit && validRange && validParity && changed && !busy) save.mutate(); }}>
-      <fieldset aria-label="授课周次" disabled={!canEdit || busy}>
+      <fieldset aria-label="上课时段设置" disabled={!canEdit || busy}>
+        <label htmlFor={`${id}-classroom`} className="course-schedule-classroom">教室<input id={`${id}-classroom`} className="field" maxLength={128}
+          placeholder="填写教室，留空表示待定" value={classroom}
+          onChange={(event) => { setClassroom(event.target.value); save.reset(); }} /></label>
         <label htmlFor={`${id}-start`}>开始周<input id={`${id}-start`} className="field" type="number" min={1} max={60} required
           value={weeks.week_start || ""} onChange={(event) => { setWeeks({ ...weeks, week_start: Number(event.target.value) }); save.reset(); }} /></label>
         <label htmlFor={`${id}-end`}>结束周<input id={`${id}-end`} className="field" type="number" min={weeks.week_start || 1} max={60} required
@@ -128,7 +132,7 @@ export function CourseScheduleSettings({ courseId }: { courseId: string }) {
       ((newSchedule.week_start % 2 === 1) === (newSchedule.week_parity === "ODD")));
   return <div className="course-schedule-settings">
     <div className="course-schedule-toolbar">
-      <p>管理上课时段和授课周次，保存后同步更新教师和学生课表。</p>
+      <p>管理上课时段、教室和授课周次，保存后同步更新教师和学生课表。</p>
       {timetable.data?.can_edit && <Button type="button" aria-expanded={showAdd} aria-controls={showAdd ? addFormId : undefined}
         disabled={showAdd} onClick={() => { addSchedule.reset(); setShowAdd(true); }}>添加上课时间段</Button>}
     </div>

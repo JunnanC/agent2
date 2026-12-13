@@ -27627,6 +27627,10 @@
             "CourseScheduleWeeks": {
                 "type": "object",
                 "properties": {
+                    "classroom": {
+                        "type": "string",
+                        "maxLength": 128
+                    },
                     "week_start": {
                         "type": "integer",
                         "maximum": 60,
