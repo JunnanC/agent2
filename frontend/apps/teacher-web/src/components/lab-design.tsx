@@ -1,9 +1,10 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { assessmentPartsApi, labAssessmentApi, teachingApi, type LabCase, type LabDesignInput, type LabEnvironment, type LabQuestion } from "@edu/api-client";
+import { assessmentPartsApi, labAssessmentApi, teachingApi, type LabCase, type LabDesignInput, type LabEnvironment, type LabEnvironmentInput, type LabQuestion } from "@edu/api-client";
 import { allPages } from "@/lib/all-pages";
 import { useToast } from "@edu/ui";
 import { apiErrorMessage } from "@/lib/format";
+import { LabEnvironments } from "./lab-environments";
 import "./lab-workbench.css";
 
 const fieldLabels = { CHOICE: "选择题", PROGRAMMING: "编程题", REPORT: "报告" } as const;
@@ -68,13 +69,15 @@ export function LabDesignDialog({ courseId, publicationId, onClose, onSaved }: {
       }),
     };
   }
-  const formReady = Boolean((initial || !publicationId) && environments.data && !environments.isError && !saved.isError);
+  const failed = (saved.isError && !saved.data) || (environments.isError && !environments.data);
+  const formReady = Boolean((initial || !publicationId) && environments.data && !failed);
   return <main className="lab-design-page"><header className="lab-design-header"><h1>{publicationId ? "编辑实验草稿" : "新建实验"}</h1><div className="page-actions">
       <button className="btn" type="button" disabled={busy} onClick={onClose}>取消</button>
       <button className="btn primary" type="submit" form={formId}
         disabled={!formReady || busy}>保存实验草稿</button>
     </div></header>
-    {saved.isError || environments.isError
+    {environments.isError && environments.data && <p role="alert">实验环境列表刷新失败，已保留当前草稿和选择。 <button type="button" className="btn" onClick={() => void environments.refetch()}>重试</button></p>}
+    {failed
       ? <p role="alert">读取失败。 <button className="btn" onClick={() => {
           if (publicationId) void saved.refetch();
           void environments.refetch();
@@ -101,6 +104,9 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const environmentId = useId();
+  const [creatingEnvironment, setCreatingEnvironment] = useState(false);
+  const [createdEnvironment, setCreatedEnvironment] = useState<(LabEnvironmentInput & { public_id: string })>();
   const chapters = useQuery({
     queryKey: ["lab-design-chapters", courseId],
     queryFn: () => allPages(page => teachingApi.courseResource<{ public_id: string; title: string }>(courseId, "chapters", { page })),
@@ -119,7 +125,8 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
   const [savedTarget, setSavedTarget] = useState(target);
   const [active, setActive] = useState(0);
   const question = form.questions[active];
-  const environment = environments.find((item) => item.public_id === form.environment_id);
+  const environment = environments.find((item) => item.public_id === form.environment_id)
+    ?? (createdEnvironment?.public_id === form.environment_id ? createdEnvironment : undefined);
   function update<K extends keyof LabDesignInput>(key: K, value: LabDesignInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
@@ -205,15 +212,19 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
     if (!save.isPending && !suggest.isPending) save.mutate();
   }
 
-  return <form className="lab-form" id={formId} onSubmit={submit}>
+  return <><form className="lab-form" id={formId} onSubmit={submit}>
     <div className="lab-fields">
       <label>实验名称<input className="field" value={form.title} required maxLength={180}
         onChange={(event) => update("title", event.target.value)} /></label>
-      <label>实验环境<select className="field" value={form.environment_id}
+      <div className="lab-environment-field"><label htmlFor={environmentId}>实验环境</label>
+      <div className="lab-environment-controls"><select id={environmentId} className="field" value={form.environment_id}
         onChange={(event) => update("environment_id", event.target.value)}>
-        <option value="">请选择环境（编程题必选）</option>
+        <option value="">{environments.length || createdEnvironment ? "请选择环境（编程题必选）" : "暂无实验环境，请先创建"}</option>
         {environments.map((item) => <option key={item.public_id} value={item.public_id}>{item.display_name}</option>)}
-      </select></label>
+        {createdEnvironment && !environments.some(item => item.public_id === createdEnvironment.public_id) &&
+          <option value={createdEnvironment.public_id}>{createdEnvironment.name}</option>}
+      </select><button className="btn" type="button" disabled={save.isPending || suggest.isPending}
+        onClick={() => setCreatingEnvironment(true)}>创建实验环境</button></div></div>
       <label className="lab-chapter-field">所属课程章节<select className="field" value={form.course_chapter_id ?? ""}
         disabled={chapters.isPending || chapters.isError}
         onChange={event => update("course_chapter_id", event.target.value)}>
@@ -303,7 +314,11 @@ function LabDesignForm({ courseId, initial, environments, target, formId, onBusy
       </div>}
     </section>
     {save.isPending && <p role="status">正在保存实验草稿…</p>}
-  </form>;
+  </form>
+    {creatingEnvironment && <LabEnvironments courseId={courseId} createOnly
+      onCreated={(created) => { setCreatedEnvironment(created); update("environment_id", created.public_id); }}
+      onClose={() => setCreatingEnvironment(false)} />}
+  </>;
 }
 
 function Choices({ value, onChange }: { value: LabQuestion; onChange: (value: LabQuestion) => void }) {
