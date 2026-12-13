@@ -31,7 +31,6 @@ def _table(sheet, headers, rows, *, primary=False):
         _append(sheet, values)
     if primary:
         sheet.freeze_panes = f"A{header_row + 1}"
-        sheet.auto_filter.ref = f"A{header_row}:{get_column_letter(len(headers))}{sheet.max_row}"
 
 
 def grade_workbook(*, course, report, student_numbers):
@@ -43,7 +42,7 @@ def grade_workbook(*, course, report, student_numbers):
     summary = report["summary"]
     _table(
         summary_sheet,
-        ["完成度(%)", "挂科率(%)", "总实得分", "总满分", "待确认记录数"],
+        ["完成度(%)", "挂科率(%)", "班级累计得分", "班级累计满分", "待确认记录数"],
         [
             [
                 summary["completion_rate"],
@@ -55,21 +54,31 @@ def grade_workbook(*, course, report, student_numbers):
         ],
     )
     summary_sheet.append([])
+    students = sorted(
+        report["students"], key=lambda student: (-student["score"], student["student_id"])
+    )
+    ranks = {}
+    previous_score = None
+    rank = 0
+    for index, student in enumerate(students, 1):
+        if student["score"] != previous_score:
+            rank = index
+            previous_score = student["score"]
+        ranks[student["student_id"]] = rank
     _table(
         summary_sheet,
-        ["学生ID", "学号", "学生姓名", "排名", "总评(%)", "实得分", "满分", "完成度(%)"],
+        ["学生ID", "学号", "学生姓名", "排名", "学生总分", "总满分", "完成度(%)"],
         (
             [
                 student["student_id"],
                 student_numbers.get(student["student_id"]),
                 student["student_name"],
-                student["rank"],
-                student["percent"],
+                ranks[student["student_id"]],
                 student["score"],
                 student["max_score"],
                 student["completion_rate"],
             ]
-            for student in report["students"]
+            for student in students
         ),
         primary=True,
     )
@@ -134,7 +143,7 @@ def grade_workbook(*, course, report, student_numbers):
         primary=True,
     )
     widths = (
-        (32, 26, 38, 12, 16, 16, 16, 16),
+        (32, 26, 38, 18, 20, 16, 18),
         (32, 38, 28, 16, 16),
         (32, 38, 32, 26, 22, 16, 16, 16),
     )
