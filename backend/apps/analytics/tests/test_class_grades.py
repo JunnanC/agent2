@@ -2,9 +2,10 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIRequestFactory
 
+from apps.accounts.models import User
 from apps.analytics.class_grade_views import TeachingClassGradesExportView
 from apps.analytics.class_grades import ReleasedExperiment, ReleasedResult, analyze_released_grades
 
@@ -82,11 +83,22 @@ class ReleasedGradeTests(SimpleTestCase):
         self.assertIsNone(report["summary"]["completion_rate"])
         self.assertIsNone(report["summary"]["failure_rate"])
 
+
+class ReleasedGradeExportTests(TestCase):
     def test_exports_one_multiple_and_all_against_same_aggregation(self):
         import csv
         from io import StringIO
         from unittest.mock import MagicMock
 
+        student_numbers = {"A": "00123456789012345678", "B": None}
+        for student_id, student_number in student_numbers.items():
+            User.objects.create(
+                public_id=student_id,
+                email=f"{student_id}@example.test",
+                username=student_id,
+                display_name=f"虚构学生 {student_id}",
+                student_number=student_number,
+            )
         view = TeachingClassGradesExportView()
         for ids, expected_experiments, first_max in [
             ("P2", 1, 80),
@@ -103,6 +115,7 @@ class ReleasedGradeTests(SimpleTestCase):
                     "apps.analytics.class_grade_views.current_released_results",
                     return_value=(EXPERIMENTS, RESULTS, []),
                 ),
+                self.assertNumQueries(1),
             ):
                 csv_output = view.get(request, "class-A").data["data"]["csv"]
             rows = list(csv.reader(StringIO(csv_output)))
@@ -116,5 +129,31 @@ class ReleasedGradeTests(SimpleTestCase):
                 ]),
                 expected_experiments,
             )
-            self.assertEqual(float(next(r for r in rows if r[0] == "A")[5]), first_max)
+            student_header = [
+                "学生ID",
+                "学号",
+                "学生",
+                "排名",
+                "总评(%)",
+                "实得分",
+                "满分",
+                "完成度(%)",
+            ]
+            result_header = ["实验ID", "学生ID", "学号", "提交状态", "实得分", "满分"]
+            student_start = rows.index(student_header) + 1
+            result_start = rows.index(result_header) + 1
+            students = [
+                dict(zip(student_header, r, strict=True))
+                for r in rows[student_start : result_start - 1]
+            ]
+            self.assertEqual(float(students[0]["满分"]), first_max)
+            self.assertEqual({student["学生ID"] for student in students}, {"A", "B"})
+            for student in students:
+                student_id = student["学生ID"]
+                self.assertEqual(student["学号"], student_numbers[student_id] or "")
+                self.assertEqual(student["学生"], f"虚构学生 {student_id}")
+            result_end = next(i for i in range(result_start, len(rows)) if rows[i][0] == "分项")
+            for result in rows[result_start:result_end]:
+                record = dict(zip(result_header, result, strict=True))
+                self.assertEqual(record["学号"], student_numbers[record["学生ID"]] or "")
             self.assertIn("未提交", csv_output)

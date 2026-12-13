@@ -5,6 +5,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts.models import User
 from apps.accounts.permissions import IsTeachingPortal
 
 from .class_grades import analyze_released_grades, current_released_results
@@ -125,6 +126,11 @@ class TeachingClassGradesExportView(AnalyticsAPIView):
     )
     def get(self, request, course_id):
         report = _report(request, course_id)
+        student_numbers = dict(
+            User.objects.filter(
+                public_id__in=[student["student_id"] for student in report["students"]]
+            ).values_list("public_id", "student_number")
+        )
         output = StringIO()
         writer = csv.writer(output)
         summary = report["summary"]
@@ -148,26 +154,37 @@ class TeachingClassGradesExportView(AnalyticsAPIView):
                     "percent",
                 )
             ])
-        writer.writerow(["学生ID", "学生", "排名", "总评(%)", "实得分", "满分", "完成度(%)"])
+        writer.writerow([
+            "学生ID",
+            "学号",
+            "学生",
+            "排名",
+            "总评(%)",
+            "实得分",
+            "满分",
+            "完成度(%)",
+        ])
         for student in report["students"]:
             writer.writerow([
-                _csv_cell(student[key])
-                for key in (
-                    "student_id",
-                    "student_name",
-                    "rank",
-                    "percent",
-                    "score",
-                    "max_score",
-                    "completion_rate",
+                _csv_cell(value)
+                for value in (
+                    student["student_id"],
+                    student_numbers.get(student["student_id"]) or "",
+                    student["student_name"],
+                    student["rank"],
+                    student["percent"],
+                    student["score"],
+                    student["max_score"],
+                    student["completion_rate"],
                 )
             ])
-        writer.writerow(["实验ID", "学生ID", "提交状态", "实得分", "满分"])
+        writer.writerow(["实验ID", "学生ID", "学号", "提交状态", "实得分", "满分"])
         statuses = {"NOT_SUBMITTED": "未提交", "PARTIAL": "部分提交", "SUBMITTED": "已完成"}
         for row in report["results"]:
             writer.writerow([
                 row["publication_id"],
                 row["student_id"],
+                _csv_cell(student_numbers.get(row["student_id"]) or ""),
                 statuses[row["status"]],
                 row["score"],
                 row["max_score"],
