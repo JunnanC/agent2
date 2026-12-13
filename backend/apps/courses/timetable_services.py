@@ -43,7 +43,9 @@ def update_course_schedule_weeks(
     if course.status in (Course.Status.CLOSED, Course.Status.ARCHIVED):
         raise ContentStateConflict(detail={"course": "已关闭或归档的课程不能修改排课"})
     try:
-        schedule = CourseSchedule.objects.get(public_id=schedule_id, course=course)
+        schedule = CourseSchedule.objects.get(
+            public_id=schedule_id, course=course, deleted_at__isnull=True,
+        )
     except CourseSchedule.DoesNotExist as exc:
         raise ResourceNotFound() from exc
     changes = {"week_start": week_start, "week_end": week_end, "week_parity": week_parity}
@@ -61,6 +63,40 @@ def update_course_schedule_weeks(
         target_ref=schedule.public_id, course_ref=course.public_id, before=before, after=changes,
     )
     return schedule
+
+
+@transaction.atomic
+def delete_course_schedule(
+    *, course_id: str, schedule_id: str, actor: User, expected_version: int,
+    context: ActorContext,
+) -> None:
+    try:
+        course = Course.objects.select_for_update().get(
+            public_id=course_id, deleted_at__isnull=True,
+        )
+    except Course.DoesNotExist as exc:
+        raise ResourceNotFound() from exc
+    require_owner(course=course, actor=actor)
+    if course.status in (Course.Status.CLOSED, Course.Status.ARCHIVED):
+        raise ContentStateConflict(detail={"course": "已关闭或归档的课程不能修改排课"})
+    try:
+        schedule = CourseSchedule.objects.select_for_update().get(
+            public_id=schedule_id, course=course, deleted_at__isnull=True,
+        )
+    except CourseSchedule.DoesNotExist as exc:
+        raise ResourceNotFound() from exc
+    before = {key: getattr(schedule, key) for key in (
+        "weekday", "start_period", "end_period", "week_start", "week_end",
+        "week_parity", "classroom",
+    )}
+    compare_and_swap(
+        CourseSchedule, pk=schedule.pk, expected_version=expected_version,
+        changes={"deleted_at": timezone.now(), "deletion_key": schedule.public_id},
+    )
+    _audit(
+        context, action="course.schedule.delete", target_type="course_schedule",
+        target_ref=schedule.public_id, course_ref=course.public_id, before=before,
+    )
 
 
 @transaction.atomic
@@ -502,6 +538,7 @@ def execute_timetable_import(
                     weekly_schedules__end_period=item["end_period"],
                     weekly_schedules__week_start=item["week_start"],
                     weekly_schedules__week_end=item["week_end"],
+                    weekly_schedules__deleted_at__isnull=True,
                 ).first()
                 if course:
                     course = compare_and_swap(
@@ -539,6 +576,7 @@ def execute_timetable_import(
             courses[code] = course
         _, created = CourseSchedule.objects.get_or_create(
             course=course,
+            deleted_at__isnull=True,
             weekday=item["weekday"],
             start_period=item["start_period"],
             end_period=item["end_period"],
