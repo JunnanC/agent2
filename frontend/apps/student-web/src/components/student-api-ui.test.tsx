@@ -288,7 +288,6 @@ describe("课程与实验助手", () => {
     const user = message("user-1", "USER", "什么是函数？");
     const reply = message("reply-1", "ASSISTANT", "函数是可复用的代码单元。");
     vi.mocked(agentApi.sendMessage).mockResolvedValue(user);
-    vi.mocked(agentApi.feedback).mockResolvedValue({ public_id: "feedback-1", status: "OPEN" });
     show(<CourseAgent courseId="course-1" />);
     fireEvent.click(screen.getByRole("button", { name: "课程助手" }));
     const input = await screen.findByLabelText("向助手提问");
@@ -299,8 +298,9 @@ describe("课程与实验助手", () => {
     expect(screen.getByRole("button", { name: "发送" })).toBeDisabled();
     vi.mocked(agentApi.messages).mockResolvedValue(list([user, reply]));
     expect(await screen.findByText(reply.body, {}, { timeout: 4000 })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "有帮助" }));
-    await waitFor(() => expect(agentApi.feedback).toHaveBeenCalledWith("reply-1", { rating: "USEFUL" }));
+    expect(screen.queryByRole("button", { name: "有帮助" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "没有帮助" })).not.toBeInTheDocument();
+    expect(agentApi.feedback).not.toHaveBeenCalled();
     expect(agentApi.sendMessage).toHaveBeenCalledTimes(1);
   });
 

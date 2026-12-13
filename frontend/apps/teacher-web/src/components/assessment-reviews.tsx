@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { assessmentPartLabel, assessmentTeachingApi } from "@edu/api-client";
 import type { TeacherAssessmentReview } from "@edu/api-client";
-import { EmptyState, Panel, StatusBadge, useToast } from "@edu/ui";
+import { EmptyState, Panel, StatusBadge, formatChoiceOptionLetters, useToast } from "@edu/ui";
 import { newIdempotencyKey } from "@edu/auth-client";
 
 import { GRADING_STATUS_LABEL, REPORT_REVIEW_STATUS_LABEL } from "@/lib/format";
@@ -262,8 +262,6 @@ function ExamPaper({ review, title, taskId }: { review: ExamReview; title: strin
 }
 
 function ChoiceReview({ data }: { data: ExamReview }) {
-  const optionText = (options: Array<{ id: string; text: string }>, ids: string[]) =>
-    options.filter(option => ids.includes(option.id)).map(option => option.text).join("；") || "未作答";
   const total = data.choice_answers.reduce((sum, answer) => sum + Number(answer.score ?? 0), 0);
   const max = data.choice_answers.reduce((sum, answer) => sum + Number(answer.max_score ?? 0), 0);
   const score = data.parts?.find((part) => part.kind === "CHOICE");
@@ -298,7 +296,7 @@ function ChoiceReview({ data }: { data: ExamReview }) {
             })}
           </div>
           {!answer.selected_option_ids.length && <p className="subtle">学生未作答。</p>}
-          <div className="assessment-choice-result"><span>学生作答</span><strong>{optionText(answer.options, answer.selected_option_ids)}</strong></div>
+          <div className="assessment-choice-result"><span>学生作答</span><strong>{formatChoiceOptionLetters(answer.options, answer.selected_option_ids) || "未作答"}</strong></div>
         </article>;
       })}
     </div>

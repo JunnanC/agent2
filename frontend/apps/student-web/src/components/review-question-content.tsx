@@ -1,4 +1,5 @@
 import type { Assessment } from "@edu/api-client";
+import { formatChoiceOptionLetters } from "@edu/ui";
 import "@/pages/assessment.css";
 
 export function ReviewQuestionContent({ question, selectedOptions, expandSamples }: {
@@ -18,5 +19,7 @@ export function ReviewQuestionContent({ question, selectedOptions, expandSamples
       {option.text}{selectedOptions?.includes(option.id) && <strong> · 你的选择</strong>}
       {question.correct_option_ids?.includes(option.id) && <strong> · 正确答案</strong>}
     </li>)}</ol>}
+    {question.task_type !== "PROGRAMMING" && Boolean(selectedOptions?.length)
+      && <p>学生作答：{formatChoiceOptionLetters(question.options, selectedOptions!)}</p>}
   </>;
 }

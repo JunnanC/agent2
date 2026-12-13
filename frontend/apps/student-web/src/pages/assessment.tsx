@@ -11,7 +11,7 @@ import { assessmentApi, labAssessmentApi, reportApi } from "@edu/api-client";
 import type { Assessment, AssessmentLanguage, CaseResult, ChoiceQuestion, ProgrammingQuestion } from "@edu/api-client";
 import { newIdempotencyKey } from "@edu/auth-client";
 import { keys } from "@edu/query-keys";
-import { CodeEditor, Icon, LoadingState, Modal, useToast } from "@edu/ui";
+import { CodeEditor, Icon, LoadingState, Modal, formatChoiceOptionLetters, useToast } from "@edu/ui";
 import { formatDateTime } from "@/lib/task-format";
 import { useStudentWorkspace } from "@/lib/use-student-workspace";
 import "./assessment.css";
@@ -170,7 +170,7 @@ function ChoiceAnswer({ taskId, question, register, disabled, submittedSelected,
       {draft.failed && <button className="btn sm" onClick={() => void draft.flush()}>重试保存</button>}
     </p>}
     {disabled && question.correct_option_ids && <div className="section">
-      <p>正确选项：{question.options.filter((o) => question.correct_option_ids!.includes(o.id)).map((o) => o.text).join("；")}</p>
+      <p>正确选项：{formatChoiceOptionLetters(question.options, question.correct_option_ids)}</p>
     </div>}
   </article>;
 }
@@ -189,14 +189,8 @@ function AnswerSheet({ submission, questions, result }: {
     {submission.answers.map((answer) => {
       const question = questions.find((item) => item.id === answer.question_id);
       if (!question) return null;
-      const selectedText = question.options
-        .filter((option) => answer.selected_option_ids.includes(option.id))
-        .map((option) => option.text)
-        .join("；");
-      const correctText = question.options
-        .filter((option) => question.correct_option_ids?.includes(option.id))
-        .map((option) => option.text)
-        .join("；");
+      const selectedText = formatChoiceOptionLetters(question.options, answer.selected_option_ids);
+      const correctText = formatChoiceOptionLetters(question.options, question.correct_option_ids ?? []);
       const score = result?.find((item) => item.id === question.id);
       return <article className="panel" key={question.id}>
         <h3>{question.title}</h3>

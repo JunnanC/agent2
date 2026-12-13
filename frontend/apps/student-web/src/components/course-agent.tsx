@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentApi, fileApi, studentApi } from "@edu/api-client";
-import type { AgentFeedback, AgentMessage, AgentMode, AgentToolCall } from "@edu/api-client";
+import type { AgentMessage, AgentMode, AgentToolCall } from "@edu/api-client";
 import { keys } from "@edu/query-keys";
 import { ApiError } from "@edu/auth-client";
 import { Button, EmptyState, Icon, Markdown, Panel, RequestStateView, useToast } from "@edu/ui";
@@ -117,7 +117,6 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
   const activeKey = keys.activeAgentSession(courseId, taskId);
   const [createdSessionId, setSessionId] = useState("");
   const [body, setBody] = useState("");
-  const [feedbackSent, setFeedbackSent] = useState<Record<string, boolean>>({});
   const [assistantUnavailable, setAssistantUnavailable] = useState(false);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -171,10 +170,6 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
       setAssistantUnavailable(true);
       toast.notify("当前课程暂时无法使用学习助手，请稍后重试。", "error");
     },
-  });
-  const feedback = useMutation({ mutationFn: (input: { id: string; rating: AgentFeedback["rating"] }) => agentApi.feedback(input.id, { rating: input.rating }),
-    onSuccess: (_, input) => { setFeedbackSent((current) => ({ ...current, [input.id]: true })); toast.notify("反馈已提交"); },
-    onError: (error) => toast.notify(error.message, "error"),
   });
   const decide = useMutation({ mutationFn: (input: { tool: AgentToolCall; decision: "APPROVED" | "REJECTED" }) => {
     if (input.tool.state?.status !== "PENDING_APPROVAL") throw new Error("工具调用状态已变化，请刷新后重试");
@@ -280,10 +275,6 @@ function AgentConversation({ courseId, taskId }: { courseId: string; taskId?: st
               <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ tool, decision: "REJECTED" })}>拒绝执行</Button></div>}
             {tool.state?.error_code && <p role="alert">工具执行失败：{tool.state.error_code}</p>}
           </div>)}
-          {message.role === "ASSISTANT" && message.status === "COMPLETE" && <div className="page-actions">
-            <Button size="sm" disabled={feedback.isPending || feedbackSent[message.public_id]} onClick={() => feedback.mutate({ id: message.public_id, rating: "USEFUL" })}>有帮助</Button>
-            <Button size="sm" disabled={feedback.isPending || feedbackSent[message.public_id]} onClick={() => feedback.mutate({ id: message.public_id, rating: "NOT_USEFUL" })}>没有帮助</Button>
-          </div>}
         </article>)}{waiting && <article className="agent-message agent-message-assistant agent-streaming" aria-label="助手正在回复">
           <span className="agent-message-role">助手</span><Markdown source={assistantText(liveBody)} />
           {!liveBody && <span className="subtle agent-thinking-status" role="status">正在思考<span className="agent-thinking-loader" aria-hidden="true">

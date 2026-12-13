@@ -209,6 +209,8 @@ it("shows the submitted answer sheet and per-question score after the deadline",
   expect(screen.getByText("本题得分：5 / 5 · 正确")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "查看答卷" }));
   expect(await screen.findByText("第 1 次提交答卷")).toBeTruthy();
+  expect(await screen.findByText("你的选择：B")).toBeVisible();
+  expect(screen.getByText("正确答案：B")).toBeVisible();
   client.clear();
 });
 
